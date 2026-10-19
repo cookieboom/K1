@@ -1,0 +1,60 @@
+-- createdb sembako_a1
+-- psql -d sembako_a1 -f sql/01_schema.sql
+
+CREATE TABLE IF NOT EXISTS users (
+    id_user SERIAL PRIMARY KEY,
+    nama VARCHAR(255) NOT NULL,
+    username VARCHAR(50) NOT NULL UNIQUE,
+    password VARCHAR(255) NOT NULL,
+    role VARCHAR(20) NOT NULL DEFAULT 'penjaga' CHECK (role IN ('pemilik', 'penjaga')),
+    sesi_jaga VARCHAR(10) CHECK (sesi_jaga IN ('pagi', 'malam')),
+    is_aktif BOOLEAN NOT NULL DEFAULT TRUE,
+    last_login TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS kategori (
+    id_kategori SERIAL PRIMARY KEY,
+    nama_kategori VARCHAR(100) NOT NULL UNIQUE,
+    deskripsi VARCHAR(255)
+);
+
+CREATE TABLE IF NOT EXISTS pemasok (
+    id_pemasok SERIAL PRIMARY KEY,
+    nama_pemasok VARCHAR(255) NOT NULL,
+    nama_kontak VARCHAR(255),
+    no_telp VARCHAR(30),
+    alamat VARCHAR(255)
+);
+
+-- ON DELETE RESTRICT: kategori yang masih dipakai produk tidak bisa dihapus.
+CREATE TABLE IF NOT EXISTS produk (
+    id_produk SERIAL PRIMARY KEY,
+    id_kategori INTEGER NOT NULL REFERENCES kategori (id_kategori) ON DELETE RESTRICT,
+    kode_produk VARCHAR(20) NOT NULL UNIQUE,
+    nama_produk VARCHAR(255) NOT NULL,
+    satuan VARCHAR(30) NOT NULL,
+    harga_beli NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (harga_beli >= 0),
+    harga_jual NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (harga_jual >= 0),
+    stok INTEGER NOT NULL DEFAULT 0 CHECK (stok >= 0),
+    stok_minimum INTEGER NOT NULL DEFAULT 0 CHECK (stok_minimum >= 0),
+    foto VARCHAR(255),
+    created_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+-- Riwayat barang masuk, keluar, dan koreksi stock opname.
+-- Satu no_transaksi (mis. BM-0424) bisa berisi beberapa produk, jadi tidak UNIQUE.
+-- id_pemasok hanya diisi untuk barang masuk.
+CREATE TABLE IF NOT EXISTS mutasi_stok (
+    id_mutasi SERIAL PRIMARY KEY,
+    id_produk INTEGER NOT NULL REFERENCES produk (id_produk) ON DELETE RESTRICT,
+    id_user INTEGER NOT NULL REFERENCES users (id_user) ON DELETE RESTRICT,
+    id_pemasok INTEGER REFERENCES pemasok (id_pemasok) ON DELETE SET NULL,
+    no_transaksi VARCHAR(20) NOT NULL,
+    jenis VARCHAR(10) NOT NULL CHECK (jenis IN ('masuk', 'keluar', 'opname')),
+    alasan VARCHAR(50),
+    jumlah INTEGER NOT NULL,
+    stok_sebelum INTEGER NOT NULL CHECK (stok_sebelum >= 0),
+    stok_sesudah INTEGER NOT NULL CHECK (stok_sesudah >= 0),
+    tanggal TIMESTAMP NOT NULL DEFAULT NOW(),
+    keterangan VARCHAR(255)
+);

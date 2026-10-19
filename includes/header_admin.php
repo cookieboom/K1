@@ -1,0 +1,63 @@
+<?php
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+require_once __DIR__ . '/helpers.php';
+require_once __DIR__ . '/csrf.php';
+header("Content-Security-Policy: default-src 'self'; style-src 'self' https://fonts.googleapis.com; img-src 'self' blob:; font-src https://fonts.gstatic.com");
+
+$menu = [
+    'Dashboard'     => ['admin/index.php', 'house'],
+    'Produk'        => ['admin/produk.php', 'box'],
+    'Barang Masuk'  => ['admin/barang_masuk.php', 'masuk'],
+    'Barang Keluar' => ['admin/barang_keluar.php', 'keluar'],
+    'Stock Opname'  => ['admin/stock_opname.php', 'clipboard-check'],
+    'Pemasok'       => ['admin/pemasok.php', 'truck'],
+    'Laporan'       => ['admin/laporan.php', 'file-text'],
+    'Pengguna'      => ['admin/pengguna.php', 'users'],
+];
+
+$nama = $_SESSION['nama'] ?? '';
+$inisial = strtoupper(implode('', array_map(fn($k) => $k[0], array_slice(preg_split('/\s+/', trim($nama), -1, PREG_SPLIT_NO_EMPTY), 0, 2))));
+?>
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Toko Sembako A1<?php echo isset($page_title) ? ' | ' . $page_title : ''; ?></title>
+    <link rel="stylesheet" href="<?php echo $base; ?>assets/css/style.css">
+</head>
+
+<body>
+    <div class="shell split">
+        <aside class="sidebar stack between">
+            <div class="stack">
+                <div class="row between">
+                    <a class="brand row" href="<?php echo $base; ?>admin/index.php"><span class="logo"></span>Sembako A1</a>
+                    <button type="button" id="nav-toggle-btn" class="btn btn--icon nav-toggle" aria-label="Menu" aria-expanded="false">&#9776;</button>
+                </div>
+                <nav class="menu stack">
+                    <?php foreach ($menu as $label => [$url, $ikon]): ?>
+                        <?php $aktif = ($page_title ?? '') === $label; ?>
+                        <a class="row<?php echo $aktif ? ' active' : ''; ?>" href="<?php echo $base . $url; ?>"<?php echo $aktif ? ' aria-current="page"' : ''; ?>>
+                            <?php echo ikon($ikon, 22); ?>
+                            <?php echo $label; ?>
+                            <?php if ($aktif): ?><span class="chevron center"><?php echo ikon('chevron'); ?></span><?php endif; ?>
+                        </a>
+                    <?php endforeach; ?>
+                </nav>
+            </div>
+
+            <footer class="row">
+                <span class="avatar center"><?php echo e($inisial); ?></span>
+                <div>
+                    <h4><?php echo e($nama); ?></h4>
+                    <p class="muted small"><?php echo e($_SESSION['peran'] ?? ''); ?></p>
+                </div>
+                <a class="logout muted" href="<?php echo $base; ?>auth/logout.php" aria-label="Logout"><?php echo ikon('log-out', 22); ?></a>
+            </footer>
+        </aside>
+
+        <main class="stack">

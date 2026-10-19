@@ -1,0 +1,79 @@
+document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-step]');
+    if (!btn) return;
+    const input = btn.parentElement.querySelector('input');
+    btn.dataset.step === '+' ? input.stepUp() : input.stepDown();
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+});
+
+
+function hitungMutasi(table) {
+    const keluar = table.dataset.mutasi === 'keluar';
+    const rows = table.querySelectorAll('tbody tr');
+    let unit = 0;
+    rows.forEach((tr, i) => {
+        const jumlah = Number(tr.querySelector('input').value) || 0;
+        const stok = Number(tr.dataset.stok);
+        const hasil = keluar ? stok - jumlah : stok + jumlah;
+        const out = tr.querySelector('[data-hasil]');
+        out.textContent = hasil;
+        if (keluar) out.classList.toggle('text-danger', hasil <= 0);
+        const selisih = tr.querySelector('[data-selisih]');
+        if (selisih) selisih.textContent = '+' + jumlah;
+        tr.cells[0].textContent = i + 1;
+        unit += jumlah;
+    });
+    document.querySelector('[data-ringkasan]').textContent = rows.length + ' produk · ' + unit + ' unit';
+}
+
+document.addEventListener('input', (e) => {
+    const table = e.target.closest('table[data-mutasi]');
+    if (table) hitungMutasi(table);
+});
+
+document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-hapus-baris]');
+    if (!btn) return;
+    const table = btn.closest('table');
+    btn.closest('tr').remove();
+    hitungMutasi(table);
+});
+
+const searchInput = document.getElementById('search-input');
+searchInput?.addEventListener('input', () => {
+    const keyword = searchInput.value.toLowerCase();
+    document.querySelectorAll('.scroll tbody tr, .grid > article').forEach((el) => {
+        el.style.display = el.textContent.toLowerCase().includes(keyword) ? '' : 'none';
+    });
+});
+
+searchInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && searchInput.form?.method === 'post') e.preventDefault();
+});
+
+document.addEventListener('submit', (e) => {
+    const form = e.target.closest('.form-hapus');
+    if (form && !confirm('Yakin ingin menghapus "' + form.dataset.nama + '"?')) e.preventDefault();
+});
+
+document.querySelectorAll('.drop input[type="file"]').forEach((input) => {
+    input.addEventListener('change', () => {
+        const drop = input.closest('.drop');
+        const img = drop.querySelector('[data-preview]');
+        const file = input.files[0];
+        const terlaluBesar = file && file.size > 2 * 1024 * 1024;
+        if (terlaluBesar) input.value = '';
+        img.hidden = !file || terlaluBesar;
+        if (!img.hidden) img.src = URL.createObjectURL(file);
+        drop.querySelector('[data-ikon-unggah]').hidden = !img.hidden;
+        drop.querySelector('[data-info-file]').textContent = !file ? 'Klik untuk memilih foto'
+            : terlaluBesar ? 'Ukuran foto lebih dari 2 MB, pilih foto lain.' : file.name;
+    });
+});
+
+// Hamburger menu
+const navToggle = document.getElementById('nav-toggle-btn');
+navToggle?.addEventListener('click', () => {
+    const terbuka = navToggle.closest('.sidebar').classList.toggle('nav-open');
+    navToggle.setAttribute('aria-expanded', terbuka);
+});
