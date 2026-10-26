@@ -1,9 +1,10 @@
 <?php
 $host = "localhost";
 $port = "5432";
-$db   = "sembako-a1";
-$user = "";
-$pass = "";
+$db   = "sembako_a1";
+$user = "postgres";
+$pass = "12345678";
+// Ubah sesuai konfigurasi database PostgreSQL Anda
 
 try {
     $pdo = new PDO("pgsql:host=$host;port=$port;dbname=$db", $user, $pass);

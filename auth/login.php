@@ -1,13 +1,13 @@
 <?php
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+require_once __DIR__ . '/../includes/session.php';
+mulai_sesi();
 if (isset($_SESSION["user_id"])) {
     header('location: ../admin/index.php');
     exit;
 }
 
 require_once __DIR__ . '/../includes/helpers.php';
+require_once __DIR__ . '/../includes/csrf.php';
 $page_title = 'Login';
 
 $flash = $_SESSION['flash'] ?? null;
@@ -60,6 +60,7 @@ unset($_SESSION['flash']);
                 <?php endif; ?>
 
                 <form class="stack" method="post" action="proses_login.php">
+                    <?php echo csrf_field(); ?>
                     <label for="username">Username</label>
                     <div class="input">
                         <?php echo ikon('user'); ?>
