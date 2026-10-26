@@ -1,144 +1,144 @@
 # DESIGN.md — Toko Sembako A1
 
-Design system + UI conventions for the existing codebase. Source of truth for visual work; product scope lives in `PRD.md`.
+Sistem desain (*design system*) dan panduan konvensi UI untuk basis kode yang ada saat ini. Berkas ini merupakan sumber acuan utama untuk pengerjaan visual antarmuka; spesifikasi lingkup produk berada di berkas `PRD.md`.
 
-- **Implementation:** `assets/css/style.css` (single stylesheet, no framework), `assets/js/app.js`, `assets/component/*.svg`
-- **Status:** documented from working code, not from mockups. Where code and `docs/Bukti_UI_UX_revisi4.pdf` disagree, **code wins** until the design is revised.
+- **Implementasi:** `assets/css/style.css` (satu berkas *stylesheet*, tanpa framework), `assets/js/app.js`, `assets/component/*.svg`
+- **Status:** Didokumentasikan langsung dari kode yang sedang berjalan (*working code*), bukan dari rancangan mockup semata. Jika terdapat perbedaan antara kode dan berkas `docs/Bukti_UI_UX_revisi4.pdf`, maka **kode yang menjadi acuan utama** sampai dokumen desain diselaraskan kembali.
 
 ---
 
-## 1. Visual identity
+## 1. Identitas Visual
 
-Minimal, soft, rounded. One screen = one white "sheet" floating on a lavender canvas. Purple = primary action, near-black = secondary/destructive-adjacent action.
+Minimalis, lembut, dan membulat (*rounded*). Konsep tampilan: satu layar = satu lembar putih mengambang di atas latar kanvas lavender. Warna ungu = aksi utama (*primary action*), warna mendekati hitam = aksi sekunder/dekstruktif.
 
-**Logo** — ring only, no image file:
+**Logo** — bentuk cincin murni menggunakan CSS, tanpa berkas gambar:
 
 ```html
 <span class="logo"></span>
 ```
 
-`34×34`, `8px` border in `--primary`, transparent center. On gradient/dark surfaces the border turns white (`.card--gradient .logo`).
+Ukuran `34×34`, garis tepi `8px` dengan warna `--primary`, bagian tengah transparan. Pada latar gradasi atau kartu gelap, warna garis tepi otomatis berubah putih (`.card--gradient .logo`).
 
-### Colors
+### Palet Warna
 
-| Token | Hex | Use |
+| Token | Nilai Hex | Penggunaan |
 |---|---|---|
-| `--bg` | `#E4E2EF` | Page canvas behind the shell |
-| `--surface` | `#FFFFFF` | Shell, table rows, inputs inside soft cards |
-| `--soft` | `#F5F5F8` | Cards, chips, inactive tabs, input fill |
-| `--soft-hover` | `#EBEBF0` | Hover for soft surfaces |
-| `--text` | `#17171C` | Body text |
-| `--muted` | `#8E8E99` | Secondary text, table headers, units |
-| `--dark` | `#1D1D23` | Secondary button, dark info card, active chip, dark icon tile |
-| `--dark-hover` | `#34343D` | Hover for dark |
-| `--primary` | `#8B7CF6` | Primary button, active nav, focus ring, icons |
-| `--primary-hover` | `#6F5EF0` | Hover for primary |
-| `--gradient` | `135deg #A99CFA → #6B59EE` | Hero cards (login, catalog) |
-| lavender tint | `#EEEBFE` | Soft icon tile, stepper accents |
-| avatar tint | `#DCD6FD` | Avatar background |
+| `--bg` | `#E4E2EF` | Latar kanvas halaman di balik kerangka utama (*shell*) |
+| `--surface` | `#FFFFFF` | Kerangka lembar utama, baris tabel, input di dalam kartu lembut |
+| `--soft` | `#F5F5F8` | Kontainer kartu, *chip*, tab nonaktif, warna dasar input |
+| `--soft-hover` | `#EBEBF0` | Efek *hover* untuk permukaan elemen bernuansa *soft* |
+| `--text` | `#17171C` | Teks utama (*body text*) |
+| `--muted` | `#8E8E99` | Teks sekunder, judul kolom tabel, keterangan satuan |
+| `--dark` | `#1D1D23` | Tombol sekunder, kartu info gelap, *chip* aktif, ubin ikon gelap |
+| `--dark-hover` | `#34343D` | Efek *hover* untuk elemen gelap |
+| `--primary` | `#8B7CF6` | Tombol utama, item menu aktif, cincin fokus keyboard, warna ikon |
+| `--primary-hover` | `#6F5EF0` | Efek *hover* untuk warna utama |
+| `--gradient` | `135deg #A99CFA → #6B59EE` | Kartu *hero* bergradasi (halaman login, katalog publik) |
+| Aksen lavender | `#EEEBFE` | Ubin ikon lembut, aksen tombol *stepper* |
+| Aksen avatar | `#DCD6FD` | Latar belakang lingkaran avatar inisial nama |
 
-Status (computed by `status_stok()` in `includes/helpers.php`, never stored):
+Status Stok (dihitung dinamis melalui fungsi `status_stok()` di `includes/helpers.php`, tidak disimpan statis di DB):
 
-| Status | Text | Background | Class |
+| Status | Warna Teks | Warna Latar | Kelas CSS |
 |---|---|---|---|
 | Tersedia | `#1E8A4C` | `#E5F6EC` | `.status_available` |
 | Menipis (0 < stok < min) | `#C27400` | `#FFF2DE` | `.status_low` |
 | Habis (stok = 0) | `#D0383B` | `#FDE9E9` | `.status_out` |
 
-Danger text helper: `.text-danger`; warning `.text-warning`; primary `.text-primary`.
+Kelas utilitas warna teks: bahaya/merah `.text-danger`; peringatan/kuning `.text-warning`; utama/ungu `.text-primary`.
 
-### Typography
+### Tipografi
 
-`--font: 'Plus Jakarta Sans', sans-serif` (Google Fonts, weights 400/500/600/700).
+`--font: 'Plus Jakarta Sans', sans-serif` (Google Fonts, ketebalan *font weight* 400/500/600/700).
 
-| Element | Size / weight | Notes |
+| Elemen | Ukuran / Ketebalan | Keterangan |
 |---|---|---|
-| `.display` | 40px / 600 | Hero headline, big numbers. 30px at ≤640px |
-| `h1` | 30px / 600 | Page title, `letter-spacing: -0.01em` |
-| `h3`, `h4` | 15px / 600 | Card titles, row titles |
-| body | 14px / 400, line-height 1.5 | |
-| `label` | 13px / 600 | Field labels |
-| `.small` | 12px | Captions, metadata, counts |
-| `.price` | 22px / 600 | Selling price on cards |
-| `.muted` | — | Color only: `#8E8E99` |
+| `.display` | 40px / 600 | Judul utama *hero*, angka statistik besar. Turun ke 30px di layar ≤640px |
+| `h1` | 30px / 600 | Judul halaman, `letter-spacing: -0.01em` |
+| `h3`, `h4` | 15px / 600 | Judul kartu, judul baris data |
+| Body | 14px / 400, *line-height* 1.5 | Paragraf teks umum |
+| `label` | 13px / 600 | Label kolom input formulir |
+| `.small` | 12px | Keterangan tambahan, metadata, angka jumlah |
+| `.price` | 22px / 600 | Tampilan harga jual pada kartu produk |
+| `.muted` | — | Hanya kelas warna teks: `#8E8E99` |
 
-### Radius & spacing
+### Jari-Jari Lengkungan (*Radius*) & Jarak Spasi
 
-`32` shell · `28` card · `24` soft card, chips, tabs, menu item · `20` stepper, chip pill · `18` thumb · `16` tile, table row ends · `14` input, alert · `50%` icon, avatar, logo.
+Nilai lengkungan (*border-radius*): `32` kerangka utama (*shell*) · `28` kartu utama · `24` kartu lembut (*soft card*), *chip*, tab, item navigasi · `20` *stepper*, pil *chip* · `18` *thumbnail* · `16` ubin (*tile*), ujung baris tabel · `14` input formulir, notifikasi peringatan · `50%` lingkaran ikon, avatar, logo.
 
-Page padding `20px` (`8px` ≤640px); shell padding `28px 32px` (`20px 16px` ≤640px); card padding `32px` (`24px` inside soft cards); stack gap `16px`; row gap `10px`; grid gap `18px`; sidebar section gap `40px`.
+*Padding* halaman `20px` (`8px` pada layar ≤640px); *padding* kerangka utama `28px 32px` (`20px 16px` pada layar ≤640px); *padding* kartu `32px` (`24px` jika berada di dalam kartu *soft*); jarak tumpukan vertikal (*stack gap*) `16px`; jarak baris (*row gap*) `10px`; jarak *grid* `18px`; jarak pemisah antar-seksi navigasi samping `40px`.
 
 ---
 
-## 2. Layout
+## 2. Tata Letak (Layout)
 
 ```
-body (--bg, 20px padding)
-└─ .shell (white sheet, radius 32, min-height calc(100vh - 40px))
-   ├─ header / nav rows
-   └─ .split (row, gap 20)  →  main + .aside (340px fixed)
+body (--bg, padding 20px)
+└─ .shell (lembar putih, radius 32, tinggi minimal calc(100vh - 40px))
+   ├─ header / baris navigasi
+   └─ .split (baris, gap 20)  →  main + .aside (lebar tetap 340px)
 ```
 
-- `.shell` is used by **every** page. Never style `body` with content.
-- `.split` puts children side by side, each `flex: 1`; `.aside` child is fixed `340px`.
-- `.stack` = vertical flex, gap 16. `.row` = horizontal flex, centered, gap 10. Modifiers: `.between`, `.start`, `.center` (grid place-items), `.fill` (flex 1), `.push` (margin-top auto), `.push-left` (margin-left auto), `.scroll` (overflow-x auto for tables), `.narrow` (max-width 400, centered forms).
-- `.cols` = auto-fit grid min 180px; `.cols--2` = fixed 2 columns.
-- `.grid` = catalog/product grid: 4 columns desktop.
+- Kontainer `.shell` digunakan pada **setiap** halaman. Jangan pernah menaruh konten langsung di bawah tag `body`.
+- `.split` menempatkan elemen anak secara berdampingan dengan rasio `flex: 1`; elemen anak dengan kelas `.aside` memiliki lebar tetap `340px`.
+- `.stack` = flexbox arah vertikal, spasi `16px`. `.row` = flexbox arah horizontal rata tengah, spasi `10px`. Modifier pendukung: `.between` (*space-between*), `.start` (*flex-start*), `.center` (*place-items center*), `.fill` (*flex: 1*), `.push` (*margin-top auto*), `.push-left` (*margin-left auto*), `.scroll` (*overflow-x auto* untuk tabel data), `.narrow` (*max-width 400px*, formulir rata tengah).
+- `.cols` = grid responsif otomatis (*auto-fit*) dengan lebar kolom minimal 180px; `.cols--2` = grid tetap 2 kolom.
+- `.grid` = tata letak grid untuk katalog/produk: 4 kolom pada tampilan desktop.
 
-### Admin page skeleton
+### Kerangka Halaman Panel Admin
 
 ```php
 <?php
-// require_once __DIR__ . '/../includes/auth.php';   // re-enable before release
+// require_once __DIR__ . '/../includes/auth.php';   // aktifkan kembali sebelum rilis
 $page_title = 'Produk';
 include __DIR__ . '/../includes/header_admin.php';
 ?>
     <header class="row between">
         <h1>Data Produk</h1>
-        <div class="row">…actions…</div>
+        <div class="row">…aksi…</div>
     </header>
 
-    <section class="card card--soft stack fill">…content…</section>
+    <section class="card card--soft stack fill">…konten…</section>
 <?php include __DIR__ . '/../includes/footer.php'; ?>
 ```
 
-`$page_title` does double duty: browser title suffix and active sidebar item. Sidebar menu lives in `includes/header_admin.php`; current page gets `.active` + chevron + `aria-current="page"`.
+Variabel `$page_title` memiliki dua fungsi sekaligus: akhiran judul peramban (*browser tab*) dan penanda item aktif di menu samping. Menu bilah samping dikelola di berkas `includes/header_admin.php`; halaman aktif otomatis mendapatkan kelas `.active`, ikon panah (*chevron*), serta atribut `aria-current="page"`.
 
-Current menu (8): Dashboard, Produk, Barang Masuk, Barang Keluar, Stock Opname, Pemasok, Laporan, Pengguna — user card pinned to bottom with initials avatar, name, role, logout icon.
+Daftar menu navigasi saat ini (8 menu): Dasbor, Produk, Barang Masuk, Barang Keluar, Stock Opname, Pemasok, Laporan, Pengguna — dilengkapi kartu profil pengguna di bagian paling bawah yang memuat avatar inisial, nama, peran kerja, dan tombol keluar (*logout*).
 
-### Breakpoints
+### Titik Putus Responsif (*Breakpoints*)
 
-| Width | Behavior |
+| Lebar Layar | Perilaku Responsif |
 |---|---|
-| ≤1400 | `.split.fill` stacks (main form above aside) so tables keep room |
-| ≤1100 | sidebar becomes top bar + hamburger (`#nav-toggle-btn`, `.nav-open`), `.split` stacks, grid 2 columns |
-| ≤640 | body padding 8, shell padding 20/16, card padding 24, `.display` 30, grid and `.cols--2` single column |
+| ≤ 1400px | Tata letak `.split.fill` bertumpuk vertikal (formulir utama di atas `.aside`) agar ruang tabel tetap longgar |
+| ≤ 1100px | Navigasi samping berubah menjadi bilah atas + tombol hamburger (`#nav-toggle-btn`, `.nav-open`), `.split` bertumpuk, grid katalog menjadi 2 kolom |
+| ≤ 640px | *Padding* body menjadi 8px, *padding* kerangka utama 20px/16px, *padding* kartu 24px, ukuran teks `.display` menjadi 30px, grid dan `.cols--2` menjadi 1 kolom penuh |
 
-Mobile rule: everything must remain usable at 360px wide with tap targets ≥44px. Primary buttons are 48px tall by default — keep that.
+Aturan tampilan ponsel: antarmuka harus tetap nyaman dioperasikan pada resolusi lebar 360px dengan target sentuhan tombol minimal 44px. Tombol utama secara baku memiliki tinggi 48px — pertahankan standar ini.
 
 ---
 
-## 3. Components
+## 3. Komponen Antarmuka
 
-### Buttons
+### Tombol (Buttons)
 
 ```html
 <a class="btn" href="…">Batal</a>
 <button class="btn btn--primary" type="submit">Simpan</button>
 <button class="btn btn--dark" type="submit">Simpan</button>
-<a class="btn btn--icon" href="…" aria-label="Edit">…ikon…</a>
+<a class="btn btn--icon" href="…" aria-label="Ubah">…ikon…</a>
 ```
 
-| Class | Look | Meaning |
+| Kelas | Tampilan Visual | Makna Penggunaan |
 |---|---|---|
-| `.btn` | white/soft fill + 1px dark outline | neutral: Batal, Ekspor, secondary |
-| `.btn--primary` | solid `--primary`, white text | main action: Simpan, Tambah, Cari |
-| `.btn--dark` | solid `--dark`, white text | alternate main action (Barang Keluar, Masuk Petugas) |
-| `.btn--icon` | 40px circle, no border | edit/delete/close/stepper buttons |
+| `.btn` | Latar putih/soft + garis tepi tipis gelap 1px | Netral: Batal, Ekspor, tombol sekunder |
+| `.btn--primary` | Latar pejal `--primary`, teks putih | Aksi utama: Simpan, Tambah, Cari |
+| `.btn--dark` | Latar pejal `--dark`, teks putih | Aksi utama alternatif (Barang Keluar, Masuk Petugas) |
+| `.btn--icon` | Lingkaran 40px tanpa garis tepi | Tombol ubah, hapus, tutup, atau pengatur angka *stepper* |
 
-Rules: height 48 (icon 40, stepper 32), radius 24, weight 600, `gap: 8px` before icons, never two primaries side by side, destructive action uses plain `.btn` with `.text-danger` intent + `confirm()` — no red solid button exists yet.
+Aturan penataan: tinggi 48px (tombol ikon 40px, *stepper* 32px), lengkungan sudut 24px, ketebalan teks 600, spasi `gap: 8px` sebelum ikon. Jangan pernah menyandingkan dua tombol varian *primary* berdampingan. Aksi destruktif (seperti hapus) menggunakan varian netral `.btn` yang dipadukan kelas `.text-danger` dan dialog konfirmasi `confirm()` — belum disediakan tombol merah pejal.
 
-### Inputs
+### Kolom Isian (Inputs)
 
 ```html
 <label>Nama produk
@@ -148,42 +148,42 @@ Rules: height 48 (icon 40, stepper 32), radius 24, weight 600, `gap: 8px` before
 <label class="input"><?php echo ikon('search'); ?><input type="search" name="q"></label>
 ```
 
-`.input` is the box (48px, `--soft`, radius 14, icon slot left). Inputs inside `.card--soft` get white fill automatically. Focus = 2px primary outline via `:focus-within`. `.input--area` for textareas, `.input--search` for the 56px pill search with inline button.
+Elemen `.input` berfungsi sebagai kotak pembungkus (tinggi 48px, latar `--soft`, sudut lengkung 14px, area ikon di sebelah kiri). Input di dalam kontainer `.card--soft` otomatis memiliki latar berwarna putih. Indikator fokus berupa garis tepi ungu 2px melalui selektor `:focus-within`. Gunakan `.input--area` untuk area teks (*textarea*), dan `.input--search` untuk kolom pencarian berbentuk kapsul setinggi 56px dengan tombol terintegrasi di dalamnya.
 
-Read-only fields (`Dicatat oleh`) use `readonly` + lock icon + "otomatis" caption. Never `disabled` for values that must submit.
+Kolom isian yang hanya bisa dibaca (`Dicatat oleh`) menggunakan atribut `readonly` + ikon gembok + teks keterangan "otomatis". Jangan gunakan atribut `disabled` pada kolom yang nilainya wajib terkirim ke server saat formulir disubmit.
 
-### Chips, tabs, badges
+### Tombol Filter (Chips), Tab Navigasi, dan Lencana (Badges)
 
-- `.chip` — filter pills; `.chip.active` = dark pill, white text; `.chip--glass` = translucent pill for gradient/dark cards.
-- `.tabs` — segmented control container holding two `.chip`s (Barang Masuk / Barang Keluar), active one dark.
-- `.status` + `status_*` — stock badge with auto dot via `::before`. Text always exactly `Tersedia`, `Menipis`, `Habis`.
-- `<select class="status text-primary">` is the existing hack for the "Alasan" dropdown in Barang Keluar. Prefer a real `.select` style when it is added.
+- `.chip` — tombol kapsul untuk filter data; kelas `.chip.active` = kapsul gelap dengan teks putih; `.chip--glass` = kapsul transparan untuk kartu bergradasi/gelap.
+- `.tabs` — pembungkus kendali segmen yang menampung dua `.chip` berdampingan (contoh: Barang Masuk / Barang Keluar), di mana segmen aktif berwarna gelap.
+- `.status` + `status_*` — lencana status ketersediaan barang dengan titik indikator otomatis via pseudo-elemen `::before`. Penulisan teks status harus presisi: `Tersedia`, `Menipis`, atau `Habis`.
+- `<select class="status text-primary">` merupakan solusi sementara yang saat ini digunakan untuk dropdown "Alasan" pada modul Barang Keluar. Lebih disarankan memakai gaya komponen `.select` tersendiri saat diperbarui nanti.
 
-### Cards
+### Kontainer Kartu (Cards)
 
-| Class | Use |
+| Kelas | Penggunaan |
 |---|---|
-| `.card` | 32px padding, radius 28, no background of its own |
-| `.card--soft` | `--soft` fill, padding 14 (24 inside `main`) — default content card |
-| `.card--dark` | near-black card, white text — info panel (jam buka) |
-| `.card--gradient` | purple gradient hero, white text — login panel, catalog hero |
+| `.card` | *Padding* 32px, lengkungan 28px, tanpa warna latar belakang bawaan |
+| `.card--soft` | Warna latar `--soft`, *padding* 14px (24px jika berada di dalam tag `main`) — kartu konten standar |
+| `.card--dark` | Kartu berwarna mendekati hitam dengan teks putih — panel informasi (seperti jam buka toko) |
+| `.card--gradient` | Kartu dengan warna gradasi ungu dan teks putih — panel formulir login, *hero banner* katalog |
 
-Structure: `.card--soft stack` for vertical content; sub-blocks use `.tile` (white, radius 16, padding 12/14) for list rows inside a soft card.
+Struktur kartu: gunakan `.card--soft stack` untuk konten berorientasi vertikal; blok bagian dalam menggunakan kelas `.tile` (ubin putih, lengkungan 16px, *padding* 12px/14px) untuk baris data daftar di dalam kartu lembut.
 
-### Table as card rows
+### Tabel Data Bergaya Kartu
 
 ```html
 <section class="card card--soft stack fill">
     <div class="scroll">
         <table class="table">…</table>
     </div>
-    <footer class="row between push">…count + pagination…</footer>
+    <footer class="row between push">…jumlah data + paginasi…</footer>
 </section>
 ```
 
-Rows are separate white cards (`border-spacing: 0 8px`), first/last cell rounded. Header cells are muted 12px, not bold. All cells `white-space: nowrap` → always wrap table in `.scroll`.
+Tiap baris data tabel tampak seperti kartu putih terpisah (`border-spacing: 0 8px`), dengan sudut sel pertama dan terakhir membulat. Sel judul tabel (*th*) berukuran 12px dengan warna *muted* dan tidak dicetak tebal. Semua isi sel diberi aturan `white-space: nowrap` → selalu bungkus elemen tabel di dalam kontainer `.scroll`.
 
-### Stepper (quantity)
+### Pengatur Kuantitas (Stepper)
 
 ```html
 <div class="row stepper">
@@ -193,9 +193,9 @@ Rows are separate white cards (`border-spacing: 0 8px`), first/last cell rounded
 </div>
 ```
 
-Handled by `app.js`: `data-step` bumps the sibling input and re-fires `input`. Row must carry `data-stok` so live recalculation works.
+Dijalankan oleh logika di berkas `app.js`: atribut `data-step` mengubah nilai input angka di sampingnya sekaligus memicu ulang event `input`. Baris tabel wajib menyertakan atribut `data-stok` agar kalkulasi selisih stok secara langsung (*live math*) dapat berfungsi.
 
-### Dropzone (photo)
+### Area Unggah Berkas Foto (Dropzone)
 
 ```html
 <label class="tile drop center">
@@ -206,25 +206,25 @@ Handled by `app.js`: `data-step` bumps the sibling input and re-fires `input`. R
 </label>
 ```
 
-Dashed lavender border, min-height 300. JS rejects >2MB, previews via `URL.createObjectURL`, swaps icon for preview.
+Memiliki garis putus-putus (*dashed*) bernuansa lavender dengan tinggi minimal 300px. Skrip JavaScript akan menolak berkas berukuran >2 MB, menampilkan pratinjau instan via `URL.createObjectURL`, serta menyembunyikan ikon unggah saat gambar terpilih.
 
-### Pagination
+### Komponen Paginasi
 
 ```php
 <?php include __DIR__ . '/../includes/pagination.php'; ?>
 ```
 
-Renders `.btn--icon` numbers, current one `.btn--primary` + `aria-current="page"`. Requires `$totalPages`, `$page`. Hidden when one page. Always pair with a "Menampilkan X–Y dari N" line.
+Menghasilkan deretan angka dengan gaya tombol `.btn--icon`, di mana halaman yang sedang aktif mendapatkan kelas `.btn--primary` beserta atribut `aria-current="page"`. Paginasi otomatis disembunyikan apabila seluruh data muat dalam satu halaman. Selalu pasangkan komponen ini dengan teks keterangan "Menampilkan X–Y dari N barang".
 
-### Alert, divider, avatar
+### Notifikasi, Garis Pembatas, dan Avatar
 
-- `.alert` — inline error only (red on pink). Use `role="alert"`. Success flash has no style yet.
-- `.divider` — centered label with rules, used as "atau" between login and catalog link.
-- `.avatar` — 44px circle with initials, `#DCD6FD` background.
+- `.alert` — khusus untuk notifikasi galat sebaris (*inline error*) berupa teks merah di atas latar merah muda. Selalu gunakan atribut `role="alert"`. Notifikasi sukses saat ini belum memiliki gaya styling tersendiri.
+- `.divider` — garis pemisah horizontal dengan teks label di tengah (contoh: teks "atau" antara tombol masuk dan tautan katalog).
+- `.avatar` — lingkaran berdiameter 44px yang memuat inisial nama dengan latar belakang warna `#DCD6FD`.
 
-### Empty state
+### Status Data Kosong (Empty State)
 
-No component yet. Existing pattern: a soft card with muted centered text + link back. Standardize as:
+Belum memiliki komponen khusus yang baku. Pola yang saat ini diterapkan adalah kartu lembut dengan teks rata tengah berwarna abu-abu redup (*muted*) disertai tautan pemulihan:
 
 ```html
 <p class="card card--soft muted text-center">Tidak ada … <a href="…">Lihat semua</a></p>
@@ -232,92 +232,92 @@ No component yet. Existing pattern: a soft card with muted centered text + link 
 
 ---
 
-## 4. Page patterns
+## 4. Pola Tata Letak Halaman
 
-**List page** — header (h1 + primary action) → toolbar (search form + category chips) → soft card containing `.scroll` table → footer with count + pagination. Search submits with `GET` to the same page; live filtering via `#search-input` is a progressive enhancement only.
+**Halaman Daftar (List Page)** — Bagian header (judul h1 + aksi utama) → bilah alat / *toolbar* (formulir pencarian + *chip* filter kategori) → kartu lembut yang menampung tabel dengan pembungkus `.scroll` → bagian footer berisi info total baris data + komponen paginasi. Pencarian dikirim via metode `GET` ke halaman yang sama; filter instan via input `#search-input` hanya berfungsi sebagai peningkatan fungsionalitas visual (*progressive enhancement*).
 
-**Form page** — header with breadcrumb (`Produk › Tambah Produk`) + close icon → `<form class="split fill">` with soft card on the left (sections: info, harga, stok) and `.aside` on the right (photo) → footer row pinned with `.push` holding the warning note, Batal, Simpan.
+**Halaman Formulir (Form Page)** — Bagian header dilengkapi remah roti (*breadcrumb*, contoh: `Produk › Tambah Produk`) + tombol ikon silang untuk menutup → `<form class="split fill">` dengan kartu lembut di sisi kiri (terbagi atas seksi info dasar, harga, dan stok) dan `.aside` di sisi kanan (area unggah foto) → baris footer yang ditahan di bagian bawah dengan kelas `.push` yang memuat teks pengingat, tombol Batal, dan tombol Simpan.
 
-**Mutation page (masuk/keluar)** — header with `.tabs` toggle → soft card with `.cols` header fields (tanggal, pemasok/sesi, dicatat oleh) → summary count `N produk · N unit` in `[data-ringkasan]` → search → mutation table → footer note + Batal + Simpan → aside "sesi ini" list of `.tile` rows.
+**Halaman Mutasi Stok (Masuk/Keluar)** — Bagian header dilengkapi kontrol beralih tab `.tabs` → kartu lembut dengan bidang input informasi umum via kelas `.cols` (tanggal, pemasok/sesi, nama pencatat) → baris ringkasan kuantitas `N produk · N unit` pada penampung `[data-ringkasan]` → bilah pencarian item → tabel baris mutasi → catatan peringatan footer + tombol Batal + tombol Simpan → panel samping `.aside` berisi daftar transaksi "sesi ini" yang disusun menggunakan baris `.tile`.
 
-**Dashboard** — h1 + "Catat Barang Masuk" → `.split` of metric cards (today in / today out) → full-width metric card. Metric card = `.card--soft`, title `h3`, then dark icon tile + `.display` number + `.small` unit.
+**Dasbor (Dashboard)** — Judul h1 + tombol cepat "Catat Barang Masuk" → tata letak `.split` berisi kartu-kartu statistik (barang masuk hari ini / keluar hari ini) → kartu metrik lebar penuh. Anatomi kartu metrik = kontainer `.card--soft`, judul subbab `h3`, ubin ikon berlatar gelap + angka statistik besar berkode kelas `.display` + keterangan satuan kecil `.small`.
 
-**Catalog (public)** — header: logo + "Masuk Petugas" dark button → `.split`: gradient hero with search, dark card with opening hours + address → `.chip` category nav (all 8 always visible) → `.grid` of product cards → pagination → no footer nav. Product card: `.card--soft`, thumbnail (`.thumb`), category `.small` muted, name `h3`, `.price` + `/satuan`, stock line + status badge. `.out` (Habis) grays the thumbnail and title.
+**Katalog Belanja Publik** — Bagian header: logo toko + tombol gelap "Masuk Petugas" → tata letak `.split`: kartu *hero* gradasi berisi bilah pencarian dan kartu gelap berisi informasi jam operasional toko serta alamat fisik → baris navigasi filter kategori berupa *chip* (ke-8 kategori selalu ditampilkan) → tata letak `.grid` kartu produk → navigasi paginasi → tidak memerlukan navigasi footer. Struktur kartu produk: kontainer `.card--soft`, foto produk (`.thumb`), label kategori `.small` abu-abu, judul nama produk `h3`, harga `.price` + `/satuan`, indikator sisa stok + lencana status ketersediaan. Kelas `.out` (Habis) akan membuat foto produk dan teks judul menjadi abu-abu redup.
 
 ---
 
-## 5. Icons
+## 5. Standar Penggunaan Ikon
 
-27 SVG files in `assets/component/`. Never inline an SVG by hand:
+Tersedia 27 berkas ikon SVG di dalam direktori `assets/component/`. Hindari menyematkan kode SVG mentah secara manual di berkas tampilan antarmuka:
 
 ```php
 <?php echo ikon('box', 20); ?>
 ```
 
-- Default size 18; 22 in sidebar menu; 16 in tables/footnotes; 24–32 in empty/upload slots.
-- Output is `aria-hidden="true"` — every icon-only control needs `aria-label` on the parent.
-- Available: `alert basket box calendar check chevron clipboard-check clock download file-text house image keluar lock log-out map-pin masuk pencil plus search tag trash truck upload user users x`.
+- Ukuran standar adalah 18px; 22px untuk menu bilah samping; 16px untuk baris tabel dan catatan kaki; 24–32px untuk area unggah foto atau penampung status kosong.
+- Output fungsi otomatis menyertakan atribut `aria-hidden="true"` — pastikan setiap tombol yang hanya berupa ikon memiliki atribut pelengkap `aria-label` pada elemen pembungkusnya.
+- Daftar nama ikon yang tersedia: `alert basket box calendar check chevron clipboard-check clock download file-text house image keluar lock log-out map-pin masuk pencil plus search tag trash truck upload user users x`.
 
 ---
 
-## 6. Content and formatting rules
+## 6. Standar Penulisan dan Format Konten
 
-- UI language: Indonesian, sentence case for sentences, Title Case for menu labels and buttons (`Barang Masuk`, `Simpan Produk`).
-- Currency: always `rupiah()` → `Rp72.000` (no space, dot thousands). Never write prices by hand.
-- Units: stored capitalized (`Karung`, `Pcs`, `Kg`), shown lowercase after a value (`42 karung`, `/pcs`).
-- Status words are fixed: `Tersedia`, `Menipis`, `Habis`. Reasons fixed: `Terjual`, `Rusak`, `Kedaluwarsa`.
-- Transaction numbers: `BM-####`, `BK-####`, `SO-####`; shown muted with time (`#BM-0424 · 19:12`).
-- Dates in inputs use `Y-m-d`; display dates in body copy as `Senin, 13 Okt 2026` (formatter not implemented yet).
-- Empty vs zero: say "Belum ada …" for empty lists, `Stok 0 pcs` for zero stock.
-- Notes use `.muted .small` with an icon (`alert` for warnings, `lock` for locked fields).
-
----
-
-## 7. Accessibility baseline
-
-Current defaults: 48px primary controls, 18px checkboxes, `aria-label` on icon buttons, `aria-expanded` on hamburger, `aria-current` on active nav/pagination, `role="alert"` on error, `<label>` wraps every input, `lang="id"`, CSP set in both headers.
-
-Gaps to close when CSS is next touched (backlog, not current behavior):
-
-1. White on `--primary #8B7CF6` ≈ 3.0:1 → darken primary for text-bearing buttons (target ≥4.5:1) or use `--dark` for text buttons.
-2. `--muted #8E8E99` on white ≈ 3.2:1 → darken to ~`#6E6E7A` for real text, keep original for decorative only.
-3. No `:focus-visible` on `.btn`, `.chip`, `.menu a` — add 2px primary outline with offset.
-4. Add `scope="col"` to `.table th`; add a skip link to `main`.
-5. No `.btn:disabled` / `.btn[aria-disabled="true"]` style — disabled state currently looks clickable.
-6. No print stylesheet for "Cetak" (PRD RPT-4).
-7. No reduced-motion handling (nothing animates yet, so low risk).
+- Bahasa antarmuka: Bahasa Indonesia, gunakan format kalimat biasa (*sentence case*) untuk teks penjelasan, dan huruf kapital di awal kata (*Title Case*) untuk label menu dan tombol (`Barang Masuk`, `Simpan Produk`).
+- Format mata uang: Wajib melalui fungsi pembantu `rupiah()` → `Rp72.000` (tanpa spasi setelah "Rp", pemisah ribuan memakai titik). Dilarang mengetik nominal harga secara manual.
+- Format satuan produk: Disimpan dengan huruf kapital di awal pada database (`Karung`, `Pcs`, `Kg`), dan ditampilkan dengan huruf kecil setelah angka kuantitas (`42 karung`, `/pcs`).
+- Pilihan kata status stok bersifat baku: `Tersedia`, `Menipis`, `Habis`. Pilihan kata alasan mutasi keluar bersifat baku: `Terjual`, `Rusak`, `Kedaluwarsa`.
+- Format nomor transaksi: Awalan `BM-####`, `BK-####`, `SO-####`; ditampilkan dengan warna abu-abu samar bersama keterangan waktu (contoh: `#BM-0424 · 19:12`).
+- Format tanggal pada kolom input menggunakan `Y-m-d`; format tanggal tampilan di halaman antarmuka memakai gaya lokal `Senin, 13 Okt 2026` (fungsi pemformat belum diimplementasikan penuh).
+- Penanganan data kosong vs nol: Gunakan kalimat "Belum ada …" untuk daftar yang kosong, dan tulis `Stok 0 pcs` jika kuantitas barang bernilai nol.
+- Teks catatan kaki menggunakan kelas utilitas `.muted .small` dipadukan dengan ikon pendukung (`alert` untuk peringatan penting, `lock` untuk kolom yang terkunci).
 
 ---
 
-## 8. Screen inventory
+## 7. Acuan Aksesibilitas (Accessibility Baseline)
 
-| Screen | File | State |
+Konfigurasi baku saat ini: kontrol aksi utama minimal 48px, kotak centang minimal 18px, penambahan `aria-label` pada tombol berbasis ikon, `aria-expanded` pada menu navigasi seluler, `aria-current` pada menu aktif dan nomor halaman paginasi, penanda `role="alert"` pada pesan galat, seluruh kolom input dibungkus elemen `<label>`, penetapan atribut `lang="id"`, serta penerapan aturan CSP (*Content Security Policy*) di kedua kerangka header.
+
+Daftar perbaikan aksesibilitas untuk tahapan CSS berikutnya (*backlog*):
+
+1. Rasio kontras teks putih di atas latar `--primary #8B7CF6` bernilai ≈ 3.0:1 → gelapkan warna utama untuk tombol yang memuat teks (target minimal rasio ≥ 4.5:1) atau alihkan menggunakan varian tombol gelap `--dark`.
+2. Warna teks abu-abu `--muted #8E8E99` di atas latar putih memiliki rasio ≈ 3.2:1 → gelapkan menjadi sekitar `#6E6E7A` untuk teks bacaan yang penting, sisakan warna asli hanya untuk elemen dekoratif.
+3. Belum ada visualisasi `:focus-visible` pada tombol `.btn`, *chip* kategori, maupun tautan menu `.menu a` — tambahkan garis luar fokus warna utama selebar 2px dengan jarak *offset*.
+4. Tambahkan atribut `scope="col"` pada setiap sel judul tabel `<th>`; sediakan tautan loncat langsung (*skip link*) menuju tag `<main>`.
+5. Belum ada visualisasi status nonaktif pada `.btn:disabled` maupun `.btn[aria-disabled="true"]` — tombol yang dinonaktifkan saat ini masih tampak seperti bisa diklik.
+6. Belum ada berkas aturan CSS khusus cetak (*print stylesheet*) untuk mendukung fungsi "Cetak" (kebutuhan PRD RPT-4).
+7. Belum ada penanganan preferensi gerak berkurang (*reduced-motion*) — tingkat risiko masih rendah karena aplikasi belum memuat animasi berat.
+
+---
+
+## 8. Inventarisasi Halaman
+
+| Halaman | Berkas | Status Pengerjaan |
 |---|---|---|
-| Katalog Pembeli (public) | `index.php` | Built — dummy data, search/filter/sort/pagination work |
-| Login | `auth/login.php` | UI only — `auth/proses_login.php` empty, session never set |
-| Dashboard | `admin/index.php` | Static placeholders (120 / 86 / 248); no restock list, charts, activity |
-| Data Produk | `admin/produk.php` | Table + search + filter + pagination; edit/delete/ekspor are `#` |
-| Tambah Produk | `admin/produk_tambah.php` | UI only; `PRD-072` hardcoded, 5 of 8 categories, no upload handler |
-| Kategori | `admin/kategori.php` | UI only; hardcoded list, panel edits nothing |
-| Barang Masuk | `admin/barang_masuk.php` | UI + live stock math; no POST, no BM numbering |
-| Barang Keluar | `admin/barang_keluar.php` | UI + live stock math + reason select; no POST |
-| Stock Opname | `admin/stock_opname.php` | Empty shell |
-| Pemasok | `admin/pemasok.php` | Empty shell |
-| Laporan | `admin/laporan.php` | Empty shell |
-| Pengguna | `admin/pengguna.php` | Empty shell |
-| Cek Harga (penjaga) | — | Not built |
-| Edit Produk / Edit Pemasok / Riwayat Opname | — | Not built |
+| Katalog Pembeli (Publik) | `index.php` | Telah dibangun — data tiruan, pencarian/filter/pengurutan/paginasi berfungsi |
+| Login Petugas | `auth/login.php` | Antarmuka formulir saja — pemroses `auth/proses_login.php` masih kosong, sesi belum tersimpan |
+| Dasbor Admin | `admin/index.php` | Menggunakan angka penampung statis (120 / 86 / 248); daftar perlu restock, diagram, dan riwayat aktivitas belum aktif |
+| Data Master Produk | `admin/produk.php` | Tabel + pencarian + filter + paginasi berfungsi; tautan ubah/hapus/ekspor masih tanda pagar (`#`) |
+| Tambah Produk Baru | `admin/produk_tambah.php` | Antarmuka formulir saja; kode produk statis `PRD-072`, baru memuat 5 dari 8 kategori, penanganan unggah belum aktif |
+| Kelola Kategori | `admin/kategori.php` | Antarmuka formulir saja; daftar kategori masih statis, panel belum menyimpan perubahan ke DB |
+| Barang Masuk | `admin/barang_masuk.php` | Antarmuka lengkap + kalkulasi selisih stok aktif via JS; belum ada *handler* simpan POST, belum ada penomoran BM otomatis |
+| Barang Keluar | `admin/barang_keluar.php` | Antarmuka lengkap + kalkulasi stok aktif + pilihan alasan mutasi; belum ada penanganan POST |
+| Stock Opname | `admin/stock_opname.php` | Kerangka kosong (hanya memuat judul) |
+| Pemasok | `admin/pemasok.php` | Kerangka kosong (hanya memuat judul) |
+| Laporan Persediaan | `admin/laporan.php` | Kerangka kosong (hanya memuat judul) |
+| Kelola Pengguna | `admin/pengguna.php` | Kerangka kosong (hanya memuat judul) |
+| Cek Harga & Stok (Penjaga) | — | Belum dibangun |
+| Ubah Produk / Ubah Pemasok / Riwayat Opname | — | Belum dibangun |
 
-Data source today: `includes/data_produk.php` (8 dummy rows) and inline arrays per page. Schema exists in `sql/01_schema.sql` but nothing queries it.
+Sumber data saat ini: Berkas `includes/data_produk.php` (8 baris data tiruan) dan definisi array sebaris pada masing-masing halaman. Skema basis data telah tersedia pada `sql/01_schema.sql`, namun belum dihubungkan ke modul-modul antarmuka tersebut.
 
 ---
 
-## 9. Known deviations and decisions
+## 9. Keputusan Teknis dan Deviasi yang Diketahui
 
-- **Paginate 5 per page** in admin tables vs 8 in PRD — code keeps 5 to fit the soft card; align with PRD when the real list is wired.
-- **Role-agnostic sidebar** — PRD requires a 3-item nav for Penjaga (Cek Harga, Barang Masuk, Barang Keluar). `$menu` in `header_admin.php` needs a role check, not a second header file.
-- **Auth commented out** in every admin page (`// require_once …/auth.php`). Re-enable before any demo; `auth.php` already redirects correctly using `$base`.
-- **Status logic lives in `helpers.php::status_stok()`**, not in CSS or SQL. Keep it that way; it returns `[label, badgeClass, textClass]` and the `stok < min` boundary matches PRD.
-- **`.split.fill` collapses at ≤1400px** — deliberate, keeps mutation tables usable on 1366px laptops.
-- **No component library, no build step.** Add CSS to `style.css` under the matching section comment; do not introduce Tailwind/Bootstrap/Sass.
-- **JS is vanilla, delegated, no framework.** New behavior goes in `app.js` with `data-*` hooks and optional chaining; pages must still work without JS (form GETs/POSTs).
+- **Paginasi 5 baris per halaman** di tabel panel admin saat ini berbeda dengan ketentuan 8 baris pada dokumen PRD — kode sengaja membatasi 5 baris agar pas di dalam kontainer kartu lembut (*soft card*); selaraskan kembali ke 8 baris saat terhubung dengan database nyata.
+- **Navigasi samping belum membedakan hak akses peran** — PRD menentukan 3 menu ringkas untuk Penjaga (Cek Harga, Barang Masuk, Barang Keluar). Variabel array `$menu` pada berkas `header_admin.php` cukup ditambahkan validasi pengecekan peran pengguna, bukan dengan membuat berkas header baru.
+- **Pengecekan autentikasi login masih dinonaktifkan** pada seluruh halaman admin (`// require_once …/auth.php`). Aktifkan kembali baris ini sebelum uji coba demo; fungsi `auth.php` telah dirancang untuk menangani pengalihan rute login secara tepat menggunakan variabel `$base`.
+- **Logika evaluasi status stok berada terpusat di fungsi `helpers.php::status_stok()`**, bukan ditulis acak di CSS atau skrip SQL. Pertahankan pola terpusat ini; fungsi mengembalikan nilai `[label, badgeClass, textClass]` dan batasan `stok < min` telah sesuai dengan kebutuhan PRD.
+- **Kelas `.split.fill` otomatis bertumpuk ke bawah pada resolusi layar ≤ 1400px** — keputusan ini disengaja agar tabel mutasi barang masuk/keluar tetap luas dan mudah dibaca pada layar laptop beresolusi 1366px.
+- **Tanpa pustaka komponen eksternal, tanpa proses kompilasi (*build step*).** Penambahan kode CSS harus diletakkan pada berkas `style.css` di bawah komentar bagian yang relevan; jangan memasukkan framework seperti Tailwind, Bootstrap, atau Sass.
+- **JavaScript murni (Vanilla JS), berbasis delegasi event, tanpa framework.** Logika interaksi baru diletakkan pada berkas `app.js` memanfaatkan atribut kait `data-*` dan *optional chaining*; seluruh formulir halaman harus dipastikan tetap dapat berfungsi normal melalui metode POST/GET bawaan peramban meski JavaScript dimatikan.

@@ -4,15 +4,15 @@
 
 | | |
 |---|---|
-| **Version** | 1.0 (draft) |
-| **Project type** | PBL (Project Based Learning), Politeknik Negeri Malang, Class TI-2E |
-| **Partner / client** | Toko Sembako A1 (contact: Ilham) |
-| **Duration** | 16 weeks |
-| **Sources** | `Bukti_Proposal_Kelompok1_revisi8.pdf`, `Bukti_UI_UX_revisi4.pdf` |
+| **Versi** | 1.0 (draf) |
+| **Jenis Proyek** | PBL (Project Based Learning), Politeknik Negeri Malang, Kelas TI-2E |
+| **Mitra / Klien** | Toko Sembako A1 (kontak: Ilham) |
+| **Durasi** | 16 minggu |
+| **Sumber Acuan** | `Bukti_Proposal_Kelompok1_revisi8.pdf`, `Bukti_UI_UX_revisi4.pdf` |
 
-**Team**
+**Tim Pengembang**
 
-| Name | Role |
+| Nama | Peran |
 |---|---|
 | Raja Moreno | Project Manager |
 | Ahmad Sultan Zaky | Back-End Developer |
@@ -21,214 +21,214 @@
 
 ---
 
-## 1. Overview
+## 1. Gambaran Umum
 
-A responsive, web-based inventory system that replaces the paper stock book at Toko Sembako A1. It records every stock movement (goods in, goods out, stock adjustment), keeps current stock accurate, stores selling prices as a reference for shop staff, warns when stock is low, and exposes a public catalog so customers can check availability before visiting.
+Sistem inventaris responsif berbasis web yang menggantikan pencatatan buku stok fisik di Toko Sembako A1. Sistem ini mencatat setiap mutasi stok (barang masuk, barang keluar, penyesuaian stok), menjaga akurasi stok terkini, menyimpan harga jual sebagai referensi bagi staf toko, memberikan peringatan saat stok menipis, serta menyediakan katalog publik agar pelanggan dapat memeriksa ketersediaan barang sebelum datang langsung ke toko.
 
-**This is an inventory-only product.** It does not handle sales, payments, invoices, or finances.
+**Produk ini murni sistem inventaris.** Sistem tidak memproses penjualan, kasir, pembayaran, faktur, maupun laporan keuangan.
 
-## 2. Problem Statement
+## 2. Pernyataan Masalah
 
-Findings from the owner interview (16 Sep 2026):
+Temuan dari sesi wawancara pemilik toko (16 September 2026):
 
-| # | Problem | Impact |
+| # | Permasalahan | Dampak |
 |---|---|---|
-| 1 | Stock is recorded in a paper book; outgoing goods are rarely logged | Book stock constantly differs from shelf stock (esp. rice, cooking oil, sugar) |
-| 2 | Notebooks get torn, wet, or replaced | Stock history cannot be traced |
-| 3 | Staff memorize selling prices | Wrong prices quoted, especially after supplier price increases |
-| 4 | No low-stock indicator | Restocking is late; items are discovered empty when a customer asks |
-| 5 | Supplier notes are kept haphazardly | No per-supplier supply history |
-| 6 | Damaged/expired goods are discarded or returned without records | Losses are invisible |
-| 7 | Customers ask about availability via WhatsApp or in person | Wasted trips when item is out of stock |
+| 1 | Stok dicatat manual di buku kertas; pengeluaran barang jarang dibukukan | Stok di buku kerap berselisih dengan stok fisik di rak (terutama beras, minyak goreng, dan gula) |
+| 2 | Buku catatan rentan robek, basah, atau hilang saat diganti | Riwayat keluar-masuk stok tidak dapat dilacak secara akurat |
+| 3 | Staf hanya menghafal harga jual | Sering terjadi kesalahan penyebutan harga, terutama pasca kenaikan harga dari pemasok |
+| 4 | Tidak ada indikator stok menipis | Pasokan ulang terlambat; barang baru disadari habis saat ada pembeli yang menanyakan |
+| 5 | Nota dari pemasok disimpan tidak teratur | Tidak terdapat histori pasokan per pemasok |
+| 6 | Barang rusak/kedaluwarsa dibuang atau diretur tanpa pencatatan | Nilai kerugian toko tidak terpantau secara transparan |
+| 7 | Pelanggan menanyakan ketersediaan barang via WhatsApp atau datang langsung | Pelanggan kecewa dan membuang waktu jika barang yang dicari habis |
 
-Constraints from the owner: payment stays cash; the shop has Android phones and laptops with internet; the shop opens 07.00–12.00 and 19.00–21.00 WIB.
+Batasan operasional dari pemilik toko: transaksi tetap tunai; toko memiliki ponsel pintar Android dan laptop yang terkoneksi internet; jam buka toko terbagi menjadi dua sesi: 07.00–12.00 dan 19.00–21.00 WIB.
 
-## 3. Goals and Non-Goals
+## 3. Sasaran Proyek (Goals) dan Batasan Lingkup (Non-Goals)
 
-### 3.1 Goals
+### 3.1 Sasaran (Goals)
 
-1. Record goods in and out digitally so stock updates automatically.
-2. Store product data with purchase price and selling price.
-3. Warn the owner when stock reaches the minimum threshold.
-4. Keep a permanent, filterable history of all stock movements.
-5. Let customers view availability through a public web page.
+1. Mencatat barang masuk dan keluar secara digital sehingga angka stok diperbarui secara otomatis.
+2. Menyimpan master data produk lengkap dengan harga beli dan harga jual.
+3. Memberikan peringatan otomatis kepada pemilik saat stok menyentuh ambang batas minimum.
+4. Menyediakan riwayat mutasi stok permanen yang dapat difilter sesuai kebutuhan.
+5. Memungkinkan pembeli melihat ketersediaan stok melalui halaman web publik.
 
-### 3.2 Non-Goals (explicitly out of scope)
+### 3.2 Batasan Lingkup (Non-Goals — Eksplisit di luar cakupan)
 
-- Sales/cashier transactions, payment processing, invoices, receipts
-- Income/expense tracking and financial reports
-- Online ordering or purchasing by customers
-- Store operating-hours configuration (hours are static display text)
-- Multi-store support (single store only)
+- Transaksi kasir/penjualan, integrasi pembayaran, faktur, maupun struk belanja
+- Pembukuan arus kas (pemasukan/pengeluaran) dan laporan keuangan
+- Pemesanan atau pembelian langsung secara daring oleh pelanggan
+- Pengaturan dinamis jam operasional toko (jadwal operasional bersifat teks statis)
+- Multi-cabang (sistem hanya ditujukan untuk satu toko fisik)
 
-## 4. Users and Roles
+## 4. Pengguna dan Peran (Roles)
 
-| Role | Auth | Responsibilities |
+| Peran | Autentikasi | Tanggung Jawab |
 |---|---|---|
-| **Admin / Owner** (e.g. Bu Sri) | Login | Manage all master data (products, categories, suppliers, users); set prices and minimum stock; record goods in/out; perform stock opname; view dashboard and reports |
-| **Shop Keeper / Penjaga** (e.g. Mas Ilham, Dewi) | Login | Record goods in and out during their shift; look up price and stock while serving customers |
-| **Customer / Pembeli** | None (public) | Browse the catalog: photo, price, unit, stock, availability status. Cannot purchase |
+| **Admin / Pemilik** (cth. Bu Sri) | Login | Mengelola seluruh master data (produk, kategori, pemasok, pengguna); mengatur harga dan stok minimum; mencatat barang masuk/keluar; melaksanakan stock opname; memantau dasbor dan laporan |
+| **Penjaga Toko** (cth. Mas Ilham, Dewi) | Login | Mencatat barang masuk dan keluar selama sesi jaga; mencari informasi harga dan stok saat melayani pembeli |
+| **Pelanggan / Pembeli** | Tanpa Login (Publik) | Menjelajahi katalog barang: foto, harga, satuan, stok, serta status ketersediaan. Tidak dapat melakukan pembelian langsung |
 
-Supplier is a data entity only, not a system user.
+Pemasok hanya menjadi entitas data di dalam sistem, bukan pengguna dengan akses login.
 
-## 5. Functional Requirements
+## 5. Kebutuhan Fungsional
 
-Priority: **P0** = must have, **P1** = should have.
+Tingkat Prioritas: **P0** = Wajib Ada (*Must have*), **P1** = Sebaiknya Ada (*Should have*).
 
-### 5.1 Authentication and Access Control
+### 5.1 Autentikasi dan Kontrol Akses
 
-| ID | Requirement | Priority |
+| ID | Kebutuhan | Prioritas |
 |---|---|---|
-| AUTH-1 | Login with username and password; "Ingat saya" (remember me) option | P0 |
-| AUTH-2 | Redirect to role-appropriate home after login (Admin → Dashboard, Penjaga → Cek Harga) | P0 |
-| AUTH-3 | Menus and routes restricted by role; unauthenticated users cannot reach management pages | P0 |
-| AUTH-4 | Deactivated accounts cannot log in, but their historical records remain | P0 |
-| AUTH-5 | Login page links to the public catalog ("Lihat katalog barang") | P0 |
-| AUTH-6 | Passwords stored hashed (never plaintext); minimum 8 characters | P0 |
+| AUTH-1 | Login menggunakan *username* dan *password*; opsi "Ingat saya" | P0 |
+| AUTH-2 | Pengalihan rute (*redirect*) ke halaman awal sesuai peran (Admin → Dasbor, Penjaga → Cek Harga) | P0 |
+| AUTH-3 | Pembatasan menu dan rute navigasi berdasarkan peran; pengguna non-login tidak dapat mengakses halaman manajemen | P0 |
+| AUTH-4 | Akun yang dinonaktifkan tidak dapat login, namun rekaman data historisnya tetap tersimpan | P0 |
+| AUTH-5 | Halaman login menyertakan tautan kembali ke katalog publik ("Lihat katalog barang") | P0 |
+| AUTH-6 | Kata sandi disimpan dalam bentuk *hash* aman (bukan *plaintext*); panjang minimal 8 karakter | P0 |
 
-### 5.2 Dashboard (Admin)
+### 5.2 Dasbor (Admin)
 
-| ID | Requirement | Priority |
+| ID | Kebutuhan | Prioritas |
 |---|---|---|
-| DASH-1 | Greeting by time of day and shortcut button "Catat Barang Masuk" | P1 |
-| DASH-2 | Summary cards: total product types, goods out today (units) | P0 |
-| DASH-3 | "Perlu Restock" list: products below minimum, with status badge (Menipis/Habis) and `stock / min` | P0 |
-| DASH-4 | "Kondisi Stok" donut: share of safe stock vs needs-restock (e.g. 194 of 248 = 78%) | P1 |
-| DASH-5 | "Aktivitas Terbaru": latest movements for today with product, type/reason, time, quantity; link to full history | P0 |
-| DASH-6 | "Masuk vs Keluar" bar chart for the last 7 days with totals | P1 |
-| DASH-7 | "Terlaris Minggu Ini": top-selling product this week with stock, selling price, 7-day outflow, minimum stock | P1 |
-| DASH-8 | Shift progress indicator showing the current session (Pagi 07.00–12.00 / Malam 19.00–21.00) | P1 |
+| DASH-1 | Sapaan waktu otomatis dan tombol pintasan "Catat Barang Masuk" | P1 |
+| DASH-2 | Kartu ringkasan: total varian produk, jumlah barang keluar hari ini (satuan unit) | P0 |
+| DASH-3 | Daftar "Perlu Restock": daftar produk di bawah batas minimum dengan badge status (Menipis/Habis) serta indikator rasio `stok / min` | P0 |
+| DASH-4 | Diagram donat "Kondisi Stok": persentase stok aman vs perlu pasokan ulang (cth. 194 dari 248 = 78%) | P1 |
+| DASH-5 | Daftar "Aktivitas Terbaru": mutasi terakhir hari ini mencakup nama produk, jenis/alasan, waktu, jumlah; dilengkapi tautan menuju riwayat lengkap | P0 |
+| DASH-6 | Diagram batang "Masuk vs Keluar" 7 hari terakhir beserta rekapitulasi total | P1 |
+| DASH-7 | Kartu "Terlaris Minggu Ini": produk paling laris dalam pekan berjalan dengan info sisa stok, harga jual, total keluar 7 hari, dan stok minimum | P1 |
+| DASH-8 | Indikator progres sesi jaga aktif (Pagi 07.00–12.00 / Malam 19.00–21.00) | P1 |
 
-### 5.3 Product Management (Admin)
+### 5.3 Manajemen Produk (Admin)
 
-| ID | Requirement | Priority |
+| ID | Kebutuhan | Prioritas |
 |---|---|---|
-| PRD-1 | Table with columns: product (name + code), category, unit, purchase price, selling price, stock, status, actions (edit/delete) | P0 |
-| PRD-2 | Search by name or code; category filter chips; pagination (8 per page in design) | P0 |
-| PRD-3 | Add product: name, auto-generated code (`PRD-###`), category, unit, purchase price, selling price, initial stock, minimum stock, photo | P0 |
-| PRD-4 | Product code and initial stock are immutable after saving; stock corrections go through Stock Opname | P0 |
-| PRD-5 | Photo upload: JPG/PNG, max 2 MB, 1:1 ratio recommended; only the filename is stored in DB, file stored in a server folder | P0 |
-| PRD-6 | Edit and delete products | P0 |
-| PRD-7 | Export product data ("Ekspor") | P1 |
-| PRD-8 | Shortcut to "Kelola Kategori" | P1 |
+| PRD-1 | Tabel produk: nama + kode produk, kategori, satuan, harga beli, harga jual, stok, status, dan aksi (ubah/hapus) | P0 |
+| PRD-2 | Pencarian berdasarkan nama atau kode; filter *chip* kategori; paginasi (8 baris per halaman sesuai desain) | P0 |
+| PRD-3 | Tambah produk baru: nama, kode otomatis (`PRD-###`), kategori, satuan, harga beli, harga jual, stok awal, stok minimum, dan foto | P0 |
+| PRD-4 | Kode produk dan stok awal bersifat terkunci (*immutable*) setelah disimpan; koreksi stok wajib lewat fitur Stock Opname | P0 |
+| PRD-5 | Unggah foto: format JPG/PNG, ukuran maksimal 2 MB, rasio 1:1; hanya nama file disimpan di basis data, file fisik disimpan di direktori server | P0 |
+| PRD-6 | Fitur ubah (*edit*) dan hapus (*delete*) data produk | P0 |
+| PRD-7 | Ekspor data produk ("Ekspor") | P1 |
+| PRD-8 | Tombol pintas navigasi ke halaman "Kelola Kategori" | P1 |
 
-### 5.4 Category Management (Admin)
+### 5.4 Manajemen Kategori (Admin)
 
-| ID | Requirement | Priority |
+| ID | Kebutuhan | Prioritas |
 |---|---|---|
-| CAT-1 | List categories with description and product count; search | P0 |
-| CAT-2 | Add / edit / delete category (name, optional description) | P0 |
-| CAT-3 | A category still used by products cannot be deleted | P0 |
+| CAT-1 | Tampilan daftar kategori beserta deskripsi dan jumlah produk terkait; fitur pencarian | P0 |
+| CAT-2 | Tambah / ubah / hapus data kategori (nama, deskripsi opsional) | P0 |
+| CAT-3 | Kategori yang masih digunakan oleh produk tidak dapat dihapus | P0 |
 
-Seed categories from design: Beras & Tepung, Minyak, Mi Instan, Minuman, Bumbu, Telur & Susu, Gula & Kopi, Kebutuhan Rumah.
+Data awal kategori dari desain: Beras & Tepung, Minyak, Mi Instan, Minuman, Bumbu, Telur & Susu, Gula & Kopi, Kebutuhan Rumah.
 
-### 5.5 Supplier Management (Admin)
+### 5.5 Manajemen Pemasok (Admin)
 
-| ID | Requirement | Priority |
+| ID | Kebutuhan | Prioritas |
 |---|---|---|
-| SUP-1 | Card grid of suppliers: name, contact person, phone, categories supplied, last supply date, supplies this month; search | P0 |
-| SUP-2 | Detail panel: contact, phone, address, products supplied this month, supply history (BM numbers, date, product count, total units) | P0 |
-| SUP-3 | Add / edit supplier (name, contact name, phone, address) | P0 |
-| SUP-4 | Suppliers with incoming-goods history cannot be deleted | P0 |
-| SUP-5 | "Catat Masuk" shortcut from supplier detail | P1 |
+| SUP-1 | Tampilan *grid card* pemasok: nama, kontak personel, nomor telepon, jenis kategori pasokan, tanggal kirim terakhir, jumlah transaksi bulan ini; fitur pencarian | P0 |
+| SUP-2 | Panel detail: nama kontak, telepon, alamat, pasokan produk bulan ini, riwayat pasokan (nomor BM, tanggal, ragam produk, total unit) | P0 |
+| SUP-3 | Tambah / ubah data pemasok (nama badan/toko, nama kontak, no. telepon, alamat) | P0 |
+| SUP-4 | Pemasok yang memiliki riwayat transaksi barang masuk tidak dapat dihapus | P0 |
+| SUP-5 | Pintasan "Catat Masuk" langsung dari panel detail pemasok | P1 |
 
-### 5.6 Goods In — Barang Masuk (Admin, Penjaga)
+### 5.6 Barang Masuk (Admin, Penjaga)
 
-| ID | Requirement | Priority |
+| ID | Kebutuhan | Prioritas |
 |---|---|---|
-| IN-1 | One transaction = one supplier + many products, sharing one number `BM-####` | P0 |
-| IN-2 | Header fields: date, supplier (dropdown), recorded-by (auto, locked) | P0 |
-| IN-3 | Product search to add lines; each line shows current stock, quantity input (± stepper), resulting new stock with delta | P0 |
-| IN-4 | Summary line: number of products and total units | P1 |
-| IN-5 | On save, stock increases and a `masuk` movement is written per line with stock-before/after | P0 |
-| IN-6 | Side panel "Masuk sesi ini" listing receipts recorded in the current session | P1 |
-| IN-7 | Reminder text: verify items physically before saving; errors are corrected by the owner via Stock Opname | P1 |
+| IN-1 | Satu nomor transaksi `BM-####` mewadahi satu pemasok dengan banyak baris produk | P0 |
+| IN-2 | Data *header*: tanggal, pemasok (*dropdown*), pencatat (terisi otomatis, terkunci) | P0 |
+| IN-3 | Pencarian produk per baris; menampilkan stok saat ini, input kuantitas (kontrol `±`), serta estimasi stok baru beserta perubahannya (+N) | P0 |
+| IN-4 | Baris ringkasan: total varian produk dan total akumulasi unit barang | P1 |
+| IN-5 | Saat disimpan, stok bertambah dan baris `masuk` dicatat ke mutasi stok dengan data stok sebelum/sesudah | P0 |
+| IN-6 | Panel samping "Masuk sesi ini" menampilkan daftar transaksi penerimaan dalam sesi jaga berjalan | P1 |
+| IN-7 | Teks pengingat: lakukan verifikasi fisik sebelum menyimpan; kesalahan input diselesaikan oleh pemilik melalui Stock Opname | P1 |
 
-### 5.7 Goods Out — Barang Keluar (Admin, Penjaga)
+### 5.7 Barang Keluar (Admin, Penjaga)
 
-| ID | Requirement | Priority |
+| ID | Kebutuhan | Prioritas |
 |---|---|---|
-| OUT-1 | One transaction = many products, sharing one number `BK-####` | P0 |
-| OUT-2 | Header fields: date, session (Pagi/Malam, auto), recorded-by (auto, locked) | P0 |
-| OUT-3 | Each line: current stock, quantity, **reason** (Terjual / Rusak / Kedaluwarsa), remaining stock with minimum shown | P0 |
-| OUT-4 | Quantity cannot exceed current stock; stock can never go below zero | P0 |
-| OUT-5 | On save, stock decreases and a `keluar` movement is written with the reason | P0 |
-| OUT-6 | Side panel "Keluar hari ini / sesi ini" listing recent outgoing records | P1 |
-| OUT-7 | Notice: the system only reduces stock; totals and payment are not recorded | P0 |
-| OUT-8 | Toggle between Barang Masuk and Barang Keluar pages from the page header | P1 |
+| OUT-1 | Satu nomor transaksi `BK-####` mewadahi banyak baris produk | P0 |
+| OUT-2 | Data *header*: tanggal, sesi jaga (Pagi/Malam, otomatis), pencatat (terisi otomatis, terkunci) | P0 |
+| OUT-3 | Rincian baris: stok saat ini, kuantitas keluar, **alasan** (Terjual / Rusak / Kedaluwarsa), estimasi sisa stok beserta batas minimum | P0 |
+| OUT-4 | Kuantitas keluar tidak boleh melampaui sisa stok; stok tidak boleh bernilai negatif (< 0) | P0 |
+| OUT-5 | Saat disimpan, stok berkurang dan data mutasi `keluar` dicatat sesuai alasan yang dipilih | P0 |
+| OUT-6 | Panel samping "Keluar hari ini / sesi ini" berisi daftar pengeluaran barang terkini | P1 |
+| OUT-7 | Catatan peringatan: sistem hanya memotong stok; nilai nominal transaksi dan pembayaran tidak dicatat | P0 |
+| OUT-8 | Tombol alih (*toggle*) cepat antara Barang Masuk dan Barang Keluar pada bagian *header* | P1 |
 
 ### 5.8 Stock Opname (Admin)
 
-| ID | Requirement | Priority |
+| ID | Kebutuhan | Prioritas |
 |---|---|---|
-| SO-1 | Choose opname date and category to count; officer shown | P0 |
-| SO-2 | Table per product: system stock, physical stock input, difference (±), note, status (Sesuai / Selisih / Belum) | P0 |
-| SO-3 | Progress counter (e.g. 12 / 18 counted) and summary cards: matching, with difference, not yet counted | P1 |
-| SO-4 | Note field required/encouraged when a difference exists | P0 |
-| SO-5 | "Simpan Penyesuaian" updates system stock and records a `penyesuaian` movement with number `SO-####` | P0 |
-| SO-6 | Opname history ("Riwayat Opname") | P0 |
+| SO-1 | Pemilihan tanggal opname dan target kategori; nama petugas pemeriksa ditampilkan | P0 |
+| SO-2 | Tabel produk: stok sistem, kolom isian stok fisik, selisih (±), catatan selisih, status verifikasi (Sesuai / Selisih / Belum) | P0 |
+| SO-3 | Penghitung progres (cth. 12 / 18 terverifikasi) dan kartu ringkasan: Sesuai, Berselisih, Belum Dihitung | P1 |
+| SO-4 | Kolom catatan wajib diisi jika terdapat selisih fisik | P0 |
+| SO-5 | Aksi "Simpan Penyesuaian" memperbarui stok sistem dan mencatat mutasi `penyesuaian` bernomor transaksi `SO-####` | P0 |
+| SO-6 | Tampilan riwayat penyesuaian ("Riwayat Opname") | P0 |
 
-### 5.9 Price and Stock Check — Cek Harga (Penjaga)
+### 5.9 Cek Harga dan Stok (Penjaga)
 
-| ID | Requirement | Priority |
+| ID | Kebutuhan | Prioritas |
 |---|---|---|
-| CHK-1 | Penjaga's landing page; live search with result count and clear button | P0 |
-| CHK-2 | Category filter chips | P0 |
-| CHK-3 | Product cards: name, selling price (prominent), stock vs minimum with progress bar, status badge | P0 |
-| CHK-4 | Quick button to "Catat Barang Keluar" | P1 |
-| CHK-5 | Penjaga nav limited to: Cek Harga, Barang Masuk, Barang Keluar | P0 |
+| CHK-1 | Halaman utama (*landing page*) penjaga; pencarian instan (*live search*) dengan jumlah hasil dan tombol hapus pencarian | P0 |
+| CHK-2 | Tombol *chip* filter kategori | P0 |
+| CHK-3 | Kartu produk: nama produk, harga jual (ukuran besar/menonjol), sisa stok vs stok minimum beserta indikator batang (*progress bar*), status badge | P0 |
+| CHK-4 | Tombol pintas cepat menuju "Catat Barang Keluar" | P1 |
+| CHK-5 | Menu navigasi penjaga terbatas pada: Cek Harga, Barang Masuk, Barang Keluar | P0 |
 
-### 5.10 Inventory Report and History (Admin)
+### 5.10 Laporan Persediaan dan Riwayat Mutasi (Admin)
 
-| ID | Requirement | Priority |
+| ID | Kebutuhan | Prioritas |
 |---|---|---|
-| RPT-1 | Filters: period, movement type, category, recorder | P0 |
-| RPT-2 | Summary cards: opening stock, goods in (with receipt count), goods out (breakdown: sold / damaged / expired), closing stock | P0 |
-| RPT-3 | Movement history table: time, transaction no., product, type, note (reason or supplier), quantity, recorder; pagination | P0 |
-| RPT-4 | Print ("Cetak") and download ("Unduh Laporan") | P0 |
-| RPT-5 | Integrity: opening + in − out ± adjustments = closing | P0 |
+| RPT-1 | Filter laporan: rentang periode, jenis mutasi, kategori, petugas pencatat | P0 |
+| RPT-2 | Kartu rekapitulasi: stok awal, barang masuk (beserta jumlah transaksi), barang keluar (rincian: terjual / rusak / kedaluwarsa), dan stok akhir | P0 |
+| RPT-3 | Tabel riwayat mutasi: waktu, no. transaksi, nama produk, tipe mutasi, keterangan (alasan / nama pemasok), kuantitas, pencatat; dilengkapi paginasi | P0 |
+| RPT-4 | Fitur cetak fisik ("Cetak") dan unduh berkas ("Unduh Laporan") | P0 |
+| RPT-5 | Integritas data: Stok Awal + Masuk − Keluar ± Penyesuaian = Stok Akhir | P0 |
 
-### 5.11 User Management (Admin)
+### 5.11 Manajemen Pengguna (Admin)
 
-| ID | Requirement | Priority |
+| ID | Kebutuhan | Prioritas |
 |---|---|---|
-| USR-1 | List users with name, username, role, shift (Pagi / Malam / Semua sesi), last login, active toggle; tabs Semua / Admin / Penjaga with counts | P0 |
-| USR-2 | Add shopkeeper: full name, username, password (min 8), shift; account usable immediately | P0 |
-| USR-3 | Edit user, reset password (lock icon), activate/deactivate | P0 |
-| USR-4 | Deactivated accounts keep their recorded history | P0 |
+| USR-1 | Tabel data pengguna: nama, *username*, peran, sesi jaga (Pagi / Malam / Semua sesi), login terakhir, sakelar status aktif; tab filter Semua / Admin / Penjaga dengan indikator angka | P0 |
+| USR-2 | Form tambah penjaga: nama lengkap, *username*, *password* (min. 8 karakter), sesi tugas; akun langsung aktif | P0 |
+| USR-3 | Aksi ubah profil pengguna, atur ulang sandi (*reset password*), aktifkan/nonaktifkan akun | P0 |
+| USR-4 | Akun nonaktif tetap mempertahankan riwayat transaksi yang pernah dicatatnya | P0 |
 
-### 5.12 Public Catalog — Katalog Pembeli (Customer)
+### 5.12 Katalog Publik (Pembeli)
 
-| ID | Requirement | Priority |
+| ID | Kebutuhan | Prioritas |
 |---|---|---|
-| CATL-1 | Public page, no login; hero "Cek stok dulu, baru ke toko." with search | P0 |
-| CATL-2 | Opening hours (Pagi 07.00–12.00, Malam 19.00–21.00) and store address | P0 |
-| CATL-3 | Category filter chips and sort ("Tersedia dulu") | P0 |
-| CATL-4 | Product cards: photo (placeholder if none), category, name, selling price per unit, stock with unit, status badge | P0 |
-| CATL-5 | "Masuk Petugas" button to the login page | P0 |
-| CATL-6 | Note that purchases are still made in person at the store | P0 |
+| CATL-1 | Halaman publik bebas login; bagian *hero banner* bertuliskan "Cek stok dulu, baru ke toko." dengan bilah pencarian | P0 |
+| CATL-2 | Penayangan jam operasional toko (Pagi 07.00–12.00, Malam 19.00–21.00) serta alamat lengkap | P0 |
+| CATL-3 | Filter kategori berbentuk tombol *chip* dan opsi pengurutan ("Tersedia dulu") | P0 |
+| CATL-4 | Kartu katalog produk: foto (gambar *placeholder* jika kosong), kategori, nama produk, harga jual per unit, sisa stok beserta satuan, status ketersediaan | P0 |
+| CATL-5 | Tombol navigasi "Masuk Petugas" yang mengarah ke halaman login sistem | P0 |
+| CATL-6 | Informasi catatan bahwa transaksi pembelian tetap dilakukan langsung secara luring di toko | P0 |
 
-## 6. Business Rules
+## 6. Aturan Bisnis (Business Rules)
 
-1. **Stock status** is computed, never stored:
-   - `Habis` when stock = 0
-   - `Menipis` when 0 < stock < minimum stock *(confirm boundary, see Open Questions)*
-   - `Tersedia` otherwise
-2. Stock must never be negative.
-3. Every stock change creates a `MUTASI_STOK` row with stock-before and stock-after; history is append-only.
-4. Transaction numbering: `BM-` goods in, `BK-` goods out, `SO-` opname. All lines of one submission share the same number.
-5. `id_pemasok` is only filled for goods-in movements.
-6. Movement reasons: `terjual`, `rusak`, `kedaluwarsa`, `stock opname`.
-7. Products have no monetary transaction value stored; prices are references only.
-8. Categories in use and suppliers with history cannot be deleted.
-9. Product code and initial stock are locked after creation.
-10. Deactivating a user never deletes their movement history.
+1. **Status stok** dihitung secara dinamis, tidak disimpan statis di database:
+   - `Habis` jika stok = 0
+   - `Menipis` jika 0 < stok < batas minimum stok *(perlu konfirmasi ambang batas, lihat Pertanyaan Terbuka)*
+   - `Tersedia` untuk kondisi lainnya
+2. Nilai stok tidak boleh bernilai negatif (< 0).
+3. Setiap perubahan stok wajib menghasilkan satu baris data pada tabel `MUTASI_STOK` yang merekam nilai `stok_sebelum` dan `stok_sesudah`; riwayat bersifat *append-only* (hanya tambah, pantang ubah/hapus).
+4. Penomoran transaksi standar: awalan `BM-` untuk barang masuk, `BK-` untuk barang keluar, `SO-` untuk stock opname. Semua item dalam satu formulir simpan berbagi nomor transaksi yang sama.
+5. Kolom `id_pemasok` hanya terisi pada jenis mutasi barang masuk.
+6. Alasan mutasi yang diakui: `terjual`, `rusak`, `kedaluwarsa`, `stock opname`.
+7. Produk tidak mencatat kalkulasi laba/rugi transaksi finansial; harga bersifat data acuan informatif semata.
+8. Kategori yang masih memuat produk dan pemasok yang memiliki histori pasokan dilarang dihapus.
+9. Kode produk unik dan nilai stok awal terkunci permanen setelah data dibuat.
+10. Menonaktifkan akun pengguna tidak menghapus jejak riwayat mutasi yang pernah dicatatnya.
 
-## 7. Data Model
+## 7. Model Data (Data Model)
 
-Five entities (see ERD in proposal, Gambar 6.1).
+Lima entitas utama (merujuk pada ERD proposal, Gambar 6.1).
 
-| Entity | Key attributes |
+| Entitas | Atribut Utama |
 |---|---|
 | `USER` | id_user (PK), nama, username, password, role (enum), sesi_jaga (enum), is_aktif (bool), last_login |
 | `KATEGORI` | id_kategori (PK), nama_kategori, deskripsi |
@@ -236,108 +236,108 @@ Five entities (see ERD in proposal, Gambar 6.1).
 | `PRODUK` | id_produk (PK), id_kategori (FK), kode_produk, nama_produk, satuan, harga_beli, harga_jual, stok, stok_minimum, foto, created_at |
 | `MUTASI_STOK` | id_mutasi (PK), id_produk (FK), id_user (FK), id_pemasok (FK, nullable), no_transaksi, jenis (masuk/keluar/penyesuaian), alasan, jumlah, stok_sebelum, stok_sesudah, tanggal, keterangan |
 
-Relationships: KATEGORI 1—N PRODUK; USER 1—N MUTASI_STOK; PEMASOK 1—N MUTASI_STOK; PRODUK 1—N MUTASI_STOK.
+Relasi antarentitas: KATEGORI 1—N PRODUK; USER 1—N MUTASI_STOK; PEMASOK 1—N MUTASI_STOK; PRODUK 1—N MUTASI_STOK.
 
-Implementation notes:
-- Wrap stock update + movement insert in a single DB transaction.
-- Store only the photo filename; keep image files in a server upload folder.
-- Index `produk.kode_produk`, `produk.nama_produk`, `mutasi_stok.no_transaksi`, `mutasi_stok.tanggal`.
+Catatan teknis implementasi:
+- Eksekusi pembaruan kuantitas stok dan pembuatan baris riwayat mutasi wajib dienkapsulasi dalam satu *DB transaction* tunggal.
+- Simpan hanya nama berkas foto di basis data; berkas fisik gambar disimpan pada direktori penyimpanan server.
+- Buat indeks pada kolom: `produk.kode_produk`, `produk.nama_produk`, `mutasi_stok.no_transaksi`, `mutasi_stok.tanggal`.
 
-## 8. Non-Functional Requirements
+## 8. Kebutuhan Non-Fungsional
 
-| Area | Requirement |
+| Aspek | Deskripsi Kebutuhan |
 |---|---|
-| **Platform** | Web app, responsive; must work on Android phone browsers and laptops |
-| **Tech stack** | PHP Native, PostgreSQL, HTML/CSS front-end |
-| **Security** | Hashed passwords, session-based auth, server-side role checks on every protected route, prepared statements (SQL injection), output escaping (XSS), upload validation (type, size) |
-| **Performance** | Search and list pages respond quickly with ~250+ products; paginate tables |
-| **Reliability** | Data persisted in DB (no loss like paper); consistent stock via DB transactions |
-| **Usability** | Plain-language Indonesian labels; large touch targets for phone use; consistent sidebar/header across admin pages |
-| **Availability** | Accessible any time, including the midday closure |
-| **Localization** | Indonesian UI; currency format `Rp72.000`; dates like "Senin, 13 Okt 2026" |
+| **Platform** | Aplikasi web responsif; wajib kompatibel di browser ponsel Android dan layar laptop |
+| **Teknologi** | PHP Native, PostgreSQL, Front-End HTML/CSS |
+| **Keamanan** | Hashing kata sandi, autentikasi berbasis sesi aman, validasi hak akses sisi server pada tiap rute tertutup, penggunaan *prepared statements* (pencegahan SQL Injection), *output escaping* (pencegahan XSS), validasi unggah berkas (tipe file, batasan ukuran) |
+| **Kinerja** | Pencarian cepat dan respons tabel stabil untuk katalog ~250+ varian produk; penerapan paginasi data |
+| **Keandalan** | Data tersimpan permanen di basis data (menghilangkan risiko kerusakan buku fisik); konsistensi nilai stok via *DB transactions* |
+| **Kemudahan Penggunaan (Usability)** | Bahasa antarmuka Indonesia yang sederhana dan mudah dipahami; ukuran tombol sentuh ramah jari ponsel; tata letak bilah navigasi seragam di seluruh panel admin |
+| **Ketersediaan** | Sistem dapat diakses daring tanpa kendala setiap saat, termasuk pada jeda pergantian sesi toko di siang hari |
+| **Lokalisasi** | Antarmuka berbahasa Indonesia; format mata uang `Rp72.000`; format tanggal lokal seperti "Senin, 13 Okt 2026" |
 
-## 9. UI/UX Direction
+## 9. Arah Desain Antarmuka (UI/UX)
 
-Final design is in `Bukti_UI_UX_revisi4.pdf` (supersedes the early wireframes in the proposal).
+Desain final merujuk pada berkas `Bukti_UI_UX_revisi4.pdf` (menggantikan rancangan *wireframe* awal proposal).
 
-- **Visual style:** purple accent (`#8B7CF6`-range) with near-black secondary buttons, soft grey cards with large rounded corners, "Sembako A1" circle logo.
-- **Status colors:** green = Tersedia, amber = Menipis, red = Habis.
-- **Admin layout:** left sidebar (Dashboard, Produk, Barang Masuk, Barang Keluar, Stock Opname, Pemasok, Laporan, Pengguna), user card with logout at the bottom.
-- **Penjaga layout:** reduced sidebar (Cek Harga, Barang Masuk, Barang Keluar).
-- **Public layout:** no sidebar; top bar with "Masuk Petugas".
+- **Gaya visual:** aksen ungu (rentang warna `#8B7CF6`), tombol sekunder bernuansa hitam lembut, kontainer kartu abu-abu lembut dengan sudut membulat (*rounded*), logo bulat "Sembako A1".
+- **Warna indikator status:** Hijau = Tersedia, Kuning/Oranye = Menipis, Merah = Habis.
+- **Tata letak Admin:** bilah navigasi samping kiri (Dasbor, Produk, Barang Masuk, Barang Keluar, Stock Opname, Pemasok, Laporan, Pengguna), panel info user dan tombol logout di bagian bawah.
+- **Tata letak Penjaga:** bilah samping ringkas (Cek Harga, Barang Masuk, Barang Keluar).
+- **Tata letak Publik:** navigasi bilah atas bersih tanpa bilah samping; menyertakan tombol pintas "Masuk Petugas".
 
-**Screens (all designed):**
+**Daftar Halaman Desain (Telah Selesai Dirancang):**
 
 1. Login
-2. Admin Dashboard
+2. Dasbor Admin
 3. Data Produk
 4. Tambah Produk
-5. Kategori (list + add panel)
-6. Catat Barang Masuk (admin and penjaga variants)
-7. Catat Barang Keluar (admin and penjaga variants)
+5. Kategori (daftar + panel tambah)
+6. Catat Barang Masuk (varian admin dan penjaga)
+7. Catat Barang Keluar (varian admin dan penjaga)
 8. Stock Opname
-9. Pemasok (list + detail panel)
+9. Pemasok (daftar + panel detail)
 10. Tambah Pemasok
 11. Laporan Persediaan
-12. Pengguna (list + add panel)
-13. Cek Harga & Stok (penjaga)
-14. Katalog Pembeli (public)
+12. Pengguna (daftar + panel tambah)
+13. Cek Harga & Stok (halaman kerja penjaga)
+14. Katalog Pembeli (halaman publik)
 
-**Screens still to design:** Edit Product, Edit Supplier/Category, Opname History, empty and error states, mobile layouts for admin pages.
+**Halaman yang Masih Perlu Dirancang:** Ubah Produk, Ubah Pemasok/Kategori, Riwayat Stock Opname, tampilan status kosong (*empty states*) dan status kesalahan (*error states*), serta optimasi tata letak mobile untuk laman admin.
 
-## 10. Success Criteria
+## 10. Kriteria Keberhasilan
 
-1. All products registered with category, unit, prices, stock, and photo.
-2. Every goods-in/out record updates stock immediately with no manual calculation.
-3. System stock matches physical count during the trial period.
-4. Low and empty items are flagged automatically.
-5. Shop keepers find a product's price and stock quickly via search.
-6. Stock history is traceable at any time.
-7. All features pass functional testing and are validated by the partner.
+1. Seluruh master data barang terdata rapi beserta kategori, satuan, harga beli/jual, stok fisik, dan fotonya.
+2. Setiap pencatatan barang masuk dan keluar langsung mengalkulasi stok secara *real-time* tanpa penghitungan manual.
+3. Angka stok di sistem terbukti akurat sesuai dengan kondisi fisik saat periode uji coba berlangsung.
+4. Barang yang menipis atau habis tertandai secara otomatis oleh sistem.
+5. Penjaga toko dapat menemukan informasi stok dan harga barang dalam hitungan detik melalui pencarian.
+6. Histori keluar-masuk stok dapat dilacak secara transparan kapan pun dibutuhkan.
+7. Seluruh fungsionalitas lolos uji coba serta disetujui secara resmi oleh pihak pemilik toko.
 
-## 11. Timeline and Milestones
+## 11. Jadwal dan Tahapan Proyek (Milestones)
 
-| Weeks | Activities | Milestone |
+| Minggu | Agenda Kegiatan | Target (*Milestone*) |
 |---|---|---|
-| 1–4 | Partner interview, proposal writing and finalization | CP-1 Proposal |
-| 5–8 | UI/UX and database design, front-end/back-end integration | CP-2 Milestone 1 |
-| 9–12 | Website demo and early testing with partner | CP-3 Milestone 2 |
-| 13–16 | Fixes, UI polish, systematic functional testing | CP-4 Final / Expo |
+| 1–4 | Wawancara mitra, penyusunan dan finalisasi proposal | CP-1 Proposal |
+| 5–8 | Perancangan UI/UX dan basis data, integrasi front-end & back-end | CP-2 Milestone 1 |
+| 9–12 | Uji coba demo sistem web dan pengujian bertahap dengan mitra | CP-3 Milestone 2 |
+| 13–16 | Perbaikan bug, penyempurnaan UI, pengujian fungsional terstruktur | CP-4 Final / Gelar Karya |
 
-**Work split (proposal Table 7.1):** Project management (Raja); database/ERD/migrations (Tegar); UI wireframes and HTML/CSS (Satria); system logic (Tegar, Zaky): CRUD, goods in/out, reports.
+**Pembagian Kerja (Proposal Tabel 7.1):** Manajemen proyek (Raja); perancangan skema DB/ERD/migrasi (Tegar); desain wireframe UI dan slicing HTML/CSS (Satria); logika fungsionalitas sistem (Tegar, Zaky): CRUD master, transaksi masuk/keluar, dan laporan.
 
-**Integrated courses:** Manajemen Proyek, Desain dan Pemrograman Web, Basis Data Lanjut, Sistem Informasi Manajemen.
+**Mata Kuliah Terintegrasi:** Manajemen Proyek, Desain dan Pemrograman Web, Basis Data Lanjut, Sistem Informasi Manajemen.
 
-## 12. Assumptions and Risks
+## 12. Asumsi dan Mitigasi Risiko
 
-**Assumptions**
-- Owner and staff are willing to log every in/out movement in the system.
-- Devices with a browser and internet are available.
-- Initial product list and stock can be taken from the book or a physical count.
+**Asumsi**
+- Pemilik dan penjaga toko bersedia mendisiplinkan diri mencatat seluruh transaksi stok ke aplikasi.
+- Perangkat operasional (laptop/ponsel) dengan sambungan internet selalu tersedia di toko.
+- Data inventaris awal dapat dikumpulkan langsung dari catatan buku lama atau melalui penghitungan fisik menyeluruh.
 
-**Risks**
+**Manajemen Risiko**
 
-| Risk | Likelihood | Mitigation |
+| Risiko | Peluang | Langkah Mitigasi |
 |---|---|---|
-| Staff skip recording outgoing goods (the original root cause) | High | Fast, stepper-based goods-out form; Cek Harga page links directly to it; regular Stock Opname |
-| Wrong initial stock data | Medium | Do a physical count before go-live; use Stock Opname to correct |
-| Slow/unstable internet at the shop | Medium | Lightweight pages; no heavy assets; consider clear error messages on failed saves |
-| Scope creep into cashier/finance | Medium | Non-goals documented; reject at review |
-| 16-week limit with 4 members | Medium | P0/P1 prioritization; ship P0 first |
+| Penjaga lupa/melewatkan pencatatan barang keluar (akar masalah utama) | Tinggi | Formulir pencatatan barang keluar dibuat cepat dengan kontrol angka `±`; tautan langsung dari laman Cek Harga; audit Stock Opname berkala |
+| Data stok awal berselisih dengan kondisi fisik | Sedang | Lakukan opname fisik menyeluruh sebelum sistem dirilis; gunakan fitur Stock Opname untuk penyesuaian |
+| Koneksi internet toko lambat atau terputus | Sedang | Buat aset antarmuka seringan mungkin; minimalkan pemanggilan aset eksternal; beri pesan galat yang jelas saat gagal menyimpan |
+| Perluasan lingkup (*scope creep*) ke sistem kasir/keuangan | Sedang | Tegaskan batas lingkup kerja; tolak penambahan fitur transaksi pada saat evaluasi berkala |
+| Batasan waktu 16 minggu dengan kapasitas 4 anggota tim | Sedang | Terapkan prioritas P0/P1 secara ketat; fokus tuntaskan seluruh kebutuhan P0 terlebih dahulu |
 
-## 13. Open Questions and Document Inconsistencies
+## 13. Catatan Pertanyaan Terbuka dan Diskrepansi Dokumen
 
-Please resolve these before development:
+Perlu diselaraskan dan disepakati sebelum tahap pengembangan lanjut:
 
-1. **"Menipis" boundary:** is it `stock < minimum` or `stock <= minimum`? Examples in the design (Telur 3 / min 8, Kecap 2 / min 6) don't settle it.
-2. **Who may run Stock Opname?** Proposal says Admin only, but the Stock Opname screen has a generic "Petugas" field. Assumed Admin only.
-3. **Dashboard scope:** the proposal wireframe (Gambar 6.3) shows only three cards (Transaksi, Produk, Petugas) and menus "Data Transaksi / Petugas". The final UI/UX differs substantially. This PRD follows the final UI/UX; the proposal wireframes should be updated or marked as superseded.
-4. **Mismatched figure captions in the proposal:** Gambar 6.4 ("Pencatatan Barang Masuk dan Keluar") actually shows the Add Product form, and Gambar 6.5 ("Katalog Pembeli") actually shows the admin Data Produk table. Fix captions or swap in the correct final screens.
-5. **Branding:** early wireframes say "Toko Sembako Online"; final design says "Sembako A1". Confirm final name.
-6. **Names:** the proposal lists Ilham as the owner/contact, but the UI/UX uses Bu Sri as owner and Mas Ilham as shop keeper. Confirm sample data and the real roles.
-7. **Dashboard widget "Terlaris Minggu Ini":** how is "best seller" computed (by outflow units with reason = terjual)? Assumed yes.
-8. **Report export formats:** PDF, Excel/CSV, or both for "Unduh Laporan" and "Ekspor"?
-9. **Unit conversions:** the same product can be bought per carton and sold per piece (e.g. Aqua per "dus" vs pcs). Confirm that one unit per product is enough.
-10. **Store address and phone** shown in the catalog are placeholders ("Jl. Contoh Raya No. 1").
-11. **Photo fallback:** catalog currently shows an image placeholder; confirm acceptable when no photo is uploaded.
-12. **Shift enforcement:** should a penjaga assigned to the morning shift be blocked from logging in during the evening, or is the shift informational only?
+1. **Ambang batas status "Menipis":** Apakah formulasinya `stok < minimum` atau `stok <= minimum`? Contoh pada berkas desain (Telur 3 / min 8, Kecap 2 / min 6) belum memperlihatkan batas sama dengan secara tegas.
+2. **Hak akses pelaksanaan Stock Opname:** Proposal mencantumkan hanya Admin, namun pada layar desain Stock Opname terdapat label generik "Petugas". Asumsi sementara: hanya Admin.
+3. **Cakupan Dasbor:** Gambar wireframe awal proposal (Gambar 6.3) hanya memuat tiga kartu statistik (Transaksi, Produk, Petugas) dan bilah navigasi terbatas. Desain akhir jauh lebih komprehensif. PRD ini mengacu pada desain UI/UX final; gambar proposal perlu diperbarui atau ditandai sebagai usang.
+4. **Ketidaksesuaian keterangan gambar pada proposal:** Gambar 6.4 bertuliskan "Pencatatan Barang Masuk dan Keluar" padahal menampilkan formulir Tambah Produk; Gambar 6.5 bertuliskan "Katalog Pembeli" namun menampilkan tabel Data Produk milik admin. Perlu perbaikan penamaan atau penyesuaian tangkapan layar.
+5. **Identitas Merek:** Wireframe awal menggunakan nama "Toko Sembako Online", sedangkan UI/UX final menggunakan "Sembako A1". Pastikan penamaan final yang disepakati mitra.
+6. **Penamaan Entitas Pengguna:** Proposal mencatat Mas Ilham sebagai pemilik toko, sedangkan desain antarmuka menempatkan Bu Sri sebagai pemilik dan Mas Ilham sebagai penjaga toko. Perlu konfirmasi data riil dan peran sebenarnya.
+7. **Komputasi widget dasbor "Terlaris Minggu Ini":** Apakah ditentukan murni berdasarkan volume unit keluar terbanyak dengan alasan `terjual`? Asumsi saat ini: ya.
+8. **Format berkas ekspor laporan:** Apakah berupa PDF, Excel/CSV, atau kedua-duanya untuk fungsi "Unduh Laporan" dan "Ekspor"?
+9. **Konversi satuan produk:** Barang yang sama sering kali dibeli dalam satuan karton/dus dan diecer per bungkus/pcs (cth. Aqua dus vs satuan). Pastikan apakah pencatatan sistem cukup menggunakan satu satuan tunggal per barang.
+10. **Alamat dan nomor telepon toko** yang tertera pada katalog saat ini masih merupakan data contoh ("Jl. Contoh Raya No. 1").
+11. **Tampilan foto kosong:** Katalog saat ini menggunakan kotak abu-abu *placeholder*; konfirmasikan apakah tampilan tersebut sudah memadai jika produk belum memiliki foto.
+12. **Validasi sesi kerja:** Apakah penjaga yang terdaftar pada sesi pagi perlu dibatasi akses login-nya saat malam hari, ataukah data sesi kerja tersebut hanya bersifat informasi jadwal?
