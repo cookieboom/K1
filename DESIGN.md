@@ -293,12 +293,12 @@ Daftar perbaikan aksesibilitas untuk tahapan CSS berikutnya (*backlog*):
 
 | Halaman | Berkas | Status Pengerjaan |
 |---|---|---|
-| Katalog Pembeli (Publik) | `index.php` | Telah dibangun — data tiruan, pencarian/filter/pengurutan/paginasi berfungsi |
-| Login Petugas | `auth/login.php` | Antarmuka formulir saja — pemroses `auth/proses_login.php` masih kosong, sesi belum tersimpan |
+| Katalog Pembeli (Publik) | `index.php` | Telah dibangun — data dari PostgreSQL, pencarian/filter/pengurutan/paginasi berfungsi |
+| Login Petugas | `auth/login.php` | Berfungsi — diproses `auth/proses_login.php`, sesi + `last_login` tersimpan |
 | Dasbor Admin | `admin/index.php` | Menggunakan angka penampung statis (120 / 86 / 248); daftar perlu restock, diagram, dan riwayat aktivitas belum aktif |
-| Data Master Produk | `admin/produk.php` | Tabel + pencarian + filter + paginasi berfungsi; tautan ubah/hapus/ekspor masih tanda pagar (`#`) |
+| Data Master Produk | `admin/produk.php` | Tabel + pencarian + filter + paginasi berfungsi dari DB; tautan ubah/hapus/ekspor masih tanda pagar (`#`) |
 | Tambah Produk Baru | `admin/produk_tambah.php` | Antarmuka formulir saja; kode produk statis `PRD-072`, baru memuat 5 dari 8 kategori, penanganan unggah belum aktif |
-| Kelola Kategori | `admin/kategori.php` | Antarmuka formulir saja; daftar kategori masih statis, panel belum menyimpan perubahan ke DB |
+| Kelola Kategori | `admin/kategori.php` | Daftar + jumlah produk dari DB; panel tambah/ubah belum menyimpan perubahan |
 | Barang Masuk | `admin/barang_masuk.php` | Antarmuka lengkap + kalkulasi selisih stok aktif via JS; belum ada *handler* simpan POST, belum ada penomoran BM otomatis |
 | Barang Keluar | `admin/barang_keluar.php` | Antarmuka lengkap + kalkulasi stok aktif + pilihan alasan mutasi; belum ada penanganan POST |
 | Stock Opname | `admin/stock_opname.php` | Kerangka kosong (hanya memuat judul) |
@@ -308,7 +308,7 @@ Daftar perbaikan aksesibilitas untuk tahapan CSS berikutnya (*backlog*):
 | Cek Harga & Stok (Penjaga) | — | Belum dibangun |
 | Ubah Produk / Ubah Pemasok / Riwayat Opname | — | Belum dibangun |
 
-Sumber data saat ini: Berkas `includes/data_produk.php` (8 baris data tiruan) dan definisi array sebaris pada masing-masing halaman. Skema basis data telah tersedia pada `sql/01_schema.sql`, namun belum dihubungkan ke modul-modul antarmuka tersebut.
+Sumber data saat ini: fungsi baca di `includes/query.php` (`ambil_produk()`, `ambil_kategori()`, `ambil_pemasok()`, `mutasi_terakhir()`) di atas skema `sql/01_schema.sql`; data contoh dimuat oleh `sql/03_seed_demo.sql`. Penulisan data (POST) belum ada, sehingga `mutasi_stok` masih kosong dan panel samping halaman mutasi menampilkan pesan kosong.
 
 ---
 

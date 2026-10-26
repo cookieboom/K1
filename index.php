@@ -1,10 +1,11 @@
 <?php
 $page_title = 'Katalog';
 require_once __DIR__ . '/includes/helpers.php';
+require_once __DIR__ . '/includes/query.php';
 
 $kategori = ['Semua', 'Beras & Tepung', 'Minyak', 'Mi Instan', 'Minuman', 'Bumbu', 'Telur & Susu', 'Gula & Kopi', 'Kebutuhan Rumah'];
 
-$produk = require __DIR__ . '/includes/data_produk.php';
+$produk = ambil_produk();
 
 $perPage = 8;
 $keyword = get_teks('q');

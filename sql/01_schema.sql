@@ -58,3 +58,8 @@ CREATE TABLE IF NOT EXISTS mutasi_stok (
     tanggal TIMESTAMP NOT NULL DEFAULT NOW(),
     keterangan VARCHAR(255)
 );
+
+-- Pencarian produk dan filter riwayat mutasi.
+CREATE INDEX IF NOT EXISTS idx_produk_nama ON produk (nama_produk);
+CREATE INDEX IF NOT EXISTS idx_mutasi_no_transaksi ON mutasi_stok (no_transaksi);
+CREATE INDEX IF NOT EXISTS idx_mutasi_tanggal ON mutasi_stok (tanggal);

@@ -1,9 +1,10 @@
 <?php
 // require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/query.php';
 $page_title = 'Produk';
 include __DIR__ . '/../includes/header_admin.php';
 
-$produk = require __DIR__ . '/../includes/data_produk.php';
+$produk = ambil_produk();
 $kategori = ['Semua', 'Beras & Tepung', 'Minyak', 'Mi Instan', 'Minuman', 'Bumbu', 'Telur & Susu', 'Gula & Kopi', 'Kebutuhan Rumah'];
 
 $perPage = 5;

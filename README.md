@@ -28,17 +28,17 @@ Mata kuliah terintegrasi: Manajemen Proyek, Desain dan Pemrograman Web, Basis Da
 
 ## Status Proyek
 
-Front-end sebagian besar telah selesai dibangun menggunakan data tiruan (*dummy*). Sejauh ini baru modul login yang terhubung langsung dengan basis data PostgreSQL; halaman tabel daftar dan formulir masih menampilkan baris statis (*hardcoded*), serta validasi keamanan login (*login guard*) masih dinonaktifkan (di-komentar) pada seluruh halaman admin.
+Front-end hampir seluruhnya selesai. Basis data PostgreSQL kini menopang modul login **dan** lapisan baca halaman (produk, kategori, pemasok, mutasi hari ini); yang belum ada adalah penulisan data — formulir belum menyimpan apa pun ke DB — serta proteksi login yang masih dinonaktifkan (di-komentar) pada seluruh halaman admin.
 
 | Bagian | Kondisi |
 |---|---|
 | Desain sistem (`assets/css/style.css`) | ✅ Lengkap — token visual, tata letak, seluruh komponen |
-| Katalog publik (`index.php`) | ✅ Antarmuka berfungsi — pencarian, filter kategori, pengurutan ketersediaan, paginasi (data tiruan) |
+| Katalog publik (`index.php`) | ✅ Antarmuka berfungsi — data dari PostgreSQL; pencarian, filter kategori, pengurutan ketersediaan, paginasi |
 | Alur Login & Autentikasi | ✅ Terverifikasi menyeluruh dengan PostgreSQL (`auth/proses_login.php`, `includes/session.php`) |
-| Data Produk (`admin/produk.php`) | ⚠️ Tabel, cari, filter, dan paginasi aktif; aksi ubah/hapus/ekspor belum terhubung |
-| Kategori (`admin/kategori.php`) | ⚠️ Hanya antarmuka tabel + panel samping; daftar masih statis |
+| Data Produk (`admin/produk.php`) | ⚠️ Tabel, cari, filter, dan paginasi aktif dari DB; aksi ubah/hapus/ekspor belum terhubung |
+| Kategori (`admin/kategori.php`) | ⚠️ Daftar + jumlah produk diambil dari DB; panel tambah/ubah belum menyimpan |
 | Tambah Produk (`admin/produk_tambah.php`) | ⚠️ Hanya antarmuka formulir; kode produk statis `PRD-072`, baru memuat 5 dari 8 kategori |
-| Barang Masuk / Keluar | ⚠️ Tampilan lengkap, kalkulasi stok *real-time* aktif via JS; belum ada *handler* POST dan penomoran `BM-/BK-` |
+| Barang Masuk / Keluar | ⚠️ Produk & pemasok dari DB, kalkulasi stok *real-time* aktif via JS; belum ada *handler* POST dan penomoran `BM-/BK-` |
 | Dasbor (`admin/index.php`) | ⚠️ Menampilkan angka statis (120 / 86 / 248) |
 | Stock Opname, Pemasok, Laporan, Pengguna | ⛔ Masih berupa kerangka kosong (hanya judul) |
 | Cek Harga (halaman utama penjaga) | ❌ Belum dibangun |
@@ -96,14 +96,15 @@ Front-end sebagian besar telah selesai dibangun menggunakan data tiruan (*dummy*
 │   ├── helpers.php           Fungsi bantuan: $base, e(), status_stok(), rupiah(), ikon()
 │   ├── koneksi.php           Koneksi PDO ke PostgreSQL
 │   ├── pagination.php        Komponen tombol paginasi halaman
-│   └── data_produk.php       Data tiruan produk (akan digantikan query SQL)
+│   └── query.php             Fungsi baca data: ambil_produk(), ambil_kategori(), ambil_pemasok(), mutasi_terakhir()
 ├── assets/
 │   ├── css/style.css         Seluruh aturan styling dan desain sistem
 │   ├── js/app.js             Logika stepper, hitung stok, live filter, preview foto
 │   └── component/*.svg       Koleksi aset ikon SVG
 ├── sql/
-│   ├── 01_schema.sql         Skema struktur 5 tabel utama
-│   └── 02_seed.sql           Data awal 2 akun default (membutuhkan modul pgcrypto)
+│   ├── 01_schema.sql         Skema struktur 5 tabel utama + indeks pencarian
+│   ├── 02_seed.sql           Data awal 2 akun default (membutuhkan modul pgcrypto)
+│   └── 03_seed_demo.sql      Data contoh: 8 kategori, 8 produk, 3 pemasok
 └── docs/                     Dokumen acuan proposal & UI/UX PDF
 ```
 
@@ -117,6 +118,7 @@ Front-end sebagian besar telah selesai dibangun menggunakan data tiruan (*dummy*
    createdb sembako_a1
    psql -d sembako_a1 -f sql/01_schema.sql
    psql -d sembako_a1 -f sql/02_seed.sql
+   psql -d sembako_a1 -f sql/03_seed_demo.sql
    ```
 
 2. **Hubungkan konfigurasi aplikasi** — sesuaikan berkas `includes/koneksi.php`:
@@ -156,11 +158,11 @@ Front-end sebagian besar telah selesai dibangun menggunakan data tiruan (*dummy*
 | `auth/login.php` | Publik | Tampilan aktif + pemroses login nyata |
 | `auth/logout.php` | Pengguna Login | Berfungsi normal |
 | `admin/index.php` | Admin | Menampilkan data statis |
-| `admin/produk.php` | Admin | Antarmuka berfungsi, data tiruan |
+| `admin/produk.php` | Admin | Antarmuka berfungsi, data dari DB |
 | `admin/produk_tambah.php` | Admin | Antarmuka formulir saja |
-| `admin/kategori.php` | Admin | Antarmuka formulir saja |
-| `admin/barang_masuk.php` | Admin, Penjaga | Tampilan antarmuka + kalkulasi hitung JS |
-| `admin/barang_keluar.php` | Admin, Penjaga | Tampilan antarmuka + kalkulasi hitung JS |
+| `admin/kategori.php` | Admin | Daftar dari DB, panel belum menyimpan |
+| `admin/barang_masuk.php` | Admin, Penjaga | Data produk/pemasok dari DB + kalkulasi hitung JS |
+| `admin/barang_keluar.php` | Admin, Penjaga | Data produk dari DB + kalkulasi hitung JS |
 | `admin/stock_opname.php` | Admin | Masih kosong |
 | `admin/pemasok.php` | Admin | Masih kosong |
 | `admin/laporan.php` | Admin | Masih kosong |
@@ -205,7 +207,7 @@ Harga beli dan jual difungsikan sebagai referensi informasi visual staf dan pemb
 |---|---|---|
 | Pemanggilan `require_once auth.php` masih di-komentar | Di seluruh 10 berkas `admin/*.php` | Fitur login sudah ada namun belum memproteksi rute — siapa pun saat ini dapat membuka panel admin secara langsung |
 | Pembatasan menu peran belum diterapkan | `includes/header_admin.php` | Akun penjaga masih dapat melihat 8 menu navigasi lengkap milik admin |
-| Basis data belum dimanfaatkan secara aktif | `includes/data_produk.php`, array statis | Seluruh daftar masih menampilkan data tiruan; penyimpanan form belum tersimpan ke DB |
+| Pembacaan data sudah DB, tetapi belum ada penulisan | `admin/*.php`, `includes/query.php` | Semua formulir (tambah produk, kategori, barang masuk/keluar) belum menyimpan; `mutasi_stok` masih kosong sehingga panel samping menampilkan pesan kosong |
 | Kredensial koneksi DB tertulis langsung (*hardcoded*) | `includes/koneksi.php` | Relatif aman untuk keperluan repositori lokal tugas PBL, tetapi wajib dipindahkan ke berkas lingkungan (*env/config*) sebelum tahap rilis/hosting |
 | Penjaga belum memiliki halaman beranda khusus | `auth/proses_login.php` | Sementara dialihkan ke laman Barang Masuk hingga halaman Cek Harga selesai dibangun (PRD AUTH-2) |
 | Kode statis `PRD-072`, dan baru 5 dari 8 kategori tersedia | `admin/produk_tambah.php` | Form tambah produk tidak sinkron dengan data kategori yang telah di-*seed* di database |
@@ -219,7 +221,7 @@ Harga beli dan jual difungsikan sebagai referensi informasi visual staf dan pemb
 
 Disusun secara urut; penyelesaian tiga poin teratas akan membuka jalan untuk pengerjaan modul lainnya.
 
-1. **Integrasi Lapisan Basis Data** — perbaiki berkas `koneksi.php`, sediakan fungsi bantuan *query*, ganti ketergantungan `includes/data_produk.php` dan array manual pada `index.php`, `admin/produk.php`, `admin/kategori.php`, `admin/barang_masuk.php`, dan `admin/barang_keluar.php` dengan pemanggilan `SELECT` SQL riil.
+1. **✅ Integrasi Lapisan Basis Data — selesai** — `includes/query.php` menyediakan `ambil_produk()`, `ambil_kategori()`, `ambil_pemasok()`, dan `mutasi_terakhir()`; `includes/data_produk.php` beserta array statis di `index.php`, `admin/produk.php`, `admin/kategori.php`, `admin/barang_masuk.php`, dan `admin/barang_keluar.php` sudah diganti query SQL. Indeks `nama_produk`, `no_transaksi`, dan `tanggal` sudah ditambahkan di `sql/01_schema.sql`, dan `sql/03_seed_demo.sql` mengisi data contoh.
 2. **Penerapan Hak Akses (Otorisasi)** — aktifkan kembali baris `includes/auth.php` di seluruh laman admin, beri validasi hak khusus `pemilik` pada Stock Opname/Laporan/Pengguna/Pemasok, dan sesuaikan 3 menu ringkas untuk Penjaga (Cek Harga, Barang Masuk, Barang Keluar).
 3. **Pemroses Simpan Transaksi (POST)** — selesaikan logika simpan Barang Masuk / Keluar: satu *DB transaction* per formulir, kalkulasi pembaruan stok + penambahan baris `mutasi_stok`, pembuatan nomor otomatis berurutan `BM-/BK-`, serta validasi sisi server untuk kondisi "kuantitas keluar ≤ sisa stok".
 4. **Halaman Cek Harga** — buat berkas baru `admin/cek_harga.php` (pencarian, *chip* kategori, kartu info harga + sisa stok + indikator batas minimum, tombol cepat ke formulir Barang Keluar), lalu arahkan rute pengalihan login penjaga ke halaman ini.
@@ -243,6 +245,11 @@ Telah diuji dan diverifikasi langsung pada basis data lokal `sembako_a1` (menggu
 - [x] Opsi "Ingat saya" tercentang → menghasilkan cookie berumur `Max-Age=2592000`; tanpa centang → cookie sesi biasa
 - [x] Aksi logout → sesi dihapus total dan browser dialihkan kembali ke formulir login
 - [x] Pengiriman POST ke `proses_login.php` tanpa menyertakan token CSRF → otomatis ditolak dengan galat status 403
+- [x] `sql/01_schema.sql` + `sql/03_seed_demo.sql` dijalankan ulang → 8 kategori, 8 produk, 3 pemasok, 3 indeks baru
+- [x] Kelima halaman data (`index.php`, `admin/produk.php`, `admin/kategori.php`, `admin/barang_masuk.php`, `admin/barang_keluar.php`) merespons 200 tanpa `Fatal error`/`Warning` dan menampilkan data dari DB
+- [x] `admin/produk.php` menampilkan "Menampilkan 1–5 dari 8 produk"; `?page=2` bergeser ke baris berikutnya; `?q=indomie` menyaring satu produk
+- [x] `admin/kategori.php` menampilkan "8 kategori · 8 produk" (jumlah produk sama dengan `SELECT count(*) FROM produk`)
+- [x] Basis data dikosongkan (`TRUNCATE produk, kategori, pemasok CASCADE`) → semua halaman tetap 200 dengan pesan "Tidak ada produk/kategori yang cocok", bukan galat; data contoh dikembalikan setelahnya
 - [ ] Laman admin otomatis mengalihkan pengguna ke form login setelah proteksi berkas `auth.php` diaktifkan kembali (Tahapan Kerja Berikutnya #2)
 - [ ] Pengujian fungsionalitas pencarian katalog publik, filter *chip*, pengurutan ketersediaan, serta paginasi
 - [ ] Validasi Barang Keluar: kontrol stepper dilarang melampaui sisa stok; sisa stok berubah warna merah jika bernilai ≤ 0

@@ -1,18 +1,10 @@
 <?php
 // require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/query.php';
 $page_title = 'Produk';
 include __DIR__ . '/../includes/header_admin.php';
 
-$kategori = [
-    ['id_kategori' => 1, 'nama_kategori' => 'Beras & Tepung',  'deskripsi' => 'Beras, tepung terigu, tepung beras',  'jumlah_produk' => 18],
-    ['id_kategori' => 2, 'nama_kategori' => 'Minyak',          'deskripsi' => 'Minyak goreng kemasan & curah',       'jumlah_produk' => 12],
-    ['id_kategori' => 3, 'nama_kategori' => 'Mi Instan',       'deskripsi' => 'Mi goreng, mi kuah, bihun',           'jumlah_produk' => 34],
-    ['id_kategori' => 4, 'nama_kategori' => 'Minuman',         'deskripsi' => 'Air mineral, teh kemasan, sirup',     'jumlah_produk' => 41],
-    ['id_kategori' => 5, 'nama_kategori' => 'Bumbu',           'deskripsi' => 'Kecap, saus, garam, penyedap',        'jumlah_produk' => 29],
-    ['id_kategori' => 6, 'nama_kategori' => 'Telur & Susu',    'deskripsi' => 'Telur ayam, susu kental, susu bubuk', 'jumlah_produk' => 15],
-    ['id_kategori' => 7, 'nama_kategori' => 'Gula & Kopi',     'deskripsi' => 'Gula, kopi, teh celup',               'jumlah_produk' => 27],
-    ['id_kategori' => 8, 'nama_kategori' => 'Kebutuhan Rumah', 'deskripsi' => 'Sabun, deterjen, korek, tisu',        'jumlah_produk' => 72],
-];
+$kategori = ambil_kategori();
 
 $perPage = 5;
 $keyword = get_teks('q');

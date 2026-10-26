@@ -1,18 +1,12 @@
 <?php
 // require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/query.php';
 $page_title = 'Barang Masuk';
 include __DIR__ . '/../includes/header_admin.php';
 
-$barang = [
-    ['Telur Ayam',        'Kg',     3, 10],
-    ['Susu Kental Manis', 'Kaleng', 0, 12],
-    ['Minyak Fortune 1 L', 'Pcs',   0, 8],
-];
-$sesi_ini = [
-    ['Agen Indofood',      '#BM-0424 · 19:12', 40],
-    ['Distributor Aqua',   '#BM-0423 · 19:05', 24],
-];
-$pemasok = ['UD Makmur Jaya', 'Agen Indofood', 'Distributor Aqua'];
+$barang = ambil_produk();
+$pemasok = ambil_pemasok();
+$sesi_ini = mutasi_terakhir('masuk', 5);
 ?>
             <header class="row between">
                 <h1>Catat Barang Masuk</h1>
@@ -34,7 +28,7 @@ $pemasok = ['UD Makmur Jaya', 'Agen Indofood', 'Distributor Aqua'];
                             <span class="input"><?php echo ikon('truck'); ?>
                                 <select name="pemasok" required>
                                     <?php foreach ($pemasok as $p): ?>
-                                        <option><?php echo e($p); ?></option>
+                                        <option value="<?php echo (int) $p['id_pemasok']; ?>"><?php echo e($p['nama_pemasok']); ?></option>
                                     <?php endforeach; ?>
                                 </select>
                             </span>
@@ -46,7 +40,7 @@ $pemasok = ['UD Makmur Jaya', 'Agen Indofood', 'Distributor Aqua'];
 
                     <div>
                         <h3>Barang yang datang</h3>
-                        <p class="muted small" data-ringkasan><?php echo count($barang); ?> produk · <?php echo array_sum(array_column($barang, 3)); ?> unit</p>
+                        <p class="muted small" data-ringkasan><?php echo count($barang); ?> produk · 0 unit</p>
                     </div>
                     <label class="input"><?php echo ikon('search'); ?><input type="search" id="search-input" placeholder="Cari produk di daftar..." aria-label="Cari produk di daftar"></label>
 
@@ -56,33 +50,36 @@ $pemasok = ['UD Makmur Jaya', 'Agen Indofood', 'Distributor Aqua'];
                             <tr><th>No</th><th>Produk</th><th>Stok saat ini</th><th>Jumlah masuk</th><th>Stok baru</th><th></th></tr>
                         </thead>
                         <tbody>
-                            <?php foreach ($barang as $i => [$produk, $satuan, $stok, $jumlah]): ?>
-                                <tr data-stok="<?php echo $stok; ?>">
+                            <?php foreach ($barang as $i => $p): ?>
+                                <tr data-stok="<?php echo (int) $p['stok']; ?>">
                                     <td class="muted"><?php echo $i + 1; ?></td>
                                     <td>
                                         <div class="row">
                                             <span class="icon icon--soft center"><?php echo ikon('box'); ?></span>
                                             <div>
-                                                <h4><?php echo e($produk); ?></h4>
-                                                <p class="muted small">Satuan: <?php echo e($satuan); ?></p>
+                                                <input type="hidden" name="id_produk[]" value="<?php echo (int) $p['id_produk']; ?>">
+                                                <h4><?php echo e($p['nama_produk']); ?></h4>
+                                                <p class="muted small">Satuan: <?php echo e($p['satuan']); ?></p>
                                             </div>
                                         </div>
                                     </td>
-                                    <td class="<?php echo $stok === 0 ? 'text-danger' : ''; ?>"><?php echo $stok . ' ' . strtolower($satuan); ?></td>
+                                    <td class="<?php echo (int) $p['stok'] === 0 ? 'text-danger' : ''; ?>"><?php echo (int) $p['stok'] . ' ' . strtolower($p['satuan']); ?></td>
                                     <td>
                                         <div class="row stepper">
                                             <button class="btn btn--icon" type="button" data-step="-" aria-label="Kurangi">–</button>
-                                            <input type="number" name="jumlah[]" value="<?php echo $jumlah; ?>" min="1" aria-label="Jumlah masuk">
+                                            <input type="number" name="jumlah[]" value="0" min="0" aria-label="Jumlah masuk">
                                             <button class="btn btn--icon btn--primary" type="button" data-step="+" aria-label="Tambah">+</button>
                                         </div>
                                     </td>
-                                    <td><strong data-hasil><?php echo $stok + $jumlah; ?></strong> <span class="text-primary small" data-selisih>+<?php echo $jumlah; ?></span></td>
+                                    <td><strong data-hasil><?php echo (int) $p['stok']; ?></strong> <span class="text-primary small" data-selisih>+0</span></td>
                                     <td><button class="btn btn--icon" type="button" data-hapus-baris aria-label="Hapus baris"><?php echo ikon('trash', 16); ?></button></td>
                                 </tr>
                             <?php endforeach; ?>
                         </tbody>
                     </table>
                     </div>
+
+                    <?php if (!$barang): ?><p class="muted small text-center">Belum ada produk. Tambahkan produk dulu di menu Produk.</p><?php endif; ?>
 
                     <footer class="row between push">
                         <p class="row muted small"><?php echo ikon('alert', 16); ?>Cek fisik barang dan jumlahnya sebelum disimpan. Kesalahan dikoreksi oleh pemilik lewat Stock Opname.</p>
@@ -95,16 +92,17 @@ $pemasok = ['UD Makmur Jaya', 'Agen Indofood', 'Distributor Aqua'];
 
                 <aside class="card card--soft stack aside">
                     <h3>Masuk sesi ini</h3>
-                    <?php foreach ($sesi_ini as [$dari, $info, $unit]): ?>
+                    <?php foreach ($sesi_ini as $m): ?>
                         <div class="tile row">
                             <span class="icon icon--dark center"><?php echo ikon('truck', 16); ?></span>
                             <div>
-                                <h4><?php echo e($dari); ?></h4>
-                                <p class="muted small"><?php echo e($info); ?></p>
+                                <h4><?php echo e($m['nama_pemasok'] ?? $m['nama_produk']); ?></h4>
+                                <p class="muted small">#<?php echo e($m['no_transaksi']); ?> · <?php echo date('H:i', strtotime($m['tanggal'])); ?></p>
                             </div>
-                            <strong class="text-primary small push-left"><?php echo $unit; ?> unit</strong>
+                            <strong class="text-primary small push-left">+<?php echo (int) $m['jumlah']; ?> unit</strong>
                         </div>
                     <?php endforeach; ?>
+                    <?php if (!$sesi_ini): ?><p class="muted small">Belum ada penerimaan hari ini.</p><?php endif; ?>
                 </aside>
             </div>
 <?php include __DIR__ . '/../includes/footer.php'; ?>
