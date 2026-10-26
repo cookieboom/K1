@@ -28,7 +28,7 @@ Mata kuliah terintegrasi: Manajemen Proyek, Desain dan Pemrograman Web, Basis Da
 
 ## Status Proyek
 
-Front-end hampir seluruhnya selesai. Basis data PostgreSQL kini menopang modul login **dan** lapisan baca halaman (produk, kategori, pemasok, mutasi hari ini); yang belum ada adalah penulisan data — formulir belum menyimpan apa pun ke DB — serta proteksi login yang masih dinonaktifkan (di-komentar) pada seluruh halaman admin.
+Front-end hampir seluruhnya selesai. Basis data PostgreSQL menopang modul login dan lapisan baca halaman (produk, kategori, pemasok, mutasi hari ini), serta otorisasi per peran sudah aktif di semua halaman admin. Yang belum ada: penulisan data — formulir belum menyimpan apa pun ke DB.
 
 | Bagian | Kondisi |
 |---|---|
@@ -41,9 +41,9 @@ Front-end hampir seluruhnya selesai. Basis data PostgreSQL kini menopang modul l
 | Barang Masuk / Keluar | ⚠️ Produk & pemasok dari DB, kalkulasi stok *real-time* aktif via JS; belum ada *handler* POST dan penomoran `BM-/BK-` |
 | Dasbor (`admin/index.php`) | ⚠️ Menampilkan angka statis (120 / 86 / 248) |
 | Stock Opname, Pemasok, Laporan, Pengguna | ⛔ Masih berupa kerangka kosong (hanya judul) |
-| Cek Harga (halaman utama penjaga) | ❌ Belum dibangun |
+| Cek Harga (halaman utama penjaga) | ⚠️ Baru berupa halaman placeholder; pencarian & kartu harga menyusul |
 | Aksi Ubah/Hapus produk, *handler* unggah foto, ekspor data | ❌ Belum dibangun |
-| Pembatasan menu berbasis peran / Otorisasi per halaman | ❌ Belum dibangun (tampilan menu navigasi masih sama untuk kedua peran) |
+| Pembatasan menu berbasis peran / Otorisasi per halaman | ✅ Aktif — `includes/auth.php` + `includes/akses.php`, menu 8 item (pemilik) / 3 item (penjaga) |
 
 ---
 
@@ -71,13 +71,14 @@ Front-end hampir seluruhnya selesai. Basis data PostgreSQL kini menopang modul l
 ├── index.php                 Katalog publik (tanpa login)
 ├── PRD.md                    Spesifikasi kebutuhan produk
 ├── DESIGN.md                 Desain sistem & panduan konvensi UI
-├── admin/                    Halaman terproteksi (proteksi auth saat ini masih nonaktif)
-│   ├── index.php             Dasbor
-│   ├── produk.php            Daftar master produk
-│   ├── produk_tambah.php     Formulir tambah produk
-│   ├── kategori.php          Daftar kategori + panel tambah/ubah
+├── admin/                    Halaman terproteksi (login + pembatasan peran aktif)
+│   ├── index.php             Dasbor (khusus pemilik)
+│   ├── produk.php            Daftar master produk (khusus pemilik)
+│   ├── produk_tambah.php     Formulir tambah produk (khusus pemilik)
+│   ├── kategori.php          Daftar kategori + panel tambah/ubah (khusus pemilik)
 │   ├── barang_masuk.php      Pencatatan barang masuk
 │   ├── barang_keluar.php     Pencatatan barang keluar
+│   ├── cek_harga.php         Beranda penjaga (placeholder)
 │   ├── stock_opname.php      Halaman cadangan (placeholder)
 │   ├── pemasok.php           Halaman cadangan (placeholder)
 │   ├── laporan.php           Halaman cadangan (placeholder)
@@ -91,7 +92,8 @@ Front-end hampir seluruhnya selesai. Basis data PostgreSQL kini menopang modul l
 │   ├── header_admin.php      Kerangka admin: sidebar, kartu profil, CSP
 │   ├── header_public.php     Kerangka publik: logo + tombol "Masuk Petugas"
 │   ├── footer.php            Penutup tag halaman, pemanggilan file app.js
-│   ├── auth.php              Pemeriksa status login (wajib di-include di awal file admin)
+│   ├── auth.php              Pemeriksa login (wajib di-include di awal file admin)
+│   ├── akses.php             Aturan peran: peran_sekarang(), beranda(), wajib_peran()
 │   ├── csrf.php              Helper token pengaman CSRF
 │   ├── helpers.php           Fungsi bantuan: $base, e(), status_stok(), rupiah(), ikon()
 │   ├── koneksi.php           Koneksi PDO ke PostgreSQL
@@ -157,16 +159,19 @@ Front-end hampir seluruhnya selesai. Basis data PostgreSQL kini menopang modul l
 | `index.php` | Publik | Berfungsi normal |
 | `auth/login.php` | Publik | Tampilan aktif + pemroses login nyata |
 | `auth/logout.php` | Pengguna Login | Berfungsi normal |
-| `admin/index.php` | Admin | Menampilkan data statis |
-| `admin/produk.php` | Admin | Antarmuka berfungsi, data dari DB |
-| `admin/produk_tambah.php` | Admin | Antarmuka formulir saja |
-| `admin/kategori.php` | Admin | Daftar dari DB, panel belum menyimpan |
-| `admin/barang_masuk.php` | Admin, Penjaga | Data produk/pemasok dari DB + kalkulasi hitung JS |
-| `admin/barang_keluar.php` | Admin, Penjaga | Data produk dari DB + kalkulasi hitung JS |
-| `admin/stock_opname.php` | Admin | Masih kosong |
-| `admin/pemasok.php` | Admin | Masih kosong |
-| `admin/laporan.php` | Admin | Masih kosong |
-| `admin/pengguna.php` | Admin | Masih kosong |
+| `admin/index.php` | Pemilik | Menampilkan data statis |
+| `admin/produk.php` | Pemilik | Antarmuka berfungsi, data dari DB |
+| `admin/produk_tambah.php` | Pemilik | Antarmuka formulir saja |
+| `admin/kategori.php` | Pemilik | Daftar dari DB, panel belum menyimpan |
+| `admin/barang_masuk.php` | Pemilik, Penjaga | Data produk/pemasok dari DB + kalkulasi hitung JS |
+| `admin/barang_keluar.php` | Pemilik, Penjaga | Data produk dari DB + kalkulasi hitung JS |
+| `admin/cek_harga.php` | Pemilik, Penjaga | Beranda penjaga, masih placeholder |
+| `admin/stock_opname.php` | Pemilik | Masih kosong |
+| `admin/pemasok.php` | Pemilik | Masih kosong |
+| `admin/laporan.php` | Pemilik | Masih kosong |
+| `admin/pengguna.php` | Pemilik | Masih kosong |
+
+Halaman khusus pemilik yang dibuka akun penjaga akan mengalihkan kembali ke `admin/cek_harga.php` disertai pesan "Halaman ini hanya untuk pemilik toko."
 
 ---
 
@@ -194,9 +199,9 @@ Harga beli dan jual difungsikan sebagai referensi informasi visual staf dan pemb
 ## Mekanisme Kerja Autentikasi
 
 - `includes/session.php::mulai_sesi(bool $ingat)` merupakan pintu tunggal inisialisasi sesi. Fungsi ini menetapkan flag keamanan `HttpOnly`, `SameSite=Lax`, penanda `secure` otomatis jika berjalan pada protokol HTTPS, serta masa aktif cookie 30 hari jika opsi "Ingat saya" dipilih. Tidak ada tabel token *remember-me* terpisah di basis data.
-- `auth/proses_login.php` — Berjalan khusus metode POST → pengecekan token CSRF → *prepared statement query* pada kolom `username` → verifikasi hash via `password_verify()` → penanganan pesan galat umum "Username atau password salah." (mencegah enumerasi akun) → pesan pembeda khusus untuk akun `is_aktif = false` → regenerasi ID sesi `session_regenerate_id(true)` → penyimpanan data `user_id`, `nama`, `peran`, `sesi_jaga` ke dalam variabel sesi → pembaruan kolom `last_login` → pengalihan rute akun `pemilik` ke `admin/index.php`, dan akun `penjaga` ke `admin/barang_masuk.php`.
+- `auth/proses_login.php` — Berjalan khusus metode POST → pengecekan token CSRF → *prepared statement query* pada kolom `username` → verifikasi hash via `password_verify()` → penanganan pesan galat umum "Username atau password salah." (mencegah enumerasi akun) → pesan pembeda khusus untuk akun `is_aktif = false` → regenerasi ID sesi `session_regenerate_id(true)` → penyimpanan data `user_id`, `nama`, `peran`, `sesi_jaga` ke dalam variabel sesi → pembaruan kolom `last_login` → pengalihan rute lewat `beranda($peran)`: `pemilik` ke `admin/index.php`, `penjaga` ke `admin/cek_harga.php`.
 - Kegagalan autentikasi akan dialirkan lewat *flash message* `$_SESSION['flash']` lalu dialihkan kembali ke formulir semula (pola PRG: *Post/Redirect/Get* guna mencegah aksi kirim ulang saat *refresh*).
-- Berkas `includes/auth.php` akan mencegat dan mengarahkan pengguna tanpa sesi aktif langsung ke halaman login. Sesi kerja (*shift*) **tidak memblokir** login; nilai `sesi_jaga` murni bersifat informatif.
+- Berkas `includes/auth.php` mencegat pengguna tanpa sesi aktif dan mengarahkannya ke halaman login; `includes/akses.php` menambahkan `peran_sekarang()`, `beranda()`, dan `wajib_peran()` — halaman khusus pemilik mengembalikan akun penjaga ke berandanya sendiri disertai pesan singkat (bukan halaman 403 buntu). Sesi kerja (*shift*) **tidak memblokir** login; nilai `sesi_jaga` murni bersifat informatif.
 - Token CSRF (`includes/csrf.php`) disematkan sebagai proteksi keamanan formulir login serta manipulasi form kategori/hapus.
 
 ---
@@ -205,11 +210,9 @@ Harga beli dan jual difungsikan sebagai referensi informasi visual staf dan pemb
 
 | Masalah | Letak Berkas | Dampak |
 |---|---|---|
-| Pemanggilan `require_once auth.php` masih di-komentar | Di seluruh 10 berkas `admin/*.php` | Fitur login sudah ada namun belum memproteksi rute — siapa pun saat ini dapat membuka panel admin secara langsung |
-| Pembatasan menu peran belum diterapkan | `includes/header_admin.php` | Akun penjaga masih dapat melihat 8 menu navigasi lengkap milik admin |
 | Pembacaan data sudah DB, tetapi belum ada penulisan | `admin/*.php`, `includes/query.php` | Semua formulir (tambah produk, kategori, barang masuk/keluar) belum menyimpan; `mutasi_stok` masih kosong sehingga panel samping menampilkan pesan kosong |
 | Kredensial koneksi DB tertulis langsung (*hardcoded*) | `includes/koneksi.php` | Relatif aman untuk keperluan repositori lokal tugas PBL, tetapi wajib dipindahkan ke berkas lingkungan (*env/config*) sebelum tahap rilis/hosting |
-| Penjaga belum memiliki halaman beranda khusus | `auth/proses_login.php` | Sementara dialihkan ke laman Barang Masuk hingga halaman Cek Harga selesai dibangun (PRD AUTH-2) |
+| Penjaga belum memiliki halaman Cek Harga yang lengkap | `admin/cek_harga.php` | Baru berupa placeholder; PRD CHK-1..4 belum terpenuhi |
 | Kode statis `PRD-072`, dan baru 5 dari 8 kategori tersedia | `admin/produk_tambah.php` | Form tambah produk tidak sinkron dengan data kategori yang telah di-*seed* di database |
 | Jumlah 5 baris data per halaman di tabel admin | `admin/produk.php`, `admin/kategori.php` | Dokumen desain PRD menentukan standar 8 baris per halaman |
 | Belum ada stylesheet khusus cetak (*print*) | — | Kebutuhan PRD RPT-4 tombol "Cetak" belum dapat menghasilkan tata letak fisik yang rapi |
@@ -222,9 +225,9 @@ Harga beli dan jual difungsikan sebagai referensi informasi visual staf dan pemb
 Disusun secara urut; penyelesaian tiga poin teratas akan membuka jalan untuk pengerjaan modul lainnya.
 
 1. **✅ Integrasi Lapisan Basis Data — selesai** — `includes/query.php` menyediakan `ambil_produk()`, `ambil_kategori()`, `ambil_pemasok()`, dan `mutasi_terakhir()`; `includes/data_produk.php` beserta array statis di `index.php`, `admin/produk.php`, `admin/kategori.php`, `admin/barang_masuk.php`, dan `admin/barang_keluar.php` sudah diganti query SQL. Indeks `nama_produk`, `no_transaksi`, dan `tanggal` sudah ditambahkan di `sql/01_schema.sql`, dan `sql/03_seed_demo.sql` mengisi data contoh.
-2. **Penerapan Hak Akses (Otorisasi)** — aktifkan kembali baris `includes/auth.php` di seluruh laman admin, beri validasi hak khusus `pemilik` pada Stock Opname/Laporan/Pengguna/Pemasok, dan sesuaikan 3 menu ringkas untuk Penjaga (Cek Harga, Barang Masuk, Barang Keluar).
+2. **✅ Penerapan Hak Akses (Otorisasi) — selesai** — `includes/auth.php` aktif di seluruh 11 halaman `admin/*.php`, `wajib_peran('pemilik')` dipasang di 8 halaman khusus pemilik, menu sidebar mengikuti peran (8 item vs 3 item), dan penjaga kini beranda di `admin/cek_harga.php`.
 3. **Pemroses Simpan Transaksi (POST)** — selesaikan logika simpan Barang Masuk / Keluar: satu *DB transaction* per formulir, kalkulasi pembaruan stok + penambahan baris `mutasi_stok`, pembuatan nomor otomatis berurutan `BM-/BK-`, serta validasi sisi server untuk kondisi "kuantitas keluar ≤ sisa stok".
-4. **Halaman Cek Harga** — buat berkas baru `admin/cek_harga.php` (pencarian, *chip* kategori, kartu info harga + sisa stok + indikator batas minimum, tombol cepat ke formulir Barang Keluar), lalu arahkan rute pengalihan login penjaga ke halaman ini.
+4. **Halaman Cek Harga** — lengkapi `admin/cek_harga.php` (pencarian, *chip* kategori, kartu info harga + sisa stok + indikator batas minimum, tombol cepat ke formulir Barang Keluar); rute pengalihan penjaga sudah mengarah ke halaman ini.
 5. **Stock Opname** — pembuatan lembar hitung fisik, pencatatan angka selisih + kolom wajib catatan, aksi "Simpan Penyesuaian" yang menerbitkan mutasi jenis `opname`, serta tampilan tabel riwayat opname.
 6. **Laporan Persediaan** — filter data, kartu rekapitulasi (stok awal/masuk/keluar/akhir), tabel detail pergerakan mutasi, serta fitur cetak + unduh data (format berkas menyesuaikan poin kesepakatan PRD nomor 8).
 7. **Master Data** — modul Pemasok (tampilan *card grid* + riwayat suplai), modul Pengguna (tab peran, tambah/ubah data, atur ulang sandi, sakelar aktivasi), dan widget Dasbor (daftar perlu restock, donat stok, mutasi terbaru, grafik tren 7 hari).
@@ -239,7 +242,7 @@ Telah diuji dan diverifikasi langsung pada basis data lokal `sembako_a1` (menggu
 - [x] Pemanggilan `mulai_sesi(true)` berhasil mengatur atribut `lifetime=2592000`, `httponly=true`, `samesite=Lax`
 - [x] Input kata sandi salah → memunculkan peringatan "Username atau password salah." dan kembali ke form login
 - [x] Input *username* tidak terdaftar → memunculkan pesan peringatan identik (tidak membocorkan keberadaan akun)
-- [x] Akun `sri` berhasil dialihkan ke `admin/index.php`; akun `ilham` dialihkan ke `admin/barang_masuk.php`
+- [x] Akun `sri` berhasil dialihkan ke `admin/index.php`; akun `ilham` dialihkan ke `admin/cek_harga.php`
 - [x] Login dengan akun nonaktif (`is_aktif = false`) → memunculkan pesan "Akun ini dinonaktifkan. Hubungi pemilik toko."
 - [x] Nilai `last_login` berhasil diperbarui di basis data saat login sukses
 - [x] Opsi "Ingat saya" tercentang → menghasilkan cookie berumur `Max-Age=2592000`; tanpa centang → cookie sesi biasa
@@ -250,6 +253,11 @@ Telah diuji dan diverifikasi langsung pada basis data lokal `sembako_a1` (menggu
 - [x] `admin/produk.php` menampilkan "Menampilkan 1–5 dari 8 produk"; `?page=2` bergeser ke baris berikutnya; `?q=indomie` menyaring satu produk
 - [x] `admin/kategori.php` menampilkan "8 kategori · 8 produk" (jumlah produk sama dengan `SELECT count(*) FROM produk`)
 - [x] Basis data dikosongkan (`TRUNCATE produk, kategori, pemasok CASCADE`) → semua halaman tetap 200 dengan pesan "Tidak ada produk/kategori yang cocok", bukan galat; data contoh dikembalikan setelahnya
-- [ ] Laman admin otomatis mengalihkan pengguna ke form login setelah proteksi berkas `auth.php` diaktifkan kembali (Tahapan Kerja Berikutnya #2)
+- [x] Tanpa login, kesebelas URL `admin/*.php` → `302 ../auth/login.php`
+- [x] Akun penjaga: 8 halaman khusus pemilik → `302 admin/cek_harga.php`; `barang_masuk`, `barang_keluar`, `cek_harga` → `200`
+- [x] Akun pemilik: seluruh 11 halaman → `200`
+- [x] Sidebar menampilkan 8 tautan untuk pemilik dan 3 tautan untuk penjaga (tautan `pengguna.php` tidak ada), label peran "Pemilik Toko"/"Penjaga Toko"
+- [x] Flash "Halaman ini hanya untuk pemilik toko." tampil sekali lalu hilang setelah muat ulang
+- [x] Penjaga yang sudah login membuka `auth/login.php` → `302 admin/cek_harga.php`; pemilik → `302 admin/index.php` (tidak ada loop)
 - [ ] Pengujian fungsionalitas pencarian katalog publik, filter *chip*, pengurutan ketersediaan, serta paginasi
 - [ ] Validasi Barang Keluar: kontrol stepper dilarang melampaui sisa stok; sisa stok berubah warna merah jika bernilai ≤ 0

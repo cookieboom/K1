@@ -1,12 +1,12 @@
 <?php
 require_once __DIR__ . '/../includes/session.php';
+require_once __DIR__ . '/../includes/akses.php';
 mulai_sesi();
 if (isset($_SESSION["user_id"])) {
-    header('location: ../admin/index.php');
+    header('location: ' . $base . beranda(peran_sekarang()));
     exit;
 }
 
-require_once __DIR__ . '/../includes/helpers.php';
 require_once __DIR__ . '/../includes/csrf.php';
 $page_title = 'Login';
 

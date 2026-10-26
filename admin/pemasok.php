@@ -1,5 +1,6 @@
 <?php
-// require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/auth.php';
+wajib_peran('pemilik');
 $page_title = 'Pemasok';
 include __DIR__ . '/../includes/header_admin.php';
 ?>

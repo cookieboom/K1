@@ -89,7 +89,8 @@ body (--bg, padding 20px)
 
 ```php
 <?php
-// require_once __DIR__ . '/../includes/auth.php';   // aktifkan kembali sebelum rilis
+require_once __DIR__ . '/../includes/auth.php';   // wajib di baris pertama
+wajib_peran('pemilik');                            // hanya untuk halaman khusus pemilik
 $page_title = 'Produk';
 include __DIR__ . '/../includes/header_admin.php';
 ?>
@@ -104,7 +105,7 @@ include __DIR__ . '/../includes/header_admin.php';
 
 Variabel `$page_title` memiliki dua fungsi sekaligus: akhiran judul peramban (*browser tab*) dan penanda item aktif di menu samping. Menu bilah samping dikelola di berkas `includes/header_admin.php`; halaman aktif otomatis mendapatkan kelas `.active`, ikon panah (*chevron*), serta atribut `aria-current="page"`.
 
-Daftar menu navigasi saat ini (8 menu): Dasbor, Produk, Barang Masuk, Barang Keluar, Stock Opname, Pemasok, Laporan, Pengguna — dilengkapi kartu profil pengguna di bagian paling bawah yang memuat avatar inisial, nama, peran kerja, dan tombol keluar (*logout*).
+Daftar menu navigasi mengikuti peran pengguna: 8 menu untuk pemilik (Dasbor, Produk, Barang Masuk, Barang Keluar, Stock Opname, Pemasok, Laporan, Pengguna) dan 3 menu untuk penjaga (Cek Harga, Barang Masuk, Barang Keluar) - dilengkapi kartu profil pengguna di bagian paling bawah yang memuat avatar inisial, nama, label peran ("Pemilik Toko"/"Penjaga Toko"), dan tombol keluar (*logout*). Pesan *flash* (`$_SESSION['flash']`) ditampilkan sekali di bagian atas `<main>` sebagai `.alert`.
 
 ### Titik Putus Responsif (*Breakpoints*)
 
@@ -305,7 +306,7 @@ Daftar perbaikan aksesibilitas untuk tahapan CSS berikutnya (*backlog*):
 | Pemasok | `admin/pemasok.php` | Kerangka kosong (hanya memuat judul) |
 | Laporan Persediaan | `admin/laporan.php` | Kerangka kosong (hanya memuat judul) |
 | Kelola Pengguna | `admin/pengguna.php` | Kerangka kosong (hanya memuat judul) |
-| Cek Harga & Stok (Penjaga) | — | Belum dibangun |
+| Cek Harga & Stok (Penjaga) | `admin/cek_harga.php` | Placeholder — judul + pesan "sedang disiapkan" |
 | Ubah Produk / Ubah Pemasok / Riwayat Opname | — | Belum dibangun |
 
 Sumber data saat ini: fungsi baca di `includes/query.php` (`ambil_produk()`, `ambil_kategori()`, `ambil_pemasok()`, `mutasi_terakhir()`) di atas skema `sql/01_schema.sql`; data contoh dimuat oleh `sql/03_seed_demo.sql`. Penulisan data (POST) belum ada, sehingga `mutasi_stok` masih kosong dan panel samping halaman mutasi menampilkan pesan kosong.
@@ -315,8 +316,7 @@ Sumber data saat ini: fungsi baca di `includes/query.php` (`ambil_produk()`, `am
 ## 9. Keputusan Teknis dan Deviasi yang Diketahui
 
 - **Paginasi 5 baris per halaman** di tabel panel admin saat ini berbeda dengan ketentuan 8 baris pada dokumen PRD — kode sengaja membatasi 5 baris agar pas di dalam kontainer kartu lembut (*soft card*); selaraskan kembali ke 8 baris saat terhubung dengan database nyata.
-- **Navigasi samping belum membedakan hak akses peran** — PRD menentukan 3 menu ringkas untuk Penjaga (Cek Harga, Barang Masuk, Barang Keluar). Variabel array `$menu` pada berkas `header_admin.php` cukup ditambahkan validasi pengecekan peran pengguna, bukan dengan membuat berkas header baru.
-- **Pengecekan autentikasi login masih dinonaktifkan** pada seluruh halaman admin (`// require_once …/auth.php`). Aktifkan kembali baris ini sebelum uji coba demo; fungsi `auth.php` telah dirancang untuk menangani pengalihan rute login secara tepat menggunakan variabel `$base`.
+- **Navigasi samping dan otorisasi mengikuti peran** — `$menu` di `header_admin.php` dipilih berdasarkan `peran_sekarang()`; 8 halaman khusus pemilik memanggil `wajib_peran('pemilik')` dari `includes/akses.php`, peran lain dipulangkan ke beranda masing-masing dengan *flash message*.
 - **Logika evaluasi status stok berada terpusat di fungsi `helpers.php::status_stok()`**, bukan ditulis acak di CSS atau skrip SQL. Pertahankan pola terpusat ini; fungsi mengembalikan nilai `[label, badgeClass, textClass]` dan batasan `stok < min` telah sesuai dengan kebutuhan PRD.
 - **Kelas `.split.fill` otomatis bertumpuk ke bawah pada resolusi layar ≤ 1400px** — keputusan ini disengaja agar tabel mutasi barang masuk/keluar tetap luas dan mudah dibaca pada layar laptop beresolusi 1366px.
 - **Tanpa pustaka komponen eksternal, tanpa proses kompilasi (*build step*).** Penambahan kode CSS harus diletakkan pada berkas `style.css` di bawah komentar bagian yang relevan; jangan memasukkan framework seperti Tailwind, Bootstrap, atau Sass.

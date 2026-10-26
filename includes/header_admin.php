@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/helpers.php';
 require_once __DIR__ . '/session.php';
+require_once __DIR__ . '/akses.php';
 mulai_sesi();
 require_once __DIR__ . '/csrf.php';
 header("Content-Security-Policy: default-src 'self'; style-src 'self' https://fonts.googleapis.com; img-src 'self' blob:; font-src https://fonts.gstatic.com");
@@ -16,7 +17,19 @@ $menu = [
     'Pengguna'      => ['admin/pengguna.php', 'users'],
 ];
 
+// Penjaga hanya melihat menu yang boleh diaksesnya (PRD CHK-5).
+if (peran_sekarang() !== 'pemilik') {
+    $menu = [
+        'Cek Harga'     => ['admin/cek_harga.php', 'search'],
+        'Barang Masuk'  => ['admin/barang_masuk.php', 'masuk'],
+        'Barang Keluar' => ['admin/barang_keluar.php', 'keluar'],
+    ];
+}
+
 $nama = $_SESSION['nama'] ?? '';
+$label_peran = ['pemilik' => 'Pemilik Toko', 'penjaga' => 'Penjaga Toko'][peran_sekarang()] ?? 'Petugas';
+$flash = $_SESSION['flash'] ?? null;
+unset($_SESSION['flash']);
 $inisial = strtoupper(implode('', array_map(fn($k) => $k[0], array_slice(preg_split('/\s+/', trim($nama), -1, PREG_SPLIT_NO_EMPTY), 0, 2))));
 ?>
 <!DOCTYPE html>
@@ -53,10 +66,13 @@ $inisial = strtoupper(implode('', array_map(fn($k) => $k[0], array_slice(preg_sp
                 <span class="avatar center"><?php echo e($inisial); ?></span>
                 <div>
                     <h4><?php echo e($nama); ?></h4>
-                    <p class="muted small"><?php echo e($_SESSION['peran'] ?? ''); ?></p>
+                    <p class="muted small"><?php echo e($label_peran); ?></p>
                 </div>
                 <a class="logout muted" href="<?php echo $base; ?>auth/logout.php" aria-label="Logout"><?php echo ikon('log-out', 22); ?></a>
             </footer>
         </aside>
 
         <main class="stack">
+            <?php if (is_string($flash) && $flash !== ''): ?>
+                <p class="alert" role="alert"><?php echo e($flash); ?></p>
+            <?php endif; ?>

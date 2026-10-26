@@ -3,6 +3,7 @@ require_once __DIR__ . '/../includes/session.php';
 mulai_sesi(isset($_POST['ingat']));
 require_once __DIR__ . '/../includes/csrf.php';
 require_once __DIR__ . '/../includes/koneksi.php';
+require_once __DIR__ . '/../includes/akses.php';
 
 function gagal(string $pesan): void
 {
@@ -48,6 +49,5 @@ unset($_SESSION['flash']);
 
 $pdo->prepare('UPDATE users SET last_login = NOW() WHERE id_user = ?')->execute([$user['id_user']]);
 
-// Cek Harga belum ada; penjaga sementara diarahkan ke Barang Masuk.
-header('Location: ' . ($user['role'] === 'pemilik' ? '../admin/index.php' : '../admin/barang_masuk.php'));
+header('Location: ' . $base . beranda($user['role']));
 exit;

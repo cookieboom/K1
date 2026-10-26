@@ -1,5 +1,5 @@
 <?php
-// require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/query.php';
 $page_title = 'Barang Masuk';
 include __DIR__ . '/../includes/header_admin.php';

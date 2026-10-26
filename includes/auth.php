@@ -1,9 +1,9 @@
 <?php
+// Include di baris pertama setiap halaman admin: memastikan sesi aktif dan
+// pengguna sudah login. Untuk halaman khusus pemilik, panggil wajib_peran().
 require_once __DIR__ . '/helpers.php';
 require_once __DIR__ . '/session.php';
-mulai_sesi();
+require_once __DIR__ . '/akses.php';
 
-if (!isset($_SESSION["user_id"])) {
-    header('location: ' . $base . 'auth/login.php');
-    exit;
-}
+mulai_sesi();
+wajib_login();
