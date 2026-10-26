@@ -330,6 +330,11 @@ input[type="checkbox"] {
     border-radius: 14px;
 }
 
+.alert--ok {
+    color: var(--success);
+    background: var(--success-bg);
+}
+
 .divider {
     display: flex;
     align-items: center;

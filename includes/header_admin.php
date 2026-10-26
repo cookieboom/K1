@@ -29,7 +29,8 @@ if (peran_sekarang() !== 'pemilik') {
 $nama = $_SESSION['nama'] ?? '';
 $label_peran = ['pemilik' => 'Pemilik Toko', 'penjaga' => 'Penjaga Toko'][peran_sekarang()] ?? 'Petugas';
 $flash = $_SESSION['flash'] ?? null;
-unset($_SESSION['flash']);
+$flash_ok = !empty($_SESSION['flash_ok']);
+unset($_SESSION['flash'], $_SESSION['flash_ok']);
 $inisial = strtoupper(implode('', array_map(fn($k) => $k[0], array_slice(preg_split('/\s+/', trim($nama), -1, PREG_SPLIT_NO_EMPTY), 0, 2))));
 ?>
 <!DOCTYPE html>
@@ -74,5 +75,5 @@ $inisial = strtoupper(implode('', array_map(fn($k) => $k[0], array_slice(preg_sp
 
         <main class="stack">
             <?php if (is_string($flash) && $flash !== ''): ?>
-                <p class="alert" role="alert"><?php echo e($flash); ?></p>
+                <p class="alert<?php echo $flash_ok ? ' alert--ok' : ''; ?>" role="alert"><?php echo e($flash); ?></p>
             <?php endif; ?>

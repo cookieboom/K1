@@ -28,7 +28,7 @@ Mata kuliah terintegrasi: Manajemen Proyek, Desain dan Pemrograman Web, Basis Da
 
 ## Status Proyek
 
-Front-end hampir seluruhnya selesai. Basis data PostgreSQL menopang modul login dan lapisan baca halaman (produk, kategori, pemasok, mutasi hari ini), serta otorisasi per peran sudah aktif di semua halaman admin. Yang belum ada: penulisan data — formulir belum menyimpan apa pun ke DB.
+Front-end hampir seluruhnya selesai. Basis data PostgreSQL menopang modul login, lapisan baca halaman (produk, kategori, pemasok, mutasi hari ini), otorisasi per peran, serta **pencatatan transaksi barang masuk/keluar** (stok + `mutasi_stok` dalam satu transaksi DB, nomor `BM-/BK-` otomatis). Yang belum ada: penyimpanan formulir master — tambah produk dan kategori masih belum menulis ke DB.
 
 | Bagian | Kondisi |
 |---|---|
@@ -38,7 +38,7 @@ Front-end hampir seluruhnya selesai. Basis data PostgreSQL menopang modul login 
 | Data Produk (`admin/produk.php`) | ⚠️ Tabel, cari, filter, dan paginasi aktif dari DB; aksi ubah/hapus/ekspor belum terhubung |
 | Kategori (`admin/kategori.php`) | ⚠️ Daftar + jumlah produk diambil dari DB; panel tambah/ubah belum menyimpan |
 | Tambah Produk (`admin/produk_tambah.php`) | ⚠️ Hanya antarmuka formulir; kode produk statis `PRD-072`, baru memuat 5 dari 8 kategori |
-| Barang Masuk / Keluar | ⚠️ Produk & pemasok dari DB, kalkulasi stok *real-time* aktif via JS; belum ada *handler* POST dan penomoran `BM-/BK-` |
+| Barang Masuk / Keluar | ✅ Tersimpan ke DB — satu transaksi per formulir, stok produk diperbarui, baris `mutasi_stok` tercatat, nomor `BM-/BK-` dari *sequence* PostgreSQL |
 | Dasbor (`admin/index.php`) | ⚠️ Menampilkan angka statis (120 / 86 / 248) |
 | Stock Opname, Pemasok, Laporan, Pengguna | ⛔ Masih berupa kerangka kosong (hanya judul) |
 | Cek Harga (halaman utama penjaga) | ⚠️ Baru berupa halaman placeholder; pencarian & kartu harga menyusul |
@@ -97,6 +97,7 @@ Front-end hampir seluruhnya selesai. Basis data PostgreSQL menopang modul login 
 │   ├── csrf.php              Helper token pengaman CSRF
 │   ├── helpers.php           Fungsi bantuan: $base, e(), status_stok(), rupiah(), ikon()
 │   ├── koneksi.php           Koneksi PDO ke PostgreSQL
+│   ├── mutasi.php            Penyimpanan transaksi: catat_transaksi(), baris_dari_post(), nomor_transaksi()
 │   ├── pagination.php        Komponen tombol paginasi halaman
 │   └── query.php             Fungsi baca data: ambil_produk(), ambil_kategori(), ambil_pemasok(), mutasi_terakhir()
 ├── assets/
@@ -104,7 +105,7 @@ Front-end hampir seluruhnya selesai. Basis data PostgreSQL menopang modul login 
 │   ├── js/app.js             Logika stepper, hitung stok, live filter, preview foto
 │   └── component/*.svg       Koleksi aset ikon SVG
 ├── sql/
-│   ├── 01_schema.sql         Skema struktur 5 tabel utama + indeks pencarian
+│   ├── 01_schema.sql         Skema struktur 5 tabel utama + indeks + sequence nomor transaksi
 │   ├── 02_seed.sql           Data awal 2 akun default (membutuhkan modul pgcrypto)
 │   └── 03_seed_demo.sql      Data contoh: 8 kategori, 8 produk, 3 pemasok
 └── docs/                     Dokumen acuan proposal & UI/UX PDF
@@ -122,6 +123,8 @@ Front-end hampir seluruhnya selesai. Basis data PostgreSQL menopang modul login 
    psql -d sembako_a1 -f sql/02_seed.sql
    psql -d sembako_a1 -f sql/03_seed_demo.sql
    ```
+
+   Skema bersifat idempoten (`IF NOT EXISTS`). Jika basis data sudah dibuat sebelum tahap transaksi, jalankan ulang `psql -d sembako_a1 -f sql/01_schema.sql` untuk menambahkan *sequence* `bm_seq`/`bk_seq`.
 
 2. **Hubungkan konfigurasi aplikasi** — sesuaikan berkas `includes/koneksi.php`:
 
@@ -163,8 +166,8 @@ Front-end hampir seluruhnya selesai. Basis data PostgreSQL menopang modul login 
 | `admin/produk.php` | Pemilik | Antarmuka berfungsi, data dari DB |
 | `admin/produk_tambah.php` | Pemilik | Antarmuka formulir saja |
 | `admin/kategori.php` | Pemilik | Daftar dari DB, panel belum menyimpan |
-| `admin/barang_masuk.php` | Pemilik, Penjaga | Data produk/pemasok dari DB + kalkulasi hitung JS |
-| `admin/barang_keluar.php` | Pemilik, Penjaga | Data produk dari DB + kalkulasi hitung JS |
+| `admin/barang_masuk.php` | Pemilik, Penjaga | Data dari DB + kalkulasi JS; POST menyimpan stok & nomor `BM-####` |
+| `admin/barang_keluar.php` | Pemilik, Penjaga | Data dari DB + kalkulasi JS; POST menyimpan stok & nomor `BK-####`, ditolak bila melebihi stok |
 | `admin/cek_harga.php` | Pemilik, Penjaga | Beranda penjaga, masih placeholder |
 | `admin/stock_opname.php` | Pemilik | Masih kosong |
 | `admin/pemasok.php` | Pemilik | Masih kosong |
@@ -191,7 +194,7 @@ Prinsip integritas data yang wajib dijaga kode program:
 
 1. Status stok **dihitung secara dinamis, bukan disimpan statis** — melalui fungsi `helpers.php::status_stok()`: label `Habis` bila stok 0, `Menipis` bila `stok < stok_minimum`, selebihnya `Tersedia`.
 2. Stok barang tidak boleh negatif (< 0); setiap pembaruan stok wajib menuliskan baris `mutasi_stok` lengkap dengan `stok_sebelum`/`stok_sesudah` di dalam satu *database transaction*.
-3. Seluruh rincian barang dalam satu formulir kirim harus menggunakan satu nomor transaksi yang sama: `BM-####` (masuk), `BK-####` (keluar), atau `SO-####` (opname).
+3. Seluruh rincian barang dalam satu formulir kirim harus menggunakan satu nomor transaksi yang sama: `BM-####` (masuk), `BK-####` (keluar), atau `SO-####` (opname). Nomor diambil dari *sequence* PostgreSQL `bm_seq`/`bk_seq` (lihat `sql/01_schema.sql`); transaksi yang gagal dapat meninggalkan celah nomor — diterima.
 4. Relasi `id_pemasok` hanya diisi pada mutasi barang masuk. Rekaman transaksi masa lalu tidak boleh hilang meski akun pembuatnya dinonaktifkan, dan penghapusan data kategori/pemasok wajib diblokir jika data tersebut masih digunakan.
 
 Harga beli dan jual difungsikan sebagai referensi informasi visual staf dan pembeli — sistem tidak mencatat nilai transaksi keuangan nominal.
@@ -210,7 +213,7 @@ Harga beli dan jual difungsikan sebagai referensi informasi visual staf dan pemb
 
 | Masalah | Letak Berkas | Dampak |
 |---|---|---|
-| Pembacaan data sudah DB, tetapi belum ada penulisan | `admin/*.php`, `includes/query.php` | Semua formulir (tambah produk, kategori, barang masuk/keluar) belum menyimpan; `mutasi_stok` masih kosong sehingga panel samping menampilkan pesan kosong |
+| Penyimpanan formulir master belum ada | `admin/produk_tambah.php`, `admin/kategori.php` | Tambah produk dan tambah/ubah kategori masih antarmuka saja; baru transaksi barang masuk/keluar yang menulis ke DB |
 | Kredensial koneksi DB tertulis langsung (*hardcoded*) | `includes/koneksi.php` | Relatif aman untuk keperluan repositori lokal tugas PBL, tetapi wajib dipindahkan ke berkas lingkungan (*env/config*) sebelum tahap rilis/hosting |
 | Penjaga belum memiliki halaman Cek Harga yang lengkap | `admin/cek_harga.php` | Baru berupa placeholder; PRD CHK-1..4 belum terpenuhi |
 | Kode statis `PRD-072`, dan baru 5 dari 8 kategori tersedia | `admin/produk_tambah.php` | Form tambah produk tidak sinkron dengan data kategori yang telah di-*seed* di database |
@@ -226,7 +229,7 @@ Disusun secara urut; penyelesaian tiga poin teratas akan membuka jalan untuk pen
 
 1. **✅ Integrasi Lapisan Basis Data — selesai** — `includes/query.php` menyediakan `ambil_produk()`, `ambil_kategori()`, `ambil_pemasok()`, dan `mutasi_terakhir()`; `includes/data_produk.php` beserta array statis di `index.php`, `admin/produk.php`, `admin/kategori.php`, `admin/barang_masuk.php`, dan `admin/barang_keluar.php` sudah diganti query SQL. Indeks `nama_produk`, `no_transaksi`, dan `tanggal` sudah ditambahkan di `sql/01_schema.sql`, dan `sql/03_seed_demo.sql` mengisi data contoh.
 2. **✅ Penerapan Hak Akses (Otorisasi) — selesai** — `includes/auth.php` aktif di seluruh 11 halaman `admin/*.php`, `wajib_peran('pemilik')` dipasang di 8 halaman khusus pemilik, menu sidebar mengikuti peran (8 item vs 3 item), dan penjaga kini beranda di `admin/cek_harga.php`.
-3. **Pemroses Simpan Transaksi (POST)** — selesaikan logika simpan Barang Masuk / Keluar: satu *DB transaction* per formulir, kalkulasi pembaruan stok + penambahan baris `mutasi_stok`, pembuatan nomor otomatis berurutan `BM-/BK-`, serta validasi sisi server untuk kondisi "kuantitas keluar ≤ sisa stok".
+3. **✅ Pemroses Simpan Transaksi (POST) — selesai** — `includes/mutasi.php::catat_transaksi()` menjalankan satu *DB transaction*: kunci baris produk (`FOR UPDATE`), pembaruan stok, dan `INSERT` `mutasi_stok` per produk; nomor `BM-/BK-` dari *sequence* PostgreSQL (`bm_seq`, `bk_seq`), validasi server mencakup tanggal, pemasok, sesi, kuantitas > 0, serta `keluar ≤ stok`. Pesan sukses/gagal lewat *flash* (`.alert--ok` / `.alert`).
 4. **Halaman Cek Harga** — lengkapi `admin/cek_harga.php` (pencarian, *chip* kategori, kartu info harga + sisa stok + indikator batas minimum, tombol cepat ke formulir Barang Keluar); rute pengalihan penjaga sudah mengarah ke halaman ini.
 5. **Stock Opname** — pembuatan lembar hitung fisik, pencatatan angka selisih + kolom wajib catatan, aksi "Simpan Penyesuaian" yang menerbitkan mutasi jenis `opname`, serta tampilan tabel riwayat opname.
 6. **Laporan Persediaan** — filter data, kartu rekapitulasi (stok awal/masuk/keluar/akhir), tabel detail pergerakan mutasi, serta fitur cetak + unduh data (format berkas menyesuaikan poin kesepakatan PRD nomor 8).
@@ -259,5 +262,14 @@ Telah diuji dan diverifikasi langsung pada basis data lokal `sembako_a1` (menggu
 - [x] Sidebar menampilkan 8 tautan untuk pemilik dan 3 tautan untuk penjaga (tautan `pengguna.php` tidak ada), label peran "Pemilik Toko"/"Penjaga Toko"
 - [x] Flash "Halaman ini hanya untuk pemilik toko." tampil sekali lalu hilang setelah muat ulang
 - [x] Penjaga yang sudah login membuka `auth/login.php` → `302 admin/cek_harga.php`; pemilik → `302 admin/index.php` (tidak ada loop)
+- [x] Barang masuk 2 produk sekaligus → `BM-0001` dipakai kedua baris, stok masing-masing bertambah, `stok_sebelum`/`stok_sesudah` benar, flash "Barang masuk BM-0001 tersimpan: 2 produk · 8 unit."
+- [x] Simpan berikutnya → `BM-0002` (nomor tidak dipakai ulang)
+- [x] Barang keluar 2 baris → `BK-0001`, alasan tersimpan huruf kecil (`terjual`, `rusak`), stok berkurang
+- [x] Keluar melebihi stok → ditolak "Jumlah keluar melebihi stok … (N tersisa)", `count(mutasi_stok)` dan stok tidak berubah
+- [x] Semua jumlah 0 → ditolak "Isi jumlah minimal satu barang."
+- [x] POST tanpa token CSRF → `403`, tidak ada baris tersimpan
+- [x] Produk ganda dalam satu kiriman → digabung jadi satu baris mutasi (jumlah dijumlahkan)
+- [x] Pemilik dan penjaga sama-sama dapat menyimpan transaksi; tanggal tidak valid (`26-10-2026`) dan alasan asing ditolak dengan flash
+- [x] Data uji dibersihkan setelah pengujian (`DELETE FROM mutasi_stok`, stok dikembalikan ke nilai seed, `setval` sequence ke 1)
 - [ ] Pengujian fungsionalitas pencarian katalog publik, filter *chip*, pengurutan ketersediaan, serta paginasi
-- [ ] Validasi Barang Keluar: kontrol stepper dilarang melampaui sisa stok; sisa stok berubah warna merah jika bernilai ≤ 0
+- [ ] Validasi Barang Keluar sisi klien: kontrol stepper dilarang melampaui sisa stok; sisa stok berubah warna merah jika bernilai ≤ 0

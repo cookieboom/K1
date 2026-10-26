@@ -1,6 +1,36 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/csrf.php';
+require_once __DIR__ . '/../includes/mutasi.php';
 require_once __DIR__ . '/../includes/query.php';
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    csrf_verify();
+    try {
+        $tanggal = (string) ($_POST['tanggal'] ?? '');
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $tanggal)) {
+            throw new RuntimeException('Tanggal tidak valid.');
+        }
+        $sesi = (string) ($_POST['sesi'] ?? '');
+        if (!str_starts_with($sesi, 'Pagi') && !str_starts_with($sesi, 'Malam')) {
+            throw new RuntimeException('Sesi kerja tidak valid.');
+        }
+
+        $hasil = catat_transaksi([
+            'jenis' => 'keluar',
+            'tanggal' => $tanggal,
+            'id_user' => (int) $_SESSION['user_id'],
+        ], baris_dari_post());
+
+        $_SESSION['flash'] = "Barang keluar {$hasil['nomor']} tersimpan: {$hasil['produk']} produk · {$hasil['unit']} unit.";
+        $_SESSION['flash_ok'] = true;
+    } catch (RuntimeException $e) {
+        $_SESSION['flash'] = $e->getMessage();
+    }
+    header('Location: barang_keluar.php');
+    exit;
+}
+
 $page_title = 'Barang Keluar';
 include __DIR__ . '/../includes/header_admin.php';
 
@@ -39,7 +69,7 @@ $alasan = ['Terjual', 'Kedaluwarsa', 'Rusak'];
 
                     <div>
                         <h3>Barang yang keluar</h3>
-                        <p class="muted small" data-ringkasan><?php echo count($barang); ?> produk · <?php echo count($barang); ?> unit</p>
+                        <p class="muted small" data-ringkasan><?php echo count($barang); ?> produk · 0 unit</p>
                     </div>
                     <label class="input"><?php echo ikon('search'); ?><input type="search" id="search-input" placeholder="Cari produk di daftar..." aria-label="Cari produk di daftar"></label>
 
@@ -67,7 +97,7 @@ $alasan = ['Terjual', 'Kedaluwarsa', 'Rusak'];
                                     <td>
                                         <div class="row stepper">
                                             <button class="btn btn--icon" type="button" data-step="-" aria-label="Kurangi">–</button>
-                                            <input type="number" name="jumlah[]" value="1" min="1" max="<?php echo $stok; ?>" aria-label="Jumlah keluar">
+                                            <input type="number" name="jumlah[]" value="0" min="0" max="<?php echo $stok; ?>" aria-label="Jumlah keluar">
                                             <button class="btn btn--icon btn--dark" type="button" data-step="+" aria-label="Tambah">+</button>
                                         </div>
                                     </td>
@@ -79,7 +109,7 @@ $alasan = ['Terjual', 'Kedaluwarsa', 'Rusak'];
                                         </select>
                                     </td>
                                     <td>
-                                        <strong data-hasil class="<?php echo $stok - 1 <= 0 ? 'text-danger' : ''; ?>"><?php echo $stok - 1; ?></strong>
+                                        <strong data-hasil class="<?php echo $stok <= 0 ? 'text-danger' : ''; ?>"><?php echo $stok; ?></strong>
                                         <p class="muted small">min <?php echo (int) $p['stok_minimum']; ?></p>
                                     </td>
                                     <td><button class="btn btn--icon" type="button" data-hapus-baris aria-label="Hapus baris"><?php echo ikon('trash', 16); ?></button></td>

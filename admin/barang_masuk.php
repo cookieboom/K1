@@ -1,6 +1,37 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/csrf.php';
+require_once __DIR__ . '/../includes/mutasi.php';
 require_once __DIR__ . '/../includes/query.php';
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    csrf_verify();
+    try {
+        $tanggal = (string) ($_POST['tanggal'] ?? '');
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $tanggal)) {
+            throw new RuntimeException('Tanggal tidak valid.');
+        }
+        $id_pemasok = (int) ($_POST['id_pemasok'] ?? 0);
+        if ($id_pemasok <= 0) {
+            throw new RuntimeException('Pilih pemasok terlebih dahulu.');
+        }
+
+        $hasil = catat_transaksi([
+            'jenis' => 'masuk',
+            'tanggal' => $tanggal,
+            'id_user' => (int) $_SESSION['user_id'],
+            'id_pemasok' => $id_pemasok,
+        ], baris_dari_post());
+
+        $_SESSION['flash'] = "Barang masuk {$hasil['nomor']} tersimpan: {$hasil['produk']} produk · {$hasil['unit']} unit.";
+        $_SESSION['flash_ok'] = true;
+    } catch (RuntimeException $e) {
+        $_SESSION['flash'] = $e->getMessage();
+    }
+    header('Location: barang_masuk.php');
+    exit;
+}
+
 $page_title = 'Barang Masuk';
 include __DIR__ . '/../includes/header_admin.php';
 
@@ -26,7 +57,7 @@ $sesi_ini = mutasi_terakhir('masuk', 5);
                         </label>
                         <label>Pemasok
                             <span class="input"><?php echo ikon('truck'); ?>
-                                <select name="pemasok" required>
+                                <select name="id_pemasok" required>
                                     <?php foreach ($pemasok as $p): ?>
                                         <option value="<?php echo (int) $p['id_pemasok']; ?>"><?php echo e($p['nama_pemasok']); ?></option>
                                     <?php endforeach; ?>

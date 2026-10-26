@@ -219,7 +219,7 @@ Menghasilkan deretan angka dengan gaya tombol `.btn--icon`, di mana halaman yang
 
 ### Notifikasi, Garis Pembatas, dan Avatar
 
-- `.alert` — khusus untuk notifikasi galat sebaris (*inline error*) berupa teks merah di atas latar merah muda. Selalu gunakan atribut `role="alert"`. Notifikasi sukses saat ini belum memiliki gaya styling tersendiri.
+- `.alert` - khusus untuk notifikasi sebaris: teks merah di atas latar merah muda untuk galat, atau `.alert--ok` (teks hijau `--success`, latar `--success-bg`) untuk konfirmasi sukses seperti "Barang masuk BM-0001 tersimpan". Selalu gunakan atribut `role="alert"`; pesan diambil dari `$_SESSION['flash']` dan ditampilkan sekali di atas `<main>` oleh `header_admin.php`.
 - `.divider` — garis pemisah horizontal dengan teks label di tengah (contoh: teks "atau" antara tombol masuk dan tautan katalog).
 - `.avatar` — lingkaran berdiameter 44px yang memuat inisial nama dengan latar belakang warna `#DCD6FD`.
 
@@ -300,8 +300,8 @@ Daftar perbaikan aksesibilitas untuk tahapan CSS berikutnya (*backlog*):
 | Data Master Produk | `admin/produk.php` | Tabel + pencarian + filter + paginasi berfungsi dari DB; tautan ubah/hapus/ekspor masih tanda pagar (`#`) |
 | Tambah Produk Baru | `admin/produk_tambah.php` | Antarmuka formulir saja; kode produk statis `PRD-072`, baru memuat 5 dari 8 kategori, penanganan unggah belum aktif |
 | Kelola Kategori | `admin/kategori.php` | Daftar + jumlah produk dari DB; panel tambah/ubah belum menyimpan perubahan |
-| Barang Masuk | `admin/barang_masuk.php` | Antarmuka lengkap + kalkulasi selisih stok aktif via JS; belum ada *handler* simpan POST, belum ada penomoran BM otomatis |
-| Barang Keluar | `admin/barang_keluar.php` | Antarmuka lengkap + kalkulasi stok aktif + pilihan alasan mutasi; belum ada penanganan POST |
+| Barang Masuk | `admin/barang_masuk.php` | Antarmuka lengkap + kalkulasi selisih stok via JS; POST menyimpan stok + `mutasi_stok` bernomor `BM-####` dalam satu DB transaction |
+| Barang Keluar | `admin/barang_keluar.php` | Antarmuka lengkap + kalkulasi stok + pilihan alasan mutasi; POST menyimpan `BK-####`, menolak jumlah melebihi stok, alasan disimpan huruf kecil |
 | Stock Opname | `admin/stock_opname.php` | Kerangka kosong (hanya memuat judul) |
 | Pemasok | `admin/pemasok.php` | Kerangka kosong (hanya memuat judul) |
 | Laporan Persediaan | `admin/laporan.php` | Kerangka kosong (hanya memuat judul) |
@@ -317,6 +317,8 @@ Sumber data saat ini: fungsi baca di `includes/query.php` (`ambil_produk()`, `am
 
 - **Paginasi 5 baris per halaman** di tabel panel admin saat ini berbeda dengan ketentuan 8 baris pada dokumen PRD — kode sengaja membatasi 5 baris agar pas di dalam kontainer kartu lembut (*soft card*); selaraskan kembali ke 8 baris saat terhubung dengan database nyata.
 - **Navigasi samping dan otorisasi mengikuti peran** — `$menu` di `header_admin.php` dipilih berdasarkan `peran_sekarang()`; 8 halaman khusus pemilik memanggil `wajib_peran('pemilik')` dari `includes/akses.php`, peran lain dipulangkan ke beranda masing-masing dengan *flash message*.
+- **Kesalahan simpan transaksi hanya diumumkan lewat *flash* + pengalihan (PRG)** — nilai yang sudah diketik hilang dan harus diisi ulang; sengaja dipilih agar tidak ada dua jalur render formulir. Tambahkan penyimpanan *old input* di sesi bila pengguna mengeluh.
+- **Nomor transaksi memakai *sequence* PostgreSQL (`bm_seq`, `bk_seq`)**, bukan `MAX(no_transaksi)+1` — bebas balapan antar-pengguna; konsekuensinya transaksi gagal dapat meninggalkan celah nomor, yang dapat diterima.
 - **Logika evaluasi status stok berada terpusat di fungsi `helpers.php::status_stok()`**, bukan ditulis acak di CSS atau skrip SQL. Pertahankan pola terpusat ini; fungsi mengembalikan nilai `[label, badgeClass, textClass]` dan batasan `stok < min` telah sesuai dengan kebutuhan PRD.
 - **Kelas `.split.fill` otomatis bertumpuk ke bawah pada resolusi layar ≤ 1400px** — keputusan ini disengaja agar tabel mutasi barang masuk/keluar tetap luas dan mudah dibaca pada layar laptop beresolusi 1366px.
 - **Tanpa pustaka komponen eksternal, tanpa proses kompilasi (*build step*).** Penambahan kode CSS harus diletakkan pada berkas `style.css` di bawah komentar bagian yang relevan; jangan memasukkan framework seperti Tailwind, Bootstrap, atau Sass.

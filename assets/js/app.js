@@ -12,14 +12,17 @@ function hitungMutasi(table) {
     const rows = table.querySelectorAll('tbody tr');
     let unit = 0;
     rows.forEach((tr, i) => {
-        const jumlah = Number(tr.querySelector('input').value) || 0;
-        const stok = Number(tr.dataset.stok);
+        // Baris produk memuat input hidden id_produk[] lebih dulu; jumlah selalu
+        // diambil dari kolom kuantitas, bukan input pertama di baris.
+        const jumlahInput = tr.querySelector('input[name="jumlah[]"]');
+        const jumlah = Number(jumlahInput?.value) || 0;
+        const stok = Number(tr.dataset.stok) || 0;
         const hasil = keluar ? stok - jumlah : stok + jumlah;
         const out = tr.querySelector('[data-hasil]');
         out.textContent = hasil;
         if (keluar) out.classList.toggle('text-danger', hasil <= 0);
         const selisih = tr.querySelector('[data-selisih]');
-        if (selisih) selisih.textContent = '+' + jumlah;
+        if (selisih) selisih.textContent = (keluar ? '-' : '+') + jumlah;
         tr.cells[0].textContent = i + 1;
         unit += jumlah;
     });
