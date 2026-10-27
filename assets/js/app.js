@@ -43,15 +43,46 @@ document.addEventListener('click', (e) => {
 });
 
 const searchInput = document.getElementById('search-input');
+const gridCari = document.querySelector('[data-grid-cari]');
 searchInput?.addEventListener('input', () => {
     const keyword = searchInput.value.toLowerCase();
-    document.querySelectorAll('.scroll tbody tr, .grid > article').forEach((el) => {
+
+    // Tabel formulir admin (barang masuk/keluar, produk).
+    document.querySelectorAll('.scroll tbody tr').forEach((el) => {
         el.style.display = el.textContent.toLowerCase().includes(keyword) ? '' : 'none';
     });
+
+    if (!gridCari) return;
+
+    // Cek Harga: saring kartu, perbarui "N hasil" dan keadaan kosong.
+    let tampil = 0;
+    gridCari.querySelectorAll(':scope > article').forEach((el) => {
+        const cocok = el.textContent.toLowerCase().includes(keyword);
+        el.style.display = cocok ? '' : 'none';
+        if (cocok) tampil++;
+    });
+
+    const jumlah = document.querySelector('[data-jumlah-hasil]');
+    if (jumlah) jumlah.textContent = tampil + ' hasil';
+    const kosong = document.querySelector('#empty-state, [data-kosong-cari]');
+    if (kosong) kosong.hidden = tampil > 0;
 });
 
 searchInput?.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && searchInput.form?.method === 'post') e.preventDefault();
+});
+
+// Tombol ✕ Cek Harga: kosongkan pencarian + URL tanpa memuat ulang.
+// Tanpa JavaScript tautan href tetap bekerja sebagai cadangan.
+document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-hapus-cari]');
+    if (!btn || !searchInput) return;
+    e.preventDefault();
+    searchInput.value = '';
+    searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+    const url = new URL(location.href);
+    url.searchParams.delete('q');
+    history.replaceState(null, '', url);
 });
 
 document.addEventListener('submit', (e) => {

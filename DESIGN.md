@@ -60,6 +60,7 @@ Kelas utilitas warna teks: bahaya/merah `.text-danger`; peringatan/kuning `.text
 | `label` | 13px / 600 | Label kolom input formulir |
 | `.small` | 12px | Keterangan tambahan, metadata, angka jumlah |
 | `.price` | 22px / 600 | Tampilan harga jual pada kartu produk |
+| `.price--lg` | 30px / 600 | Harga jual besar pada kartu Cek Harga |
 | `.muted` | — | Hanya kelas warna teks: `#8E8E99` |
 
 ### Jari-Jari Lengkungan (*Radius*) & Jarak Spasi
@@ -149,7 +150,7 @@ Aturan penataan: tinggi 48px (tombol ikon 40px, *stepper* 32px), lengkungan sudu
 <label class="input"><?php echo ikon('search'); ?><input type="search" name="q"></label>
 ```
 
-Elemen `.input` berfungsi sebagai kotak pembungkus (tinggi 48px, latar `--soft`, sudut lengkung 14px, area ikon di sebelah kiri). Input di dalam kontainer `.card--soft` otomatis memiliki latar berwarna putih. Indikator fokus berupa garis tepi ungu 2px melalui selektor `:focus-within`. Gunakan `.input--area` untuk area teks (*textarea*), dan `.input--search` untuk kolom pencarian berbentuk kapsul setinggi 56px dengan tombol terintegrasi di dalamnya.
+Elemen `.input` berfungsi sebagai kotak pembungkus (tinggi 48px, latar `--soft`, sudut lengkung 14px, area ikon di sebelah kiri). Input di dalam kontainer `.card--soft` otomatis memiliki latar berwarna putih. Indikator fokus berupa garis tepi ungu 2px melalui selektor `:focus-within`. Gunakan `.input--area` untuk area teks (*textarea*), dan `.input--search` untuk kolom pencarian berbentuk kapsul setinggi 56px dengan tombol terintegrasi di dalamnya. Tambahkan `.input--wide` bila kolom pencarian harus memenuhi lebar konten (Cek Harga).
 
 Kolom isian yang hanya bisa dibaca (`Dicatat oleh`) menggunakan atribut `readonly` + ikon gembok + teks keterangan "otomatis". Jangan gunakan atribut `disabled` pada kolom yang nilainya wajib terkirim ke server saat formulir disubmit.
 
@@ -209,6 +210,14 @@ Dijalankan oleh logika di berkas `app.js`: atribut `data-step` mengubah nilai in
 
 Memiliki garis putus-putus (*dashed*) bernuansa lavender dengan tinggi minimal 300px. Skrip JavaScript akan menolak berkas berukuran >2 MB, menampilkan pratinjau instan via `URL.createObjectURL`, serta menyembunyikan ikon unggah saat gambar terpilih.
 
+### Batang Stok (Progress Bar)
+
+```html
+<progress class="bar text-warning" max="36" value="4" aria-label="Stok 4, minimum 12">4</progress>
+```
+
+Memakai elemen asli `<progress>` agar lebar isi tidak perlu atribut `style` (ditolak CSP `style-src 'self'`). Tinggi 4px, kapsul penuh, trek `--soft-hover`; warna isi mengikuti `currentColor` sehingga cukup menambahkan `text-primary` (Tersedia), `text-warning` (Menipis), atau `text-danger` (Habis). Skala `max` = 3× `stok_minimum` (atau 30 bila minimum 0).
+
 ### Komponen Paginasi
 
 ```php
@@ -244,6 +253,8 @@ Belum memiliki komponen khusus yang baku. Pola yang saat ini diterapkan adalah k
 **Dasbor (Dashboard)** — Judul h1 + tombol cepat "Catat Barang Masuk" → tata letak `.split` berisi kartu-kartu statistik (barang masuk hari ini / keluar hari ini) → kartu metrik lebar penuh. Anatomi kartu metrik = kontainer `.card--soft`, judul subbab `h3`, ubin ikon berlatar gelap + angka statistik besar berkode kelas `.display` + keterangan satuan kecil `.small`.
 
 **Katalog Belanja Publik** — Bagian header: logo toko + tombol gelap "Masuk Petugas" → tata letak `.split`: kartu *hero* gradasi berisi bilah pencarian dan kartu gelap berisi informasi jam operasional toko serta alamat fisik → baris navigasi filter kategori berupa *chip* (ke-8 kategori selalu ditampilkan) → tata letak `.grid` kartu produk → navigasi paginasi → tidak memerlukan navigasi footer. Struktur kartu produk: kontainer `.card--soft`, foto produk (`.thumb`), label kategori `.small` abu-abu, judul nama produk `h3`, harga `.price` + `/satuan`, indikator sisa stok + lencana status ketersediaan. Kelas `.out` (Habis) akan membuat foto produk dan teks judul menjadi abu-abu redup.
+
+**Cek Harga & Stok (Penjaga)** — Header h1 + tombol gelap "Catat Barang Keluar" → formulir pencarian `GET` selebar konten (`.input--search.input--wide`) berisi ikon kaca pembesar, jumlah hasil `data-jumlah-hasil`, dan tautan hapus `✕` → baris `.chip` kategori dengan "Semua" sebagai bawaan → `.grid.grid--3` kartu produk. Anatomi kartu: baris atas ikon `tag` dalam `.icon--soft` + lencana `.status`; nama `h3`; harga `.price--lg` + keterangan `harga jual`; ubin putih `.tile` berisi "Stok", angka sisa berwarna sesuai status, `/min N`, dan `<progress class="bar">`. Penyaringan kategori dan pencarian disimpan di URL (`?kategori=&q=`); pengetikan menyaring kartu, memperbarui jumlah hasil, dan menampilkan keadaan kosong `[data-kosong-cari]` lewat `app.js`.
 
 ---
 
@@ -306,7 +317,7 @@ Daftar perbaikan aksesibilitas untuk tahapan CSS berikutnya (*backlog*):
 | Pemasok | `admin/pemasok.php` | Kerangka kosong (hanya memuat judul) |
 | Laporan Persediaan | `admin/laporan.php` | Kerangka kosong (hanya memuat judul) |
 | Kelola Pengguna | `admin/pengguna.php` | Kerangka kosong (hanya memuat judul) |
-| Cek Harga & Stok (Penjaga) | `admin/cek_harga.php` | Placeholder — judul + pesan "sedang disiapkan" |
+| Cek Harga & Stok (Penjaga) | `admin/cek_harga.php` | Pencarian live + fallback GET, chip kategori, kartu harga/stok/status, batang stok, tombol Catat Barang Keluar |
 | Ubah Produk / Ubah Pemasok / Riwayat Opname | — | Belum dibangun |
 
 Sumber data saat ini: fungsi baca di `includes/query.php` (`ambil_produk()`, `ambil_kategori()`, `ambil_pemasok()`, `mutasi_terakhir()`) di atas skema `sql/01_schema.sql`; data contoh dimuat oleh `sql/03_seed_demo.sql`. Penulisan data (POST) belum ada, sehingga `mutasi_stok` masih kosong dan panel samping halaman mutasi menampilkan pesan kosong.
@@ -319,6 +330,7 @@ Sumber data saat ini: fungsi baca di `includes/query.php` (`ambil_produk()`, `am
 - **Navigasi samping dan otorisasi mengikuti peran** — `$menu` di `header_admin.php` dipilih berdasarkan `peran_sekarang()`; 8 halaman khusus pemilik memanggil `wajib_peran('pemilik')` dari `includes/akses.php`, peran lain dipulangkan ke beranda masing-masing dengan *flash message*.
 - **Kesalahan simpan transaksi hanya diumumkan lewat *flash* + pengalihan (PRG)** — nilai yang sudah diketik hilang dan harus diisi ulang; sengaja dipilih agar tidak ada dua jalur render formulir. Tambahkan penyimpanan *old input* di sesi bila pengguna mengeluh.
 - **Nomor transaksi memakai *sequence* PostgreSQL (`bm_seq`, `bk_seq`)**, bukan `MAX(no_transaksi)+1` — bebas balapan antar-pengguna; konsekuensinya transaksi gagal dapat meninggalkan celah nomor, yang dapat diterima.
+- **Skala batang stok Cek Harga = 3× `stok_minimum`** (30 bila minimum 0), bukan kapasitas gudang nyata yang belum ada di skema. Ganti bila tabel produk kelak menyimpan kapasitas maksimum.
 - **Logika evaluasi status stok berada terpusat di fungsi `helpers.php::status_stok()`**, bukan ditulis acak di CSS atau skrip SQL. Pertahankan pola terpusat ini; fungsi mengembalikan nilai `[label, badgeClass, textClass]` dan batasan `stok < min` telah sesuai dengan kebutuhan PRD.
 - **Kelas `.split.fill` otomatis bertumpuk ke bawah pada resolusi layar ≤ 1400px** — keputusan ini disengaja agar tabel mutasi barang masuk/keluar tetap luas dan mudah dibaca pada layar laptop beresolusi 1366px.
 - **Tanpa pustaka komponen eksternal, tanpa proses kompilasi (*build step*).** Penambahan kode CSS harus diletakkan pada berkas `style.css` di bawah komentar bagian yang relevan; jangan memasukkan framework seperti Tailwind, Bootstrap, atau Sass.
