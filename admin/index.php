@@ -3,12 +3,13 @@ require_once __DIR__ . '/../includes/auth.php';
 wajib_peran('pemilik');
 $page_title = 'Dashboard';
 include __DIR__ . '/../includes/header_admin.php';
+require __DIR__ . '/../includes/koneksi.php';
 
 $hari_ini = [
-    ['Barang Masuk Hari Ini', 120, 'masuk'],
-    ['Barang Keluar Hari Ini', 86, 'keluar'],
+    ['Barang Masuk Hari Ini', $pdo->query("SELECT COALESCE(SUM(jumlah), 0) FROM mutasi_stok WHERE jenis = 'masuk' AND tanggal::date = CURRENT_DATE")->fetchColumn(), 'masuk'],
+    ['Barang Keluar Hari Ini', $pdo->query("SELECT COALESCE(SUM(jumlah), 0) FROM mutasi_stok WHERE jenis = 'keluar' AND tanggal::date = CURRENT_DATE")->fetchColumn(), 'keluar'],
 ];
-$jenis_barang = 248;
+$jenis_barang = $pdo->query("SELECT COUNT(*) FROM produk")->fetchColumn();
 ?>
             <header class="row between">
                 <h1>Dashboard</h1>
