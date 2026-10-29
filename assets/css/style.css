@@ -396,13 +396,17 @@ input[type="checkbox"] {
 }
 
 .thumb {
+    position: relative;
     height: 158px;
+    overflow: hidden;
     color: var(--primary);
     background: linear-gradient(180deg, #FFFFFF 0%, #EEEBFE 100%);
     border-radius: 18px;
 }
 
 .thumb img {
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
     object-fit: cover;

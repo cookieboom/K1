@@ -208,7 +208,7 @@ Dijalankan oleh logika di berkas `app.js`: atribut `data-step` mengubah nilai in
 </label>
 ```
 
-Memiliki garis putus-putus (*dashed*) bernuansa lavender dengan tinggi minimal 300px. Skrip JavaScript akan menolak berkas berukuran >2 MB, menampilkan pratinjau instan via `URL.createObjectURL`, serta menyembunyikan ikon unggah saat gambar terpilih.
+Memiliki garis putus-putus (*dashed*) bernuansa lavender dengan tinggi minimal 300px. Skrip JavaScript akan menolak berkas berukuran >2 MB, menampilkan pratinjau instan via `URL.createObjectURL`, serta menyembunyikan ikon unggah saat gambar terpilih. Validasi yang sama **wajib diulang di server** (ukuran, MIME via `getimagesize`, ekstensi dari MIME, nama berkas acak) karena JavaScript dapat dilewati.
 
 ### Batang Stok (Progress Bar)
 
@@ -309,7 +309,7 @@ Daftar perbaikan aksesibilitas untuk tahapan CSS berikutnya (*backlog*):
 | Login Petugas | `auth/login.php` | Berfungsi — diproses `auth/proses_login.php`, sesi + `last_login` tersimpan |
 | Dasbor Admin | `admin/index.php` | Menggunakan angka penampung statis (120 / 86 / 248); daftar perlu restock, diagram, dan riwayat aktivitas belum aktif |
 | Data Master Produk | `admin/produk.php` | Tabel + pencarian + filter + paginasi berfungsi dari DB; tautan ubah/hapus/ekspor masih tanda pagar (`#`) |
-| Tambah Produk Baru | `admin/produk_tambah.php` | Antarmuka formulir saja; kode produk statis `PRD-072`, baru memuat 5 dari 8 kategori, penanganan unggah belum aktif |
+| Tambah Produk Baru | `admin/produk_tambah.php` | Berfungsi penuh: simpan + validasi, kode `PRD-###` otomatis, 8 kategori DB, unggah JPG/PNG ≤2 MB, galat render ulang tanpa kehilangan isian |
 | Kelola Kategori | `admin/kategori.php` | Daftar + jumlah produk dari DB; panel tambah/ubah belum menyimpan perubahan |
 | Barang Masuk | `admin/barang_masuk.php` | Antarmuka lengkap + kalkulasi selisih stok via JS; POST menyimpan stok + `mutasi_stok` bernomor `BM-####` dalam satu DB transaction |
 | Barang Keluar | `admin/barang_keluar.php` | Antarmuka lengkap + kalkulasi stok + pilihan alasan mutasi; POST menyimpan `BK-####`, menolak jumlah melebihi stok, alasan disimpan huruf kecil |
@@ -331,6 +331,10 @@ Sumber data saat ini: fungsi baca di `includes/query.php` (`ambil_produk()`, `am
 - **Kesalahan simpan transaksi hanya diumumkan lewat *flash* + pengalihan (PRG)** — nilai yang sudah diketik hilang dan harus diisi ulang; sengaja dipilih agar tidak ada dua jalur render formulir. Tambahkan penyimpanan *old input* di sesi bila pengguna mengeluh.
 - **Nomor transaksi memakai *sequence* PostgreSQL (`bm_seq`, `bk_seq`)**, bukan `MAX(no_transaksi)+1` — bebas balapan antar-pengguna; konsekuensinya transaksi gagal dapat meninggalkan celah nomor, yang dapat diterima.
 - **Skala batang stok Cek Harga = 3× `stok_minimum`** (30 bila minimum 0), bukan kapasitas gudang nyata yang belum ada di skema. Ganti bila tabel produk kelak menyimpan kapasitas maksimum.
+- **Stok awal produk baru tidak membuat baris `mutasi_stok`** — riwayat mutasi dimulai dari transaksi berikutnya; koreksi tetap lewat Stock Opname. Tambahkan mutasi awal bila audit trail stok awal diminta.
+- **Kode produk dihitung dari `MAX` angka kode yang ada lalu dikunci `pg_advisory_xact_lock`** selama transaksi insert — bukan sequence, agar tetap benar meski data lama berlompatan (`PRD-001`, `PRD-014`, …).
+- **Foto disimpan dengan nama acak dan ekstensi hasil `getimagesize()`**, bukan nama berkas kiriman pengguna. Nama asli tidak pernah menyentuh disk sehingga tidak ada path traversal/eksekusi berkas.
+- **Thumbnail katalog dikunci `position: absolute; inset: 0` di dalam `.thumb` (158px, `overflow: hidden`)** agar foto persegi/portrait tidak meluber menutupi nama dan harga. `object-fit: cover` memotong sisi berlebih; berkas yang hilang atau `foto` NULL diganti ikon lewat `is_file()`, dan `src` memakai `$base` agar tetap benar saat aplikasi dipasang di subfolder.
 - **Logika evaluasi status stok berada terpusat di fungsi `helpers.php::status_stok()`**, bukan ditulis acak di CSS atau skrip SQL. Pertahankan pola terpusat ini; fungsi mengembalikan nilai `[label, badgeClass, textClass]` dan batasan `stok < min` telah sesuai dengan kebutuhan PRD.
 - **Kelas `.split.fill` otomatis bertumpuk ke bawah pada resolusi layar ≤ 1400px** — keputusan ini disengaja agar tabel mutasi barang masuk/keluar tetap luas dan mudah dibaca pada layar laptop beresolusi 1366px.
 - **Tanpa pustaka komponen eksternal, tanpa proses kompilasi (*build step*).** Penambahan kode CSS harus diletakkan pada berkas `style.css` di bawah komentar bagian yang relevan; jangan memasukkan framework seperti Tailwind, Bootstrap, atau Sass.

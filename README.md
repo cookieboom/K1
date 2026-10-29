@@ -28,7 +28,7 @@ Mata kuliah terintegrasi: Manajemen Proyek, Desain dan Pemrograman Web, Basis Da
 
 ## Status Proyek
 
-Front-end hampir seluruhnya selesai. Basis data PostgreSQL menopang modul login, lapisan baca halaman (produk, kategori, pemasok, mutasi hari ini), otorisasi per peran, **pencatatan transaksi barang masuk/keluar** (stok + `mutasi_stok` dalam satu transaksi DB, nomor `BM-/BK-` otomatis), dan **halaman Cek Harga** untuk penjaga. Yang belum ada: penyimpanan formulir master — tambah produk dan kategori masih belum menulis ke DB.
+Front-end hampir seluruhnya selesai. Basis data PostgreSQL menopang modul login, lapisan baca halaman (produk, kategori, pemasok, mutasi hari ini), otorisasi per peran, **pencatatan transaksi barang masuk/keluar** (stok + `mutasi_stok` dalam satu transaksi DB, nomor `BM-/BK-` otomatis), **halaman Cek Harga** untuk penjaga, serta **tambah produk** (kode `PRD-###` otomatis + unggah foto). Yang belum ada: ubah/hapus/ekspor produk dan penyimpanan formulir kategori.
 
 | Bagian | Kondisi |
 |---|---|
@@ -37,7 +37,7 @@ Front-end hampir seluruhnya selesai. Basis data PostgreSQL menopang modul login,
 | Alur Login & Autentikasi | ✅ Terverifikasi menyeluruh dengan PostgreSQL (`auth/proses_login.php`, `includes/session.php`) |
 | Data Produk (`admin/produk.php`) | ⚠️ Tabel, cari, filter, dan paginasi aktif dari DB; aksi ubah/hapus/ekspor belum terhubung |
 | Kategori (`admin/kategori.php`) | ⚠️ Daftar + jumlah produk diambil dari DB; panel tambah/ubah belum menyimpan |
-| Tambah Produk (`admin/produk_tambah.php`) | ⚠️ Hanya antarmuka formulir; kode produk statis `PRD-072`, baru memuat 5 dari 8 kategori |
+| Tambah Produk (`admin/produk_tambah.php`) | ✅ Tersimpan ke DB — kode `PRD-###` otomatis, 8 kategori dari DB, unggah foto JPG/PNG ≤2 MB; ubah/hapus/ekspor belum |
 | Barang Masuk / Keluar | ✅ Tersimpan ke DB — satu transaksi per formulir, stok produk diperbarui, baris `mutasi_stok` tercatat, nomor `BM-/BK-` dari *sequence* PostgreSQL |
 | Dasbor (`admin/index.php`) | ⚠️ Menampilkan angka statis (120 / 86 / 248) |
 | Stock Opname, Pemasok, Laporan, Pengguna | ⛔ Masih berupa kerangka kosong (hanya judul) |
@@ -74,7 +74,7 @@ Front-end hampir seluruhnya selesai. Basis data PostgreSQL menopang modul login,
 ├── admin/                    Halaman terproteksi (login + pembatasan peran aktif)
 │   ├── index.php             Dasbor (khusus pemilik)
 │   ├── produk.php            Daftar master produk (khusus pemilik)
-│   ├── produk_tambah.php     Formulir tambah produk (khusus pemilik)
+│   ├── produk_tambah.php     Tambah produk + unggah foto (khusus pemilik)
 │   ├── kategori.php          Daftar kategori + panel tambah/ubah (khusus pemilik)
 │   ├── barang_masuk.php      Pencatatan barang masuk
 │   ├── barang_keluar.php     Pencatatan barang keluar
@@ -103,6 +103,7 @@ Front-end hampir seluruhnya selesai. Basis data PostgreSQL menopang modul login,
 ├── assets/
 │   ├── css/style.css         Seluruh aturan styling dan desain sistem
 │   ├── js/app.js             Logika stepper, hitung stok, live filter, preview foto
+│   ├── img/produk/           Berkas foto produk hasil unggahan (nama acak)
 │   └── component/*.svg       Koleksi aset ikon SVG
 ├── sql/
 │   ├── 01_schema.sql         Skema struktur 5 tabel utama + indeks + sequence nomor transaksi
@@ -164,7 +165,7 @@ Front-end hampir seluruhnya selesai. Basis data PostgreSQL menopang modul login,
 | `auth/logout.php` | Pengguna Login | Berfungsi normal |
 | `admin/index.php` | Pemilik | Menampilkan data statis |
 | `admin/produk.php` | Pemilik | Antarmuka berfungsi, data dari DB |
-| `admin/produk_tambah.php` | Pemilik | Antarmuka formulir saja |
+| `admin/produk_tambah.php` | Pemilik | Form berfungsi: simpan produk + unggah foto |
 | `admin/kategori.php` | Pemilik | Daftar dari DB, panel belum menyimpan |
 | `admin/barang_masuk.php` | Pemilik, Penjaga | Data dari DB + kalkulasi JS; POST menyimpan stok & nomor `BM-####` |
 | `admin/barang_keluar.php` | Pemilik, Penjaga | Data dari DB + kalkulasi JS; POST menyimpan stok & nomor `BK-####`, ditolak bila melebihi stok |
@@ -213,14 +214,12 @@ Harga beli dan jual difungsikan sebagai referensi informasi visual staf dan pemb
 
 | Masalah | Letak Berkas | Dampak |
 |---|---|---|
-| Penyimpanan formulir master belum ada | `admin/produk_tambah.php`, `admin/kategori.php` | Tambah produk dan tambah/ubah kategori masih antarmuka saja; baru transaksi barang masuk/keluar yang menulis ke DB |
+| Penyimpanan formulir kategori belum ada | `admin/kategori.php` | Tambah/ubah kategori masih antarmuka saja; produk, transaksi, dan tambah produk sudah menulis ke DB |
 | Kredensial koneksi DB tertulis langsung (*hardcoded*) | `includes/koneksi.php` | Relatif aman untuk keperluan repositori lokal tugas PBL, tetapi wajib dipindahkan ke berkas lingkungan (*env/config*) sebelum tahap rilis/hosting |
-| Kode statis `PRD-072`, dan baru 5 dari 8 kategori tersedia | `admin/produk_tambah.php` | Form tambah produk tidak sinkron dengan data kategori yang telah di-*seed* di database |
 | Jumlah 5 baris data per halaman di tabel admin | `admin/produk.php`, `admin/kategori.php` | Dokumen desain PRD menentukan standar 8 baris per halaman |
 | Belum ada stylesheet khusus cetak (*print*) | — | Kebutuhan PRD RPT-4 tombol "Cetak" belum dapat menghasilkan tata letak fisik yang rapi |
 | Rasio kontras warna di bawah standar WCAG AA | `--primary #8B7CF6` (teks putih rasio ≈3.0:1), `--muted #8E8E99` di atas putih ≈3.2:1 | Keterbacaan visual layar; lihat catatan `DESIGN.md` §7 |
 | Belum memiliki pengaman frekuensi akses (*rate limiting*) | `auth/proses_login.php` | Kerentanan serangan *brute force*; wajib ditambahkan sebelum aplikasi dirilis daring |
-| Logika unggah berkas belum tersedia | `admin/produk_tambah.php` | Pratinjau foto hanya berjalan di browser (*client-side*); folder `assets/img/produk/` belum dibuat |
 
 ## Tahapan Kerja Berikutnya
 
@@ -233,7 +232,7 @@ Disusun secara urut; penyelesaian tiga poin teratas akan membuka jalan untuk pen
 5. **Stock Opname** — pembuatan lembar hitung fisik, pencatatan angka selisih + kolom wajib catatan, aksi "Simpan Penyesuaian" yang menerbitkan mutasi jenis `opname`, serta tampilan tabel riwayat opname.
 6. **Laporan Persediaan** — filter data, kartu rekapitulasi (stok awal/masuk/keluar/akhir), tabel detail pergerakan mutasi, serta fitur cetak + unduh data (format berkas menyesuaikan poin kesepakatan PRD nomor 8).
 7. **Master Data** — modul Pemasok (tampilan *card grid* + riwayat suplai), modul Pengguna (tab peran, tambah/ubah data, atur ulang sandi, sakelar aktivasi), dan widget Dasbor (daftar perlu restock, donat stok, mutasi terbaru, grafik tren 7 hari).
-8. **CRUD Produk Lengkap + Unggah Berkas + Ekspor** — tautkan aksi ubah/hapus, mekanisme nomor otomatis `PRD-###`, validasi unggahan foto (JPG/PNG ≤ 2MB → disimpan ke `assets/img/produk/`), serta ekspor data produk ke CSV.
+8. **✅ Tambah Produk + Unggah Foto — selesai; ubah/hapus/ekspor menyusul** — `admin/produk_tambah.php` menyimpan produk ke DB, kode `PRD-###` dari MAX + advisory lock, kategori dari `ambil_kategori()`, validasi harga/stok, foto JPG/PNG ≤2 MB dengan nama acak ke `assets/img/produk/`, serta render ulang yang mempertahankan isian saat validasi gagal. Aksi ubah/hapus (PRD-6) dan ekspor CSV (PRD-7) belum dibangun.
 9. **Penyempurnaan Akhir (*Finishing*)** — penanganan tampilan saat data kosong dan pesan galat, optimasi tampilan responsif layar ponsel untuk halaman admin, visualisasi fokus navigasi keyboard (*focus-visible*), perbaikan kontras rasio warna, dan styling CSS cetak.
 
 ## Daftar Periksa Pengujian Manual
@@ -274,5 +273,13 @@ Telah diuji dan diverifikasi langsung pada basis data lokal `sembako_a1` (menggu
 - [x] Cek Harga: kata kunci tanpa hasil → 0 kartu, "0 hasil", pesan kosong tampil; `?q=<script>` ter-*escape* (tidak ada HTML mentah)
 - [x] Cek Harga: status/minimum benar (Bimoli 2/min 12 → Menipis + `text-warning`, `progress max=36 value=2`; Beras → Tersedia + `text-primary`); tidak ada atribut `style=` (CSP)
 - [x] Cek Harga: uji Node (`test_cari.js`) membuktikan penyaringan kartu, jumlah hasil, dan keadaan kosong diperbarui tanpa muat ulang
+- [x] Tambah Produk: GET menampilkan preview `PRD-072` dan 8 opsi kategori dari DB; penjaga → `302 admin/cek_harga.php`
+- [x] Tambah Produk tanpa foto → `302 produk.php`, flash "Produk PRD-072 tersimpan.", baris DB benar (stok 7, harga 1500.00, foto NULL)
+- [x] Tambah Produk berikutnya → `PRD-073` (nomor tidak bentrok)
+- [x] Tambah Produk + PNG → berkas acak di `assets/img/produk/`, kolom `foto` terisi, katalog `index.php` menampilkan gambar
+- [x] Isian tidak valid (nama kosong, kategori 999, harga negatif/bukan angka, stok pecahan) → `200` + 6 pesan `.alert`, nilai valid dipertahankan, tidak ada baris baru
+- [x] Foto `.png` berisi teks dan berkas > 2 MB → ditolak dengan pesan, tidak ada baris/berkas tersimpan
+- [x] Katalog `index.php`: foto 600×600 tampil terpotong rapi dalam thumbnail 158px (`object-fit: cover`), nama/harga tidak tertutup; berkas foto dihapus → kembali ke ikon placeholder; `src` memakai `$base`
+- [x] POST tanpa CSRF → `403`; baris & berkas uji dibersihkan setelah pengujian
 - [ ] Pengujian fungsionalitas pencarian katalog publik, filter *chip*, pengurutan ketersediaan, serta paginasi
 - [ ] Validasi Barang Keluar sisi klien: kontrol stepper dilarang melampaui sisa stok; sisa stok berubah warna merah jika bernilai ≤ 0

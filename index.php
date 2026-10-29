@@ -77,10 +77,11 @@ include __DIR__ . '/includes/header_public.php';
     <?php foreach ($daftarProduk as $p): ?>
         <?php [$status, $badge] = status_stok($p['stok'], $p['stok_minimum']); ?>
         <?php $satuan = strtolower($p['satuan']); ?>
+        <?php $ada_foto = $p['foto'] && is_file(__DIR__ . '/assets/img/produk/' . $p['foto']); ?>
         <article class="card card--soft stack<?php echo $status === 'Habis' ? ' out' : ''; ?>">
             <div class="thumb center">
-                <?php if ($p['foto']): ?>
-                    <img src="assets/img/produk/<?php echo e($p['foto']); ?>" alt="<?php echo e($p['nama_produk']); ?>" loading="lazy">
+                <?php if ($ada_foto): ?>
+                    <img src="<?php echo $base; ?>assets/img/produk/<?php echo e($p['foto']); ?>" alt="<?php echo e($p['nama_produk']); ?>" loading="lazy">
                 <?php else: ?>
                     <?php echo ikon('image', 32); ?>
                 <?php endif; ?>

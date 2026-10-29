@@ -1,6 +1,153 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/csrf.php';
+require_once __DIR__ . '/../includes/query.php';
 wajib_peran('pemilik');
+
+// Nomor urut kode produk dari data yang sudah ada (PRD-###).
+// Saat menyimpan, pemanggilan dilakukan di dalam transaksi + advisory lock.
+function kode_produk_berikut(): string
+{
+    global $pdo;
+
+    $urut = (int) $pdo->query(
+        "SELECT COALESCE(MAX(NULLIF(regexp_replace(kode_produk, '[^0-9]', '', 'g'), '')::int), 0) + 1
+           FROM produk"
+    )->fetchColumn();
+
+    return sprintf('PRD-%03d', $urut);
+}
+
+// Validasi + simpan berkas foto; mengembalikan nama berkas atau null.
+// Ekstensi ditentukan dari isi gambar, bukan dari nama kiriman pengguna.
+function simpan_foto(array $berkas): ?string
+{
+    $kode = $berkas['error'] ?? UPLOAD_ERR_NO_FILE;
+    if ($kode === UPLOAD_ERR_NO_FILE) {
+        return null;
+    }
+    if ($kode === UPLOAD_ERR_INI_SIZE || $kode === UPLOAD_ERR_FORM_SIZE) {
+        throw new RuntimeException('Ukuran foto melebihi 2 MB.');
+    }
+    if ($kode !== UPLOAD_ERR_OK) {
+        throw new RuntimeException('Foto gagal diunggah. Coba lagi.');
+    }
+    if (($berkas['size'] ?? 0) > 2 * 1024 * 1024) {
+        throw new RuntimeException('Ukuran foto melebihi 2 MB.');
+    }
+
+    $info = @getimagesize($berkas['tmp_name']);
+    $ekstensi = ['image/jpeg' => 'jpg', 'image/png' => 'png'][$info['mime'] ?? ''] ?? null;
+    if ($ekstensi === null) {
+        throw new RuntimeException('Foto harus berformat JPG atau PNG.');
+    }
+
+    $folder = __DIR__ . '/../assets/img/produk';
+    if (!is_dir($folder) && !mkdir($folder, 0775, true) && !is_dir($folder)) {
+        throw new RuntimeException('Folder foto tidak dapat dibuat.');
+    }
+
+    $nama = bin2hex(random_bytes(8)) . '.' . $ekstensi;
+    if (!move_uploaded_file($berkas['tmp_name'], $folder . '/' . $nama)) {
+        throw new RuntimeException('Foto gagal disimpan. Coba lagi.');
+    }
+
+    return $nama;
+}
+
+$nilai = [
+    'nama' => '',
+    'kategori' => '',
+    'satuan' => 'Pcs',
+    'harga_beli' => '',
+    'harga_jual' => '',
+    'stok_awal' => '0',
+    'stok_min' => '0',
+];
+$galat = [];
+$kode = kode_produk_berikut();
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    csrf_verify();
+
+    foreach (array_keys($nilai) as $kolom) {
+        $nilai[$kolom] = is_string($_POST[$kolom] ?? null) ? trim($_POST[$kolom]) : '';
+    }
+
+    if ($nilai['nama'] === '' || strlen($nilai['nama']) > 255) {
+        $galat[] = 'Nama produk wajib diisi (maksimal 255 karakter).';
+    }
+
+    $id_kategori = filter_var($nilai['kategori'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($id_kategori === false
+        || !$pdo->query('SELECT 1 FROM kategori WHERE id_kategori = ' . (int) $id_kategori)->fetchColumn()) {
+        $galat[] = 'Kategori yang dipilih tidak ditemukan.';
+    }
+
+    if ($nilai['satuan'] === '' || strlen($nilai['satuan']) > 30) {
+        $galat[] = 'Satuan wajib diisi (maksimal 30 karakter).';
+    }
+
+    foreach (['harga_beli' => 'Harga beli', 'harga_jual' => 'Harga jual'] as $kolom => $label) {
+        $angka = str_replace(',', '.', $nilai[$kolom]);
+        if (!is_numeric($angka) || (float) $angka < 0 || (float) $angka >= 1e10) {
+            $galat[] = $label . ' harus berupa angka 0 atau lebih.';
+        }
+    }
+
+    foreach (['stok_awal' => 'Stok awal', 'stok_min' => 'Stok minimum'] as $kolom => $label) {
+        $angka = filter_var($nilai[$kolom], FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+        if ($angka === false) {
+            $galat[] = $label . ' harus berupa bilangan bulat 0 atau lebih.';
+        }
+    }
+
+    if (!$galat) {
+        $nama_foto = null;
+        try {
+            $pdo->beginTransaction();
+            $pdo->query("SELECT pg_advisory_xact_lock(hashtext('produk_kode'))")->fetchColumn();
+            $kode = kode_produk_berikut();
+
+            $nama_foto = simpan_foto($_FILES['foto'] ?? []);
+
+            $stmt = $pdo->prepare(
+                'INSERT INTO produk
+                    (id_kategori, kode_produk, nama_produk, satuan, harga_beli, harga_jual, stok, stok_minimum, foto)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            );
+            $stmt->execute([
+                (int) $id_kategori,
+                $kode,
+                $nilai['nama'],
+                $nilai['satuan'],
+                str_replace(',', '.', $nilai['harga_beli']),
+                str_replace(',', '.', $nilai['harga_jual']),
+                (int) $nilai['stok_awal'],
+                (int) $nilai['stok_min'],
+                $nama_foto,
+            ]);
+
+            $pdo->commit();
+
+            $_SESSION['flash'] = 'Produk ' . $kode . ' tersimpan.';
+            $_SESSION['flash_ok'] = true;
+            header('Location: produk.php');
+            exit;
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            if ($nama_foto !== null) {
+                @unlink(__DIR__ . '/../assets/img/produk/' . $nama_foto);
+            }
+            error_log('Gagal menyimpan produk: ' . $e->getMessage());
+            $galat[] = $e instanceof RuntimeException ? $e->getMessage() : 'Produk gagal disimpan. Coba lagi.';
+        }
+    }
+}
+
+$kategori = ambil_kategori();
 $page_title = 'Produk';
 include __DIR__ . '/../includes/header_admin.php';
 ?>
@@ -15,37 +162,37 @@ include __DIR__ . '/../includes/header_admin.php';
             <form class="split fill" action="" method="post" enctype="multipart/form-data">
                 <?php echo csrf_field(); ?>
                 <section class="card card--soft stack">
+                    <?php foreach ($galat as $pesan): ?>
+                        <p class="alert" role="alert"><?php echo e($pesan); ?></p>
+                    <?php endforeach; ?>
+
                     <div>
                         <h3>Informasi produk</h3>
                         <p class="muted small">Nama dan pengelompokan barang.</p>
                     </div>
                     <div class="cols cols--2">
                         <label>Nama produk
-                            <span class="input"><input type="text" name="nama" required></span>
+                            <span class="input"><input type="text" name="nama" value="<?php echo e($nilai['nama']); ?>" maxlength="255" required></span>
                         </label>
                         <label>Kode produk
-                            <span class="input"><input type="text" name="kode" value="PRD-072" readonly></span>
-                            <span class="muted small">Dibuat otomatis</span>
+                            <span class="input"><input type="text" value="<?php echo e($kode); ?>" readonly></span>
+                            <span class="muted small">Dibuat otomatis saat disimpan</span>
                         </label>
                         <label>Kategori
                             <span class="input">
                                 <select name="kategori" required>
-                                    <option>Beras &amp; Tepung</option>
-                                    <option>Minyak</option>
-                                    <option>Mi Instan</option>
-                                    <option>Minuman</option>
-                                    <option>Bumbu</option>
+                                    <?php foreach ($kategori as $k): ?>
+                                        <option value="<?php echo (int) $k['id_kategori']; ?>"<?php echo (string) $k['id_kategori'] === $nilai['kategori'] ? ' selected' : ''; ?>><?php echo e($k['nama_kategori']); ?></option>
+                                    <?php endforeach; ?>
                                 </select>
                             </span>
                         </label>
                         <label>Satuan
                             <span class="input">
                                 <select name="satuan" required>
-                                    <option>Karung</option>
-                                    <option>Pcs</option>
-                                    <option>Kg</option>
-                                    <option>Dus</option>
-                                    <option>Renceng</option>
+                                    <?php foreach (['Karung', 'Pcs', 'Kg', 'Dus', 'Renceng'] as $satuan): ?>
+                                        <option<?php echo $satuan === $nilai['satuan'] ? ' selected' : ''; ?>><?php echo $satuan; ?></option>
+                                    <?php endforeach; ?>
                                 </select>
                             </span>
                         </label>
@@ -57,10 +204,10 @@ include __DIR__ . '/../includes/header_admin.php';
                     </div>
                     <div class="cols cols--2">
                         <label>Harga beli
-                            <span class="input">Rp<input type="number" name="harga_beli" min="0" required></span>
+                            <span class="input">Rp<input type="number" name="harga_beli" value="<?php echo e($nilai['harga_beli']); ?>" min="0" step="0.01" required></span>
                         </label>
                         <label>Harga jual
-                            <span class="input">Rp<input type="number" name="harga_jual" min="0" required></span>
+                            <span class="input">Rp<input type="number" name="harga_jual" value="<?php echo e($nilai['harga_jual']); ?>" min="0" step="0.01" required></span>
                         </label>
                     </div>
 
@@ -70,10 +217,10 @@ include __DIR__ . '/../includes/header_admin.php';
                     </div>
                     <div class="cols cols--2">
                         <label>Stok awal
-                            <span class="input"><input type="number" name="stok_awal" min="0" required></span>
+                            <span class="input"><input type="number" name="stok_awal" value="<?php echo e($nilai['stok_awal']); ?>" min="0" required></span>
                         </label>
                         <label>Stok minimum
-                            <span class="input"><input type="number" name="stok_min" min="0" required></span>
+                            <span class="input"><input type="number" name="stok_min" value="<?php echo e($nilai['stok_min']); ?>" min="0" required></span>
                         </label>
                     </div>
 
