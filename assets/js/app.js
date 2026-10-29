@@ -33,12 +33,25 @@ function hitungMutasi(table) {
 function paginasi(wadah, halaman = 1) {
     const per = Number(wadah.dataset.paginasi);
     const semua = [...(wadah.querySelector('tbody') ?? wadah).children];
-    const cocok = semua.filter((el) => el.style.display !== 'none');
+    // Baris "tidak ada hasil" bukan data; jangan ikut dihitung.
+    const barisKosong = semua.filter((el) => el.hasAttribute('data-baris-kosong'));
+    const cocok = semua.filter((el) => !el.hasAttribute('data-baris-kosong') && el.style.display !== 'none');
     const total = Math.max(1, Math.ceil(cocok.length / per));
     halaman = Math.min(Math.max(1, halaman), total);
     wadah.dataset.halaman = halaman;
     semua.forEach((el) => (el.hidden = true));
+    barisKosong.forEach((el) => (el.hidden = cocok.length > 0));
     cocok.slice((halaman - 1) * per, halaman * per).forEach((el) => (el.hidden = false));
+
+    const info = wadah.parentElement.querySelector('[data-info-halaman]');
+    if (info) {
+        const label = info.dataset.infoHalaman;
+        const awal = cocok.length ? (halaman - 1) * per + 1 : 0;
+        const akhir = Math.min(halaman * per, cocok.length);
+        info.textContent = cocok.length
+            ? `Menampilkan ${awal}–${akhir} dari ${cocok.length} ${label}`
+            : `0 ${label}`;
+    }
 
     let nav = wadah.parentElement.querySelector('[data-nav-halaman]');
     if (!nav) {
@@ -85,7 +98,7 @@ searchInput?.addEventListener('input', () => {
     document.querySelectorAll('.scroll tbody tr').forEach((el) => {
         el.style.display = el.textContent.toLowerCase().includes(keyword) ? '' : 'none';
     });
-    document.querySelectorAll('.scroll[data-paginasi]').forEach((w) => paginasi(w));
+    document.querySelectorAll('.scroll[data-paginasi]').forEach((w) => paginasi(w, 1));
 
     if (!gridCari) return;
 

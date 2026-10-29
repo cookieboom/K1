@@ -7,17 +7,14 @@ include __DIR__ . '/../includes/header_admin.php';
 
 $kategori = ambil_kategori();
 
-$perPage = 5;
 $keyword = get_teks('q');
 
 $hasil = array_values(array_filter($kategori, fn($k) =>
     $keyword === '' || stripos($k['nama_kategori'], $keyword) !== false));
 
+// Pagination berjalan di browser (data-paginasi); server mengirim semua hasil terfilter.
 $totalRows = count($hasil);
-$totalPages = max(1, (int) ceil($totalRows / $perPage));
-$page = min(max(1, (int) ($_GET['page'] ?? 1)), $totalPages);
-$offset = ($page - 1) * $perPage;
-$daftarKategori = array_slice($hasil, $offset, $perPage);
+$daftarKategori = $hasil;
 
 $edit = array_column($kategori, null, 'id_kategori')[(int) ($_GET['edit'] ?? 0)] ?? null;
 ?>
@@ -45,14 +42,14 @@ $edit = array_column($kategori, null, 'id_kategori')[(int) ($_GET['edit'] ?? 0)]
                         </form>
                     </div>
 
-                    <div class="scroll">
+                    <div class="scroll" data-paginasi="5">
                     <table class="table">
                         <thead>
                             <tr><th>Kategori</th><th>Jumlah produk</th><th>Aksi</th></tr>
                         </thead>
                         <tbody>
                             <?php if (!$daftarKategori): ?>
-                                <tr>
+                                <tr data-baris-kosong>
                                     <td colspan="3" class="muted text-center">Tidak ada kategori yang cocok.</td>
                                 </tr>
                             <?php endif; ?>
@@ -86,7 +83,10 @@ $edit = array_column($kategori, null, 'id_kategori')[(int) ($_GET['edit'] ?? 0)]
 
                     <footer class="row between push">
                         <p class="row muted small"><?php echo ikon('alert', 16); ?>Kategori yang masih dipakai produk tidak bisa dihapus. Pindahkan dulu produknya.</p>
-                        <?php include __DIR__ . '/../includes/pagination.php'; ?>
+                        <div class="row">
+                            <p class="muted small" data-info-halaman="kategori"><?php echo $totalRows; ?> kategori</p>
+                            <nav class="row" aria-label="Halaman" data-nav-halaman></nav>
+                        </div>
                     </footer>
                 </section>
 

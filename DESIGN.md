@@ -220,11 +220,14 @@ Memakai elemen asli `<progress>` agar lebar isi tidak perlu atribut `style` (dit
 
 ### Komponen Paginasi
 
-```php
-<?php include __DIR__ . '/../includes/pagination.php'; ?>
+Daftar admin (`admin/produk.php`, `admin/kategori.php`) memakai paginasi **client-side**: wrapper `.scroll` diberi `data-paginasi="5"`, `<nav data-nav-halaman>` disediakan di footer, dan `app.js::paginasi()` menyembunyikan baris di luar halaman aktif, menghitung ulang total halaman, serta memperbarui `[data-info-halaman]` menjadi "Menampilkan X–Y dari N produk/kategori". Tidak ada request ulang dan filter pencarian `#search-input` selalu mereset ke halaman 1. Server mengirim seluruh hasil terfilter, jadi `?page=` tidak dipakai di dua halaman ini.
+
+```html
+<div class="scroll" data-paginasi="5">...</div>
+<nav class="row" aria-label="Halaman" data-nav-halaman></nav>
 ```
 
-Menghasilkan deretan angka dengan gaya tombol `.btn--icon`, di mana halaman yang sedang aktif mendapatkan kelas `.btn--primary` beserta atribut `aria-current="page"`. Paginasi otomatis disembunyikan apabila seluruh data muat dalam satu halaman. Selalu pasangkan komponen ini dengan teks keterangan "Menampilkan X–Y dari N barang".
+Katalog publik `index.php` tetap memakai paginasi **server-side** `includes/pagination.php` (tautan `?page=N`) agar URL halaman dan filter kategori bisa dibagikan; komponen itu menghasilkan deretan angka `.btn--icon` dengan halaman aktif berkelas `.btn--primary` dan `aria-current="page"`.
 
 ### Notifikasi, Garis Pembatas, dan Avatar
 
@@ -336,6 +339,7 @@ Sumber data saat ini: fungsi baca di `includes/query.php` (`ambil_produk()`, `am
 - **Foto disimpan dengan nama acak dan ekstensi hasil `getimagesize()`**, bukan nama berkas kiriman pengguna. Nama asli tidak pernah menyentuh disk sehingga tidak ada path traversal/eksekusi berkas.
 - **Thumbnail katalog dikunci `position: absolute; inset: 0` di dalam `.thumb` (158px, `overflow: hidden`)** agar foto persegi/portrait tidak meluber menutupi nama dan harga. `object-fit: cover` memotong sisi berlebih; berkas yang hilang atau `foto` NULL diganti ikon lewat `is_file()`, dan `src` memakai `$base` agar tetap benar saat aplikasi dipasang di subfolder.
 - **Logika evaluasi status stok berada terpusat di fungsi `helpers.php::status_stok()`**, bukan ditulis acak di CSS atau skrip SQL. Pertahankan pola terpusat ini; fungsi mengembalikan nilai `[label, badgeClass, textClass]` dan batasan `stok < min` telah sesuai dengan kebutuhan PRD.
+- **Paginasi daftar admin (Produk/Kategori) dipindah ke client-side** (`data-paginasi="5"` + `app.js::paginasi()`) agar pindah halaman tidak memuat ulang dan pencarian menjangkau semua baris yang sudah dikirim server. Konsekuensinya server mengirim seluruh hasil terfilter dan `?page=` tidak dipakai di dua halaman itu; katalog publik tetap server-side agar URL filter/paginasi bisa dibagikan. Bila data kelak ribuan baris, kembalikan `LIMIT/OFFSET` server-side.
 - **Kelas `.split.fill` otomatis bertumpuk ke bawah pada resolusi layar ≤ 1400px** — keputusan ini disengaja agar tabel mutasi barang masuk/keluar tetap luas dan mudah dibaca pada layar laptop beresolusi 1366px.
 - **Tanpa pustaka komponen eksternal, tanpa proses kompilasi (*build step*).** Penambahan kode CSS harus diletakkan pada berkas `style.css` di bawah komentar bagian yang relevan; jangan memasukkan framework seperti Tailwind, Bootstrap, atau Sass.
 - **JavaScript murni (Vanilla JS), berbasis delegasi event, tanpa framework.** Logika interaksi baru diletakkan pada berkas `app.js` memanfaatkan atribut kait `data-*` dan *optional chaining*; seluruh formulir halaman harus dipastikan tetap dapat berfungsi normal melalui metode POST/GET bawaan peramban meski JavaScript dimatikan.

@@ -35,8 +35,8 @@ Front-end hampir seluruhnya selesai. Basis data PostgreSQL menopang modul login,
 | Desain sistem (`assets/css/style.css`) | ✅ Lengkap — token visual, tata letak, seluruh komponen |
 | Katalog publik (`index.php`) | ✅ Antarmuka berfungsi — data dari PostgreSQL; pencarian, filter kategori, pengurutan ketersediaan, paginasi |
 | Alur Login & Autentikasi | ✅ Terverifikasi menyeluruh dengan PostgreSQL (`auth/proses_login.php`, `includes/session.php`) |
-| Data Produk (`admin/produk.php`) | ⚠️ Tabel, cari, filter, dan paginasi aktif dari DB; aksi ubah/hapus/ekspor belum terhubung |
-| Kategori (`admin/kategori.php`) | ⚠️ Daftar + jumlah produk diambil dari DB; panel tambah/ubah belum menyimpan |
+| Data Produk (`admin/produk.php`) | ⚠️ Tabel, cari, filter DB, paginasi client-side tanpa reload; aksi ubah/hapus/ekspor belum terhubung |
+| Kategori (`admin/kategori.php`) | ⚠️ Daftar + jumlah produk dari DB, paginasi client-side; panel tambah/ubah belum menyimpan |
 | Tambah Produk (`admin/produk_tambah.php`) | ✅ Tersimpan ke DB — kode `PRD-###` otomatis, 8 kategori dari DB, unggah foto JPG/PNG ≤2 MB; ubah/hapus/ekspor belum |
 | Barang Masuk / Keluar | ✅ Tersimpan ke DB — satu transaksi per formulir, stok produk diperbarui, baris `mutasi_stok` tercatat, nomor `BM-/BK-` dari *sequence* PostgreSQL |
 | Dasbor (`admin/index.php`) | ⚠️ Menampilkan angka statis (120 / 86 / 248) |
@@ -98,7 +98,7 @@ Front-end hampir seluruhnya selesai. Basis data PostgreSQL menopang modul login,
 │   ├── helpers.php           Fungsi bantuan: $base, e(), status_stok(), rupiah(), ikon()
 │   ├── koneksi.php           Koneksi PDO ke PostgreSQL
 │   ├── mutasi.php            Penyimpanan transaksi: catat_transaksi(), baris_dari_post(), nomor_transaksi()
-│   ├── pagination.php        Komponen tombol paginasi halaman
+│   ├── pagination.php        Komponen tombol paginasi server-side (katalog publik)
 │   └── query.php             Fungsi baca data: ambil_produk(), ambil_kategori(), ambil_pemasok(), mutasi_terakhir()
 ├── assets/
 │   ├── css/style.css         Seluruh aturan styling dan desain sistem
@@ -280,6 +280,7 @@ Telah diuji dan diverifikasi langsung pada basis data lokal `sembako_a1` (menggu
 - [x] Isian tidak valid (nama kosong, kategori 999, harga negatif/bukan angka, stok pecahan) → `200` + 6 pesan `.alert`, nilai valid dipertahankan, tidak ada baris baru
 - [x] Foto `.png` berisi teks dan berkas > 2 MB → ditolak dengan pesan, tidak ada baris/berkas tersimpan
 - [x] Katalog `index.php`: foto 600×600 tampil terpotong rapi dalam thumbnail 158px (`object-fit: cover`), nama/harga tidak tertutup; berkas foto dihapus → kembali ke ikon placeholder; `src` memakai `$base`
+- [x] Paginasi client-side Produk/Kategori: 11 produk → 5+5+1 dengan footer 1–5/6–10/11–11; klik nomor tidak memuat ulang halaman; cari `aqua` → 1 baris + nav sembunyi; `zzz` → footer 0 produk; 8 kategori → 5+3; `data-baris-kosong` tidak dihitung
 - [x] POST tanpa CSRF → `403`; baris & berkas uji dibersihkan setelah pengujian
 - [ ] Pengujian fungsionalitas pencarian katalog publik, filter *chip*, pengurutan ketersediaan, serta paginasi
 - [ ] Validasi Barang Keluar sisi klien: kontrol stepper dilarang melampaui sisa stok; sisa stok berubah warna merah jika bernilai ≤ 0
