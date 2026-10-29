@@ -8,7 +8,6 @@ include __DIR__ . '/../includes/header_admin.php';
 $produk = ambil_produk();
 $kategori = ['Semua', 'Beras & Tepung', 'Minyak', 'Mi Instan', 'Minuman', 'Bumbu', 'Telur & Susu', 'Gula & Kopi', 'Kebutuhan Rumah'];
 
-$perPage = 5;
 $keyword = get_teks('q');
 $kat = in_array(get_teks('kategori'), $kategori, true) ? get_teks('kategori') : 'Semua';
 
@@ -16,11 +15,9 @@ $hasil = array_values(array_filter($produk, fn($p) =>
     ($kat === 'Semua' || $p['nama_kategori'] === $kat)
     && ($keyword === '' || stripos($p['nama_produk'], $keyword) !== false || stripos($p['kode_produk'], $keyword) !== false)));
 
+// Pagination berjalan di browser (data-paginasi); server mengirim semua hasil terfilter.
 $totalRows = count($hasil);
-$totalPages = max(1, (int) ceil($totalRows / $perPage));
-$page = min(max(1, (int) ($_GET['page'] ?? 1)), $totalPages);
-$offset = ($page - 1) * $perPage;
-$daftarProduk = array_slice($hasil, $offset, $perPage);
+$daftarProduk = $hasil;
 ?>
             <header class="row between">
                 <h1>Data Produk</h1>
@@ -48,7 +45,7 @@ $daftarProduk = array_slice($hasil, $offset, $perPage);
             </div>
 
             <section class="card card--soft stack fill">
-                <div class="scroll">
+                <div class="scroll" data-paginasi="5">
                 <table class="table">
                     <thead>
                         <tr>
@@ -64,7 +61,7 @@ $daftarProduk = array_slice($hasil, $offset, $perPage);
                     </thead>
                     <tbody>
                         <?php if (!$daftarProduk): ?>
-                            <tr>
+                            <tr data-baris-kosong>
                                 <td colspan="8" class="muted text-center">Tidak ada produk yang cocok.</td>
                             </tr>
                         <?php endif; ?>
@@ -99,10 +96,8 @@ $daftarProduk = array_slice($hasil, $offset, $perPage);
                 </div>
 
                 <footer class="row between push">
-                    <p class="muted small">
-                        <?php echo $totalRows ? 'Menampilkan ' . ($offset + 1) . '–' . ($offset + count($daftarProduk)) . ' dari ' . $totalRows . ' produk' : '0 produk'; ?>
-                    </p>
-                    <?php include __DIR__ . '/../includes/pagination.php'; ?>
+                    <p class="muted small" data-info-halaman="produk"><?php echo $totalRows; ?> produk</p>
+                    <nav class="row" aria-label="Halaman" data-nav-halaman></nav>
                 </footer>
             </section>
 <?php include __DIR__ . '/../includes/footer.php'; ?>
