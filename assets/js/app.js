@@ -30,6 +30,81 @@ function hitungMutasi(table) {
     if (ringkasan) ringkasan.textContent = rows.length + ' produk · ' + unit + ' unit';
 }
 
+function hitungOpname(form) {
+    const filter = form.querySelector('[data-opname-kategori]');
+    const kategori = filter ? filter.value : '';
+    let sesuai = 0, selisih = 0, belum = 0, terverifikasi = 0, tampil = 0;
+
+    form.querySelectorAll('[data-opname-baris]').forEach((tr) => {
+        const cocok = !kategori || tr.dataset.kategori === kategori;
+        tr.hidden = !cocok;
+
+        const ket = tr.querySelector('[data-opname-ket]');
+        if (!cocok) {
+            if (ket) ket.required = false;
+            return;
+        }
+        tampil++;
+
+        const input = tr.querySelector('[data-opname-fisik]');
+        const nilai = (input?.value ?? '').trim();
+        const stok = Number(tr.dataset.stok) || 0;
+        const sel = tr.querySelector('[data-opname-selisih]');
+        const badge = tr.querySelector('[data-opname-status]');
+        sel.classList.remove('text-dark', 'text-success', 'text-danger', 'text-primary', 'text-warning', 'muted');
+
+        if (nilai === '' || !/^\d+$/.test(nilai)) {
+            belum++;
+            sel.textContent = '—';
+            sel.classList.add('muted');
+            badge.textContent = 'Belum';
+            badge.className = 'status opname-status status_belum';
+            if (ket) ket.required = false;
+            return;
+        }
+
+        const beda = Number(nilai) - stok;
+        terverifikasi++;
+        if (beda === 0) {
+            sesuai++;
+            sel.textContent = '0';
+            sel.classList.add('text-dark');
+            badge.textContent = 'Sesuai';
+            badge.className = 'status opname-status status_available';
+            if (ket) ket.required = false;
+        } else {
+            selisih++;
+            sel.textContent = (beda > 0 ? '+' : '') + beda;
+            sel.classList.add(beda > 0 ? 'text-success' : 'text-danger');
+            badge.textContent = 'Selisih';
+            badge.className = 'status opname-status status_low';
+            if (ket) ket.required = true;
+        }
+    });
+
+    const isi = (nama, nilai) => {
+        const el = form.querySelector('[data-opname-' + nama + ']');
+        if (el) el.textContent = nilai;
+    };
+    isi('sesuai', sesuai);
+    isi('selisih', selisih);
+    isi('belum', belum);
+    isi('progress', terverifikasi + ' / ' + tampil + ' terverifikasi');
+}
+
+document.querySelectorAll('[data-opname]').forEach((form) => {
+    form.addEventListener('input', (e) => {
+        if (e.target.matches('[data-opname-fisik], [data-opname-ket]')) hitungOpname(form);
+    });
+    form.addEventListener('change', (e) => {
+        if (e.target.matches('[data-opname-kategori]')) hitungOpname(form);
+    });
+    form.addEventListener('submit', (e) => {
+        if (!confirm('Simpan penyesuaian? Stok sistem akan diubah sesuai stok fisik.')) e.preventDefault();
+    });
+    hitungOpname(form);
+});
+
 function paginasi(wadah, halaman = 1) {
     const per = Number(wadah.dataset.paginasi);
     const semua = [...(wadah.querySelector('tbody') ?? wadah).children];

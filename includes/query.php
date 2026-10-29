@@ -50,6 +50,26 @@ function ambil_pemasok(): array
     )->fetchAll();
 }
 
+// Riwayat stock opname dikelompokkan per nomor SO. Hanya produk yang
+// selisih yang punya baris mutasi, jadi jml_item = item yang disesuaikan.
+function riwayat_opname(int $batas = 10): array
+{
+    global $pdo;
+    $stmt = $pdo->prepare(
+        "SELECT m.no_transaksi, MIN(m.tanggal) AS tanggal, u.nama,
+                COUNT(*) AS jml_item, SUM(m.jumlah) AS total_selisih
+           FROM mutasi_stok m
+           JOIN users u USING (id_user)
+          WHERE m.jenis = 'opname'
+       GROUP BY m.no_transaksi, u.nama
+       ORDER BY MIN(m.tanggal) DESC, m.no_transaksi DESC
+          LIMIT :batas"
+    );
+    $stmt->bindValue(':batas', $batas, PDO::PARAM_INT);
+    $stmt->execute();
+    return $stmt->fetchAll();
+}
+
 // Baris mutasi hari ini (bukan per transaksi) untuk panel samping;
 // pemasok hanya terisi pada mutasi barang masuk.
 function mutasi_terakhir(string $jenis, int $batas = 5): array

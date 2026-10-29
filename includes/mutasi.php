@@ -7,7 +7,16 @@ function nomor_transaksi(string $jenis): string
 {
     global $pdo;
 
-    [$prefix, $seq] = $jenis === 'masuk' ? ['BM', 'bm_seq'] : ['BK', 'bk_seq'];
+    $peta = [
+        'masuk' => ['BM', 'bm_seq'],
+        'keluar' => ['BK', 'bk_seq'],
+        'opname' => ['SO', 'so_seq'],
+    ];
+    if (!isset($peta[$jenis])) {
+        throw new RuntimeException('Jenis transaksi tidak dikenal.');
+    }
+
+    [$prefix, $seq] = $peta[$jenis];
     $urut = (int) $pdo->query("SELECT nextval('$seq')")->fetchColumn();
 
     return $prefix . '-' . str_pad((string) $urut, 4, '0', STR_PAD_LEFT);
@@ -139,4 +148,130 @@ function catat_transaksi(array $kepala, array $baris): array
     }
 
     return ['nomor' => $nomor, 'produk' => count($gabung), 'unit' => array_sum($gabung)];
+}
+
+// Menyimpan penyesuaian stock opname. Hanya produk dengan selisih yang
+// mengubah stok dan menghasilkan baris mutasi; produk yang sudah sesuai tidak
+// dicatat karena tidak ada perubahan stok. $baris berisi id_produk, stok_fisik,
+// dan keterangan (wajib bila selisih).
+function catat_opname(array $kepala, array $baris): array
+{
+    global $pdo;
+
+    $tanggalNilai = $kepala['tanggal'] ?? '';
+    $tanggal = is_string($tanggalNilai) ? trim($tanggalNilai) : '';
+    $cekTanggal = DateTime::createFromFormat('!Y-m-d', $tanggal);
+    if (!$cekTanggal || $cekTanggal->format('Y-m-d') !== $tanggal) {
+        throw new RuntimeException('Tanggal tidak valid.');
+    }
+    if ((int) ($kepala['id_user'] ?? 0) <= 0) {
+        throw new RuntimeException('Petugas tidak valid. Silakan login ulang.');
+    }
+
+    $hitung = [];
+    foreach ($baris as $b) {
+        if (!is_array($b)) {
+            continue;
+        }
+        $idMentah = $b['id_produk'] ?? 0;
+        $nilaiMentah = $b['stok_fisik'] ?? '';
+        $id = is_scalar($idMentah) ? (int) $idMentah : 0;
+        $nilai = is_scalar($nilaiMentah) ? trim((string) $nilaiMentah) : '';
+        if ($id <= 0 || $nilai === '') {
+            continue;
+        }
+        if (!preg_match('/^\d+$/', $nilai) || strlen($nilai) > 10 || (int) $nilai > 2147483647) {
+            throw new RuntimeException('Stok fisik harus berupa angka bulat minimal 0.');
+        }
+
+        $ketMentah = $b['keterangan'] ?? '';
+        $ket = is_scalar($ketMentah) ? trim((string) $ketMentah) : '';
+        $panjang = function_exists('mb_strlen') ? mb_strlen($ket) : strlen($ket);
+        if ($panjang > 255) {
+            throw new RuntimeException('Catatan maksimal 255 karakter.');
+        }
+
+        $hitung[$id] = ['fisik' => (int) $nilai, 'keterangan' => $ket];
+    }
+
+    if (!$hitung) {
+        throw new RuntimeException('Isi minimal satu stok fisik.');
+    }
+
+    $nomor = null;
+    $perubahan = [];
+
+    $pdo->beginTransaction();
+
+    try {
+        $ids = array_keys($hitung);
+        $tanda = implode(',', array_fill(0, count($ids), '?'));
+        $stmt = $pdo->prepare("SELECT id_produk, nama_produk, stok FROM produk WHERE id_produk IN ($tanda) ORDER BY id_produk FOR UPDATE");
+        $stmt->execute($ids);
+        $produk = array_column($stmt->fetchAll(PDO::FETCH_ASSOC), null, 'id_produk');
+
+        foreach ($hitung as $id => $b) {
+            if (!isset($produk[$id])) {
+                throw new RuntimeException('Produk tidak ditemukan. Muat ulang halaman.');
+            }
+
+            $sebelum = (int) $produk[$id]['stok'];
+            $selisih = $b['fisik'] - $sebelum;
+            if ($selisih === 0) {
+                continue;
+            }
+            if ($b['keterangan'] === '') {
+                throw new RuntimeException('Catatan wajib diisi untuk ' . $produk[$id]['nama_produk'] . ' karena stok fisik berbeda.');
+            }
+
+            $perubahan[] = [
+                'id_produk' => $id,
+                'sebelum' => $sebelum,
+                'sesudah' => $b['fisik'],
+                'selisih' => $selisih,
+                'keterangan' => $b['keterangan'],
+            ];
+        }
+
+        if ($perubahan) {
+            $nomor = nomor_transaksi('opname');
+            $waktu = $tanggal . ' ' . date('H:i:s');
+
+            $ubah = $pdo->prepare('UPDATE produk SET stok = ? WHERE id_produk = ?');
+            $catat = $pdo->prepare(
+                "INSERT INTO mutasi_stok
+                    (id_produk, id_user, id_pemasok, no_transaksi, jenis, alasan,
+                     jumlah, stok_sebelum, stok_sesudah, tanggal, keterangan)
+                 VALUES (?, ?, NULL, ?, 'opname', 'stock opname', ?, ?, ?, ?, ?)"
+            );
+
+            foreach ($perubahan as $p) {
+                $ubah->execute([$p['sesudah'], $p['id_produk']]);
+                $catat->execute([
+                    $p['id_produk'],
+                    (int) $kepala['id_user'],
+                    $nomor,
+                    $p['selisih'],
+                    $p['sebelum'],
+                    $p['sesudah'],
+                    $waktu,
+                    $p['keterangan'],
+                ]);
+            }
+        }
+
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        error_log('Gagal menyimpan stock opname: ' . $e->getMessage());
+        throw $e instanceof RuntimeException ? $e : new RuntimeException('Gagal menyimpan stock opname. Coba lagi.');
+    }
+
+    return [
+        'nomor' => $nomor,
+        'produk' => count($perubahan),
+        'selisih' => array_sum(array_column($perubahan, 'selisih')),
+    ];
 }

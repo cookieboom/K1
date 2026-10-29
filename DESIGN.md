@@ -45,7 +45,9 @@ Status Stok (dihitung dinamis melalui fungsi `status_stok()` di `includes/helper
 | Menipis (0 < stok < min) | `#C27400` | `#FFF2DE` | `.status_low` |
 | Habis (stok = 0) | `#D0383B` | `#FDE9E9` | `.status_out` |
 
-Kelas utilitas warna teks: bahaya/merah `.text-danger`; peringatan/kuning `.text-warning`; utama/ungu `.text-primary`.
+Stock Opname memakai lencana verifikasi terpisah: `Sesuai` (`.status_available`), `Selisih` (`.status_low`), dan `Belum` (`.status_belum`, teks `--muted` di atas `--soft`), masing-masing dengan ikon centang/peringatan/jam. Tiga kartu ringkasan memakai latar hijau lembut, amber lembut, dan abu-abu netral.
+
+Kelas utilitas warna teks: bahaya/merah `.text-danger`; peringatan/kuning `.text-warning`; utama/ungu `.text-primary`; sukses/hijau `.text-success`; netral/gelap `.text-dark`.
 
 ### Tipografi
 
@@ -253,6 +255,8 @@ Belum memiliki komponen khusus yang baku. Pola yang saat ini diterapkan adalah k
 
 **Halaman Mutasi Stok (Masuk/Keluar)** — Bagian header dilengkapi kontrol beralih tab `.tabs` → kartu lembut dengan bidang input informasi umum via kelas `.cols` (tanggal, pemasok/sesi, nama pencatat) → baris ringkasan kuantitas `N produk · N unit` pada penampung `[data-ringkasan]` → bilah pencarian item → tabel baris mutasi → catatan peringatan footer + tombol Batal + tombol Simpan → panel samping `.aside` berisi daftar transaksi "sesi ini" yang disusun menggunakan baris `.tile`.
 
+**Halaman Stock Opname** — Header h1 + jumlah produk/kategori → kartu lembut berisi `.cols` (tanggal, target kategori, petugas readonly) → tiga kartu ringkasan `.grid.grid--3` untuk Sesuai / Ada selisih / Belum dihitung, masing-masing horizontal: ikon bulat 44px di kiri, label dan angka "N produk" di kanan → tabel berisi stok sistem, input stok fisik, selisih bertanda, lencana status, dan catatan → footer progres `x / y terverifikasi` + tombol "Simpan Penyesuaian" → kartu riwayat di bawahnya. Filter kategori menyaring baris di browser tanpa memuat ulang agar isian tidak hilang; `app.js::hitungOpname()` memperbarui selisih, status, `required` catatan, dan ringkasan. Server tetap menghitung ulang selisih dari stok DB yang dikunci.
+
 **Dasbor (Dashboard)** — Judul h1 + tombol cepat "Catat Barang Masuk" → tata letak `.split` berisi kartu-kartu statistik (barang masuk hari ini / keluar hari ini) → kartu metrik lebar penuh. Anatomi kartu metrik = kontainer `.card--soft`, judul subbab `h3`, ubin ikon berlatar gelap + angka statistik besar berkode kelas `.display` + keterangan satuan kecil `.small`.
 
 **Katalog Belanja Publik** — Bagian header: logo toko + tombol gelap "Masuk Petugas" → tata letak `.split`: kartu *hero* gradasi berisi bilah pencarian dan kartu gelap berisi informasi jam operasional toko serta alamat fisik → baris navigasi filter kategori berupa *chip* (ke-8 kategori selalu ditampilkan) → tata letak `.grid` kartu produk → navigasi paginasi → tidak memerlukan navigasi footer. Struktur kartu produk: kontainer `.card--soft`, foto produk (`.thumb`), label kategori `.small` abu-abu, judul nama produk `h3`, harga `.price` + `/satuan`, indikator sisa stok + lencana status ketersediaan. Kelas `.out` (Habis) akan membuat foto produk dan teks judul menjadi abu-abu redup.
@@ -316,14 +320,14 @@ Daftar perbaikan aksesibilitas untuk tahapan CSS berikutnya (*backlog*):
 | Kelola Kategori | `admin/kategori.php` | Daftar + jumlah produk dari DB; panel tambah/ubah belum menyimpan perubahan |
 | Barang Masuk | `admin/barang_masuk.php` | Antarmuka lengkap + kalkulasi selisih stok via JS; POST menyimpan stok + `mutasi_stok` bernomor `BM-####` dalam satu DB transaction |
 | Barang Keluar | `admin/barang_keluar.php` | Antarmuka lengkap + kalkulasi stok + pilihan alasan mutasi; POST menyimpan `BK-####`, menolak jumlah melebihi stok, alasan disimpan huruf kecil |
-| Stock Opname | `admin/stock_opname.php` | Kerangka kosong (hanya memuat judul) |
+| Stock Opname | `admin/stock_opname.php` | Berfungsi: lembar hitung fisik, filter kategori live, ringkasan status, penyesuaian `SO-####`, riwayat per nomor; hanya selisih yang menulis mutasi |
 | Pemasok | `admin/pemasok.php` | Kerangka kosong (hanya memuat judul) |
 | Laporan Persediaan | `admin/laporan.php` | Kerangka kosong (hanya memuat judul) |
 | Kelola Pengguna | `admin/pengguna.php` | Kerangka kosong (hanya memuat judul) |
 | Cek Harga & Stok (Penjaga) | `admin/cek_harga.php` | Pencarian live + fallback GET, chip kategori, kartu harga/stok/status, batang stok, tombol Catat Barang Keluar |
-| Ubah Produk / Ubah Pemasok / Riwayat Opname | — | Belum dibangun |
+| Ubah Produk / Ubah Pemasok | — | Ubah produk selesai; ubah pemasok belum dibangun. Riwayat opname ringkas sudah tampil di halaman Stock Opname |
 
-Sumber data saat ini: fungsi baca di `includes/query.php` (`ambil_produk()`, `ambil_kategori()`, `ambil_pemasok()`, `mutasi_terakhir()`) di atas skema `sql/01_schema.sql`; data contoh dimuat oleh `sql/03_seed_demo.sql`. Penulisan data (POST) belum ada, sehingga `mutasi_stok` masih kosong dan panel samping halaman mutasi menampilkan pesan kosong.
+Sumber data saat ini: fungsi baca di `includes/query.php` (`ambil_produk()`, `ambil_kategori()`, `ambil_pemasok()`, `riwayat_opname()`, `mutasi_terakhir()`) di atas skema `sql/01_schema.sql`; data contoh dimuat oleh `sql/03_seed_demo.sql`. Penulisan data (POST) sudah ada untuk produk, barang masuk/keluar, dan penyesuaian stock opname; panel samping halaman mutasi membaca transaksi hari ini dari `mutasi_stok`.
 
 ---
 
@@ -331,8 +335,10 @@ Sumber data saat ini: fungsi baca di `includes/query.php` (`ambil_produk()`, `am
 
 - **Paginasi 5 baris per halaman** di tabel panel admin saat ini berbeda dengan ketentuan 8 baris pada dokumen PRD — kode sengaja membatasi 5 baris agar pas di dalam kontainer kartu lembut (*soft card*); selaraskan kembali ke 8 baris saat terhubung dengan database nyata.
 - **Navigasi samping dan otorisasi mengikuti peran** — `$menu` di `header_admin.php` dipilih berdasarkan `peran_sekarang()`; 8 halaman khusus pemilik memanggil `wajib_peran('pemilik')` dari `includes/akses.php`, peran lain dipulangkan ke beranda masing-masing dengan *flash message*.
-- **Kesalahan simpan transaksi hanya diumumkan lewat *flash* + pengalihan (PRG)** — nilai yang sudah diketik hilang dan harus diisi ulang; sengaja dipilih agar tidak ada dua jalur render formulir. Tambahkan penyimpanan *old input* di sesi bila pengguna mengeluh.
-- **Nomor transaksi memakai *sequence* PostgreSQL (`bm_seq`, `bk_seq`)**, bukan `MAX(no_transaksi)+1` — bebas balapan antar-pengguna; konsekuensinya transaksi gagal dapat meninggalkan celah nomor, yang dapat diterima.
+- **Kesalahan simpan transaksi hanya diumumkan lewat *flash* + pengalihan (PRG)** — nilai yang sudah diketik hilang dan harus diisi ulang; sengaja dipilih agar tidak ada dua jalur render formulir. Tambahkan penyimpanan *old input* di sesi bila pengguna mengeluh. **Pengecualian:** Stock Opname merender ulang formulir dengan isian POST dipertahankan saat validasi gagal, karena kehilangan puluhan angka hitung fisik jauh lebih mahal.
+- **Stock Opname memakai `mutasi_stok` yang sudah ada, bukan tabel header/detail baru** — satu nomor `SO-####` untuk semua baris yang disesuaikan; riwayat dikelompokkan per `no_transaksi`. Hanya produk yang selisih yang ditulis, dengan `jumlah` bertanda (`+`/`-`) dan catatan wajib. Sesi yang seluruh stoknya sesuai tidak muncul di riwayat; tambahkan tabel header opname bila audit sesi hitung penuh dibutuhkan.
+- **Filter kategori Stock Opname berjalan client-side** (`data-opname-kategori`) agar isian yang sudah diketik tidak hilang saat berganti kategori; ringkasan mengikuti baris yang terlihat. Server tetap memvalidasi semua baris non-kosong yang dikirim.
+- **Nomor transaksi memakai *sequence* PostgreSQL (`bm_seq`, `bk_seq`, `so_seq`)**, bukan `MAX(no_transaksi)+1` — bebas balapan antar-pengguna; konsekuensinya transaksi gagal dapat meninggalkan celah nomor, yang dapat diterima.
 - **Skala batang stok Cek Harga = 3× `stok_minimum`** (30 bila minimum 0), bukan kapasitas gudang nyata yang belum ada di skema. Ganti bila tabel produk kelak menyimpan kapasitas maksimum.
 - **Stok awal produk baru tidak membuat baris `mutasi_stok`** — riwayat mutasi dimulai dari transaksi berikutnya; koreksi tetap lewat Stock Opname. Tambahkan mutasi awal bila audit trail stok awal diminta.
 - **Kode produk dihitung dari `MAX` angka kode yang ada lalu dikunci `pg_advisory_xact_lock`** selama transaksi insert — bukan sequence, agar tetap benar meski data lama berlompatan (`PRD-001`, `PRD-014`, …).
