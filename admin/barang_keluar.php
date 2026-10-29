@@ -35,7 +35,7 @@ $page_title = 'Barang Keluar';
 include __DIR__ . '/../includes/header_admin.php';
 
 $barang = ambil_produk();
-$hari_ini = mutasi_terakhir('keluar', 5);
+$hari_ini = mutasi_terakhir('keluar', 100);
 $alasan = ['Terjual', 'Kedaluwarsa', 'Rusak'];
 ?>
             <header class="row between">
@@ -49,7 +49,6 @@ $alasan = ['Terjual', 'Kedaluwarsa', 'Rusak'];
             <div class="split fill">
                 <form class="card card--soft stack" action="" method="post">
                     <?php echo csrf_field(); ?>
-                    <h3>Pencatatan</h3>
                     <div class="cols">
                         <label>Tanggal
                             <span class="input"><?php echo ikon('calendar'); ?><input type="date" name="tanggal" value="<?php echo date('Y-m-d'); ?>" required></span>
@@ -67,13 +66,9 @@ $alasan = ['Terjual', 'Kedaluwarsa', 'Rusak'];
                         </label>
                     </div>
 
-                    <div>
-                        <h3>Barang yang keluar</h3>
-                        <p class="muted small" data-ringkasan><?php echo count($barang); ?> produk · 0 unit</p>
-                    </div>
                     <label class="input"><?php echo ikon('search'); ?><input type="search" id="search-input" placeholder="Cari produk di daftar..." aria-label="Cari produk di daftar"></label>
 
-                    <div class="scroll">
+                    <div class="scroll" data-paginasi="5">
                     <table class="table" data-mutasi="keluar">
                         <thead>
                             <tr><th>No</th><th>Produk</th><th>Stok saat ini</th><th>Jumlah keluar</th><th>Alasan</th><th>Sisa</th><th></th></tr>
@@ -132,6 +127,7 @@ $alasan = ['Terjual', 'Kedaluwarsa', 'Rusak'];
 
                 <aside class="card card--soft stack aside">
                     <h3>Keluar Hari Ini</h3>
+                    <div class="stack" data-paginasi="5">
                     <?php foreach ($hari_ini as $m): ?>
                         <div class="tile row">
                             <span class="icon icon--dark center"><?php echo ikon('keluar', 16); ?></span>
@@ -142,6 +138,7 @@ $alasan = ['Terjual', 'Kedaluwarsa', 'Rusak'];
                             <strong class="small push-left">-<?php echo (int) $m['jumlah']; ?> <?php echo e(strtolower($m['satuan'])); ?></strong>
                         </div>
                     <?php endforeach; ?>
+                    </div>
                     <?php if (!$hari_ini): ?><p class="muted small">Belum ada barang keluar hari ini.</p><?php endif; ?>
                 </aside>
             </div>
