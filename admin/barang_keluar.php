@@ -40,10 +40,13 @@ $alasan = ['Terjual', 'Kedaluwarsa', 'Rusak'];
 ?>
             <header class="row between">
                 <h1>Catat Barang Keluar</h1>
+                <div class="row">
+                <label class="input"><?php echo ikon('search'); ?><input type="search" id="search-input" placeholder="Cari produk di daftar..." aria-label="Cari produk di daftar"></label>
                 <nav class="row tabs">
                     <a class="chip row" href="barang_masuk.php"><?php echo ikon('masuk', 16); ?>Barang Masuk</a>
                     <a class="chip active row" href="barang_keluar.php" aria-current="page"><?php echo ikon('keluar', 16); ?>Barang Keluar</a>
                 </nav>
+                </div>
             </header>
 
             <div class="split fill">
@@ -65,8 +68,6 @@ $alasan = ['Terjual', 'Kedaluwarsa', 'Rusak'];
                             <span class="input"><?php echo ikon('user'); ?><input type="text" value="<?php echo e($nama); ?>" readonly><span class="row small"><?php echo ikon('lock', 14); ?>otomatis</span></span>
                         </label>
                     </div>
-
-                    <label class="input"><?php echo ikon('search'); ?><input type="search" id="search-input" placeholder="Cari produk di daftar..." aria-label="Cari produk di daftar"></label>
 
                     <div class="scroll" data-paginasi="5">
                     <table class="table" data-mutasi="keluar">
@@ -117,6 +118,7 @@ $alasan = ['Terjual', 'Kedaluwarsa', 'Rusak'];
                     <?php if (!$barang): ?><p class="muted small text-center">Belum ada produk. Tambahkan produk dulu di menu Produk.</p><?php endif; ?>
 
                     <footer class="row between push">
+                        <nav class="row" aria-label="Halaman" data-nav-halaman></nav>
                         <p class="row muted small"><?php echo ikon('alert', 16); ?>Sistem hanya mengurangi stok. Total belanja dan pembayaran tidak dicatat.</p>
                         <div class="row">
                             <a class="btn" href="index.php">Batal</a>

@@ -26,7 +26,8 @@ function hitungMutasi(table) {
         tr.cells[0].textContent = i + 1;
         unit += jumlah;
     });
-    document.querySelector('[data-ringkasan]').textContent = rows.length + ' produk · ' + unit + ' unit';
+    const ringkasan = document.querySelector('[data-ringkasan]');
+    if (ringkasan) ringkasan.textContent = rows.length + ' produk · ' + unit + ' unit';
 }
 
 function paginasi(wadah, halaman = 1) {
@@ -39,18 +40,18 @@ function paginasi(wadah, halaman = 1) {
     semua.forEach((el) => (el.hidden = true));
     cocok.slice((halaman - 1) * per, halaman * per).forEach((el) => (el.hidden = false));
 
-    let nav = wadah.nextElementSibling;
-    if (!nav?.matches('[data-nav-halaman]')) {
+    let nav = wadah.parentElement.querySelector('[data-nav-halaman]');
+    if (!nav) {
         nav = document.createElement('nav');
         nav.className = 'row';
         nav.setAttribute('aria-label', 'Halaman');
         nav.dataset.navHalaman = '';
-        nav.addEventListener('click', (e) => {
-            const btn = e.target.closest('[data-ke]');
-            if (btn) paginasi(wadah, Number(btn.dataset.ke));
-        });
         wadah.after(nav);
     }
+    nav.onclick = (e) => {
+        const btn = e.target.closest('[data-ke]');
+        if (btn) paginasi(wadah, Number(btn.dataset.ke));
+    };
     nav.hidden = total <= 1;
     nav.innerHTML = Array.from({ length: total }, (_, i) => {
         const aktif = i + 1 === halaman;

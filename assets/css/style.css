@@ -521,8 +521,7 @@ select.status {
     border-radius: 50%;
 }
 
-.stepper .btn--icon.btn--primary,
-.stepper .btn--icon.btn--dark {
+.stepper .btn--icon {
     width: 32px;
     height: 32px;
 }
@@ -735,6 +734,21 @@ nav.row {
     border-radius: 999px;
 }
 
-form.row > .input {
+form.row > .input,
+main > header .input {
     min-width: 260px;
+}
+
+footer > [data-nav-halaman] {
+    flex-shrink: 0;
+}
+
+.table[data-mutasi] th,
+.table[data-mutasi] td {
+    padding-left: 8px;
+    padding-right: 8px;
+}
+
+.split:has([data-mutasi]) > .aside {
+    flex-basis: 300px;
 }
