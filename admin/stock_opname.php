@@ -83,7 +83,7 @@ if (!empty($_SESSION['flash'])) {
 }
 
 // ---------- AMBIL DATA ----------
-$produk = $pdo->query("SELECT id, nama, stok FROM produk ORDER BY nama")->fetchAll(PDO::FETCH_ASSOC);
+$produk = $pdo->query("SELECT id_produk, nama_produk, stok FROM produk ORDER BY nama")->fetchAll(PDO::FETCH_ASSOC);
 
 $riwayat = $pdo->query(
     "SELECT o.id, o.tanggal, o.catatan,
