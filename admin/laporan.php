@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/koneksi.php';
-require_once __DIR__ . '/../includes/laporan_functions.php';
+require_once __DIR__ . '/../includes/laporan.php';
 
 wajib_peran('pemilik');
 
