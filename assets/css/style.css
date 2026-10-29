@@ -95,6 +95,15 @@ svg {
     border-radius: 32px;
 }
 
+.shell--admin {
+    height: calc(100vh - 40px);
+}
+
+.shell--admin > main,
+.sidebar {
+    overflow-y: auto;
+}
+
 .split {
     display: flex;
     flex-direction: row;
@@ -647,17 +656,51 @@ nav.row {
     }
 }
 
+/* Layar pendek: sidebar dirapatkan agar profil di bawah tetap terlihat */
+@media (max-height: 720px) {
+    .sidebar > .stack {
+        gap: 16px;
+    }
+
+    .menu a {
+        padding: 10px 18px;
+    }
+}
+
 @media (max-width: 1100px) {
-    .split {
+    .split:not(.shell--admin) {
         flex-direction: column;
     }
 
-    .split > .aside,
+    .split > .aside {
+        flex-basis: auto;
+    }
+
+    .grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 640px) {
+    body {
+        padding: 8px;
+    }
+
+    .shell--admin {
+        height: auto;
+        flex-direction: column;
+    }
+
+    .shell--admin > main,
+    .sidebar {
+        overflow-y: visible;
+    }
+
+    /* Sidebar jadi bar atas + hamburger */
     .sidebar {
         flex-basis: auto;
     }
 
-    /* Sidebar jadi bar atas + hamburger */
     .nav-toggle {
         display: inline-flex;
     }
@@ -671,14 +714,8 @@ nav.row {
         display: none;
     }
 
-    .grid {
-        grid-template-columns: repeat(2, 1fr);
-    }
-}
-
-@media (max-width: 640px) {
-    body {
-        padding: 8px;
+    main footer.row {
+        flex-wrap: wrap;
     }
 
     .shell {

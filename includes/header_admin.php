@@ -44,7 +44,7 @@ $inisial = strtoupper(implode('', array_map(fn($k) => $k[0], array_slice(preg_sp
 </head>
 
 <body>
-    <div class="shell split">
+    <div class="shell shell--admin split">
         <aside class="sidebar stack between">
             <div class="stack">
                 <div class="row between">
