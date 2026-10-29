@@ -37,20 +37,22 @@ include __DIR__ . '/../includes/header_admin.php';
 
 $barang = ambil_produk();
 $pemasok = ambil_pemasok();
-$sesi_ini = mutasi_terakhir('masuk', 5);
+$sesi_ini = mutasi_terakhir('masuk', 100);
 ?>
             <header class="row between">
                 <h1>Catat Barang Masuk</h1>
+                <div class="row">
+                <label class="input"><?php echo ikon('search'); ?><input type="search" id="search-input" placeholder="Cari produk di daftar..." aria-label="Cari produk di daftar"></label>
                 <nav class="row tabs">
                     <a class="chip active row" href="barang_masuk.php" aria-current="page"><?php echo ikon('masuk', 16); ?>Barang Masuk</a>
                     <a class="chip row" href="barang_keluar.php"><?php echo ikon('keluar', 16); ?>Barang Keluar</a>
                 </nav>
+                </div>
             </header>
 
             <div class="split fill">
                 <form class="card card--soft stack" action="" method="post">
                     <?php echo csrf_field(); ?>
-                    <h3>Penerimaan barang</h3>
                     <div class="cols">
                         <label>Tanggal
                             <span class="input"><?php echo ikon('calendar'); ?><input type="date" name="tanggal" value="<?php echo date('Y-m-d'); ?>" required></span>
@@ -69,13 +71,7 @@ $sesi_ini = mutasi_terakhir('masuk', 5);
                         </label>
                     </div>
 
-                    <div>
-                        <h3>Barang yang datang</h3>
-                        <p class="muted small" data-ringkasan><?php echo count($barang); ?> produk · 0 unit</p>
-                    </div>
-                    <label class="input"><?php echo ikon('search'); ?><input type="search" id="search-input" placeholder="Cari produk di daftar..." aria-label="Cari produk di daftar"></label>
-
-                    <div class="scroll">
+                    <div class="scroll" data-paginasi="5">
                     <table class="table" data-mutasi="masuk">
                         <thead>
                             <tr><th>No</th><th>Produk</th><th>Stok saat ini</th><th>Jumlah masuk</th><th>Stok baru</th><th></th></tr>
@@ -113,6 +109,7 @@ $sesi_ini = mutasi_terakhir('masuk', 5);
                     <?php if (!$barang): ?><p class="muted small text-center">Belum ada produk. Tambahkan produk dulu di menu Produk.</p><?php endif; ?>
 
                     <footer class="row between push">
+                        <nav class="row" aria-label="Halaman" data-nav-halaman></nav>
                         <p class="row muted small"><?php echo ikon('alert', 16); ?>Cek fisik barang dan jumlahnya sebelum disimpan. Kesalahan dikoreksi oleh pemilik lewat Stock Opname.</p>
                         <div class="row">
                             <a class="btn" href="index.php">Batal</a>
@@ -123,6 +120,7 @@ $sesi_ini = mutasi_terakhir('masuk', 5);
 
                 <aside class="card card--soft stack aside">
                     <h3>Masuk sesi ini</h3>
+                    <div class="stack" data-paginasi="5">
                     <?php foreach ($sesi_ini as $m): ?>
                         <div class="tile row">
                             <span class="icon icon--dark center"><?php echo ikon('truck', 16); ?></span>
@@ -133,6 +131,7 @@ $sesi_ini = mutasi_terakhir('masuk', 5);
                             <strong class="text-primary small push-left">+<?php echo (int) $m['jumlah']; ?> unit</strong>
                         </div>
                     <?php endforeach; ?>
+                    </div>
                     <?php if (!$sesi_ini): ?><p class="muted small">Belum ada penerimaan hari ini.</p><?php endif; ?>
                 </aside>
             </div>

@@ -26,8 +26,40 @@ function hitungMutasi(table) {
         tr.cells[0].textContent = i + 1;
         unit += jumlah;
     });
-    document.querySelector('[data-ringkasan]').textContent = rows.length + ' produk · ' + unit + ' unit';
+    const ringkasan = document.querySelector('[data-ringkasan]');
+    if (ringkasan) ringkasan.textContent = rows.length + ' produk · ' + unit + ' unit';
 }
+
+function paginasi(wadah, halaman = 1) {
+    const per = Number(wadah.dataset.paginasi);
+    const semua = [...(wadah.querySelector('tbody') ?? wadah).children];
+    const cocok = semua.filter((el) => el.style.display !== 'none');
+    const total = Math.max(1, Math.ceil(cocok.length / per));
+    halaman = Math.min(Math.max(1, halaman), total);
+    wadah.dataset.halaman = halaman;
+    semua.forEach((el) => (el.hidden = true));
+    cocok.slice((halaman - 1) * per, halaman * per).forEach((el) => (el.hidden = false));
+
+    let nav = wadah.parentElement.querySelector('[data-nav-halaman]');
+    if (!nav) {
+        nav = document.createElement('nav');
+        nav.className = 'row';
+        nav.setAttribute('aria-label', 'Halaman');
+        nav.dataset.navHalaman = '';
+        wadah.after(nav);
+    }
+    nav.onclick = (e) => {
+        const btn = e.target.closest('[data-ke]');
+        if (btn) paginasi(wadah, Number(btn.dataset.ke));
+    };
+    nav.hidden = total <= 1;
+    nav.innerHTML = Array.from({ length: total }, (_, i) => {
+        const aktif = i + 1 === halaman;
+        return `<button class="btn btn--icon${aktif ? ' btn--primary' : ''}" type="button" data-ke="${i + 1}"${aktif ? ' aria-current="page"' : ''}>${i + 1}</button>`;
+    }).join('');
+}
+
+document.querySelectorAll('[data-paginasi]').forEach((w) => paginasi(w));
 
 document.addEventListener('input', (e) => {
     const table = e.target.closest('table[data-mutasi]');
@@ -40,6 +72,8 @@ document.addEventListener('click', (e) => {
     const table = btn.closest('table');
     btn.closest('tr').remove();
     hitungMutasi(table);
+    const wadah = table.closest('[data-paginasi]');
+    if (wadah) paginasi(wadah, Number(wadah.dataset.halaman));
 });
 
 const searchInput = document.getElementById('search-input');
@@ -51,6 +85,7 @@ searchInput?.addEventListener('input', () => {
     document.querySelectorAll('.scroll tbody tr').forEach((el) => {
         el.style.display = el.textContent.toLowerCase().includes(keyword) ? '' : 'none';
     });
+    document.querySelectorAll('.scroll[data-paginasi]').forEach((w) => paginasi(w));
 
     if (!gridCari) return;
 
