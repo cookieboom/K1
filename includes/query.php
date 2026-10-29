@@ -13,6 +13,20 @@ function ambil_produk(): array
     )->fetchAll();
 }
 
+function ambil_produk_id(int $id): ?array
+{
+    global $pdo;
+    $stmt = $pdo->prepare(
+        'SELECT p.*, k.nama_kategori
+           FROM produk p
+           JOIN kategori k USING (id_kategori)
+          WHERE p.id_produk = ?'
+    );
+    $stmt->execute([$id]);
+    $hasil = $stmt->fetch();
+    return $hasil ?: null;
+}
+
 function ambil_kategori(): array
 {
     global $pdo;
