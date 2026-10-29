@@ -55,23 +55,36 @@ function simpan_foto(array $berkas): ?string
     return $nama;
 }
 
+// Mode ubah kalau ada ?edit=<id>; tanpa itu halaman berperan sebagai tambah.
+$id_edit = filter_var($_GET['edit'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0;
+$lama = $id_edit > 0 ? ambil_produk_id($id_edit) : null;
+if ($id_edit > 0 && $lama === null) {
+    $_SESSION['flash'] = 'Produk yang ingin diubah tidak ditemukan.';
+    header('Location: produk.php');
+    exit;
+}
+
 $nilai = [
-    'nama' => '',
-    'kategori' => '',
-    'satuan' => 'Pcs',
-    'harga_beli' => '',
-    'harga_jual' => '',
-    'stok_awal' => '0',
-    'stok_min' => '0',
+    'nama' => $lama['nama_produk'] ?? '',
+    'kategori' => $lama ? (string) $lama['id_kategori'] : '',
+    'satuan' => $lama['satuan'] ?? 'Pcs',
+    'harga_beli' => $lama ? (string) $lama['harga_beli'] : '',
+    'harga_jual' => $lama ? (string) $lama['harga_jual'] : '',
+    'stok_awal' => $lama ? (string) $lama['stok'] : '0',
+    'stok_min' => $lama ? (string) $lama['stok_minimum'] : '0',
 ];
 $galat = [];
-$kode = kode_produk_berikut();
+$kode = $lama['kode_produk'] ?? kode_produk_berikut();
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     csrf_verify();
 
     foreach (array_keys($nilai) as $kolom) {
         $nilai[$kolom] = is_string($_POST[$kolom] ?? null) ? trim($_POST[$kolom]) : '';
+    }
+    // Stok lama tidak ikut dikirim formulir ubah; pakai nilai dari DB.
+    if ($lama !== null) {
+        $nilai['stok_awal'] = (string) $lama['stok'];
     }
 
     if ($nilai['nama'] === '' || strlen($nilai['nama']) > 255) {
@@ -95,7 +108,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         }
     }
 
-    foreach (['stok_awal' => 'Stok awal', 'stok_min' => 'Stok minimum'] as $kolom => $label) {
+    // Stok awal hanya divalidasi saat menambah; saat mengubah stok dikunci.
+    $kolom_stok = $lama === null
+        ? ['stok_awal' => 'Stok awal', 'stok_min' => 'Stok minimum']
+        : ['stok_min' => 'Stok minimum'];
+    foreach ($kolom_stok as $kolom => $label) {
         $angka = filter_var($nilai[$kolom], FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
         if ($angka === false) {
             $galat[] = $label . ' harus berupa bilangan bulat 0 atau lebih.';
@@ -103,34 +120,61 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     }
 
     if (!$galat) {
-        $nama_foto = null;
+        $foto_baru = null;
         try {
             $pdo->beginTransaction();
-            $pdo->query("SELECT pg_advisory_xact_lock(hashtext('produk_kode'))")->fetchColumn();
-            $kode = kode_produk_berikut();
+            if ($lama === null) {
+                $pdo->query("SELECT pg_advisory_xact_lock(hashtext('produk_kode'))")->fetchColumn();
+                $kode = kode_produk_berikut();
+            }
 
-            $nama_foto = simpan_foto($_FILES['foto'] ?? []);
+            $foto_baru = simpan_foto($_FILES['foto'] ?? []);
 
-            $stmt = $pdo->prepare(
-                'INSERT INTO produk
-                    (id_kategori, kode_produk, nama_produk, satuan, harga_beli, harga_jual, stok, stok_minimum, foto)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-            );
-            $stmt->execute([
-                (int) $id_kategori,
-                $kode,
-                $nilai['nama'],
-                $nilai['satuan'],
-                str_replace(',', '.', $nilai['harga_beli']),
-                str_replace(',', '.', $nilai['harga_jual']),
-                (int) $nilai['stok_awal'],
-                (int) $nilai['stok_min'],
-                $nama_foto,
-            ]);
+            if ($lama === null) {
+                $stmt = $pdo->prepare(
+                    'INSERT INTO produk
+                        (id_kategori, kode_produk, nama_produk, satuan, harga_beli, harga_jual, stok, stok_minimum, foto)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                );
+                $stmt->execute([
+                    (int) $id_kategori,
+                    $kode,
+                    $nilai['nama'],
+                    $nilai['satuan'],
+                    str_replace(',', '.', $nilai['harga_beli']),
+                    str_replace(',', '.', $nilai['harga_jual']),
+                    (int) $nilai['stok_awal'],
+                    (int) $nilai['stok_min'],
+                    $foto_baru,
+                ]);
+            } else {
+                // Stok dan kode sengaja tidak di-update.
+                $stmt = $pdo->prepare(
+                    'UPDATE produk
+                        SET id_kategori = ?, nama_produk = ?, satuan = ?,
+                            harga_beli = ?, harga_jual = ?, stok_minimum = ?, foto = ?
+                      WHERE id_produk = ?'
+                );
+                $stmt->execute([
+                    (int) $id_kategori,
+                    $nilai['nama'],
+                    $nilai['satuan'],
+                    str_replace(',', '.', $nilai['harga_beli']),
+                    str_replace(',', '.', $nilai['harga_jual']),
+                    (int) $nilai['stok_min'],
+                    $foto_baru ?? $lama['foto'],
+                    (int) $lama['id_produk'],
+                ]);
+            }
 
             $pdo->commit();
 
-            $_SESSION['flash'] = 'Produk ' . $kode . ' tersimpan.';
+            // Berkas lama dihapus setelah transaksi sukses, bukan sebelumnya.
+            if ($foto_baru !== null && ($lama['foto'] ?? null)) {
+                @unlink(__DIR__ . '/../assets/img/produk/' . $lama['foto']);
+            }
+
+            $_SESSION['flash'] = 'Produk ' . $kode . ($lama ? ' diperbarui.' : ' tersimpan.');
             $_SESSION['flash_ok'] = true;
             header('Location: produk.php');
             exit;
@@ -138,23 +182,27 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
-            if ($nama_foto !== null) {
-                @unlink(__DIR__ . '/../assets/img/produk/' . $nama_foto);
+            if ($foto_baru !== null) {
+                @unlink(__DIR__ . '/../assets/img/produk/' . $foto_baru);
             }
             error_log('Gagal menyimpan produk: ' . $e->getMessage());
-            $galat[] = $e instanceof RuntimeException ? $e->getMessage() : 'Produk gagal disimpan. Coba lagi.';
+            $galat[] = $e instanceof RuntimeException
+                ? $e->getMessage()
+                : ($lama ? 'Produk gagal diperbarui. Coba lagi.' : 'Produk gagal disimpan. Coba lagi.');
         }
     }
 }
 
 $kategori = ambil_kategori();
+$foto_lama = $lama['foto'] ?? null;
+$ada_foto_lama = $foto_lama && is_file(__DIR__ . '/../assets/img/produk/' . $foto_lama);
 $page_title = 'Produk';
 include __DIR__ . '/../includes/header_admin.php';
 ?>
             <header class="row between">
                 <div>
-                    <p class="muted small"><a href="produk.php">Produk</a> › Tambah Produk</p>
-                    <h1>Tambah Produk</h1>
+                    <p class="muted small"><a href="produk.php">Produk</a> › <?php echo $lama ? 'Ubah Produk' : 'Tambah Produk'; ?></p>
+                    <h1><?php echo $lama ? 'Ubah Produk' : 'Tambah Produk'; ?></h1>
                 </div>
                 <a class="btn btn--icon" href="produk.php" aria-label="Tutup"><?php echo ikon('x'); ?></a>
             </header>
@@ -176,7 +224,7 @@ include __DIR__ . '/../includes/header_admin.php';
                         </label>
                         <label>Kode produk
                             <span class="input"><input type="text" value="<?php echo e($kode); ?>" readonly></span>
-                            <span class="muted small">Dibuat otomatis saat disimpan</span>
+                            <span class="muted small"><?php echo $lama ? 'Kode tidak dapat diubah' : 'Dibuat otomatis saat disimpan'; ?></span>
                         </label>
                         <label>Kategori
                             <span class="input">
@@ -216,8 +264,13 @@ include __DIR__ . '/../includes/header_admin.php';
                         <p class="muted small">Peringatan muncul ketika stok di bawah batas minimum.</p>
                     </div>
                     <div class="cols cols--2">
-                        <label>Stok awal
-                            <span class="input"><input type="number" name="stok_awal" value="<?php echo e($nilai['stok_awal']); ?>" min="0" required></span>
+                        <label><?php echo $lama ? 'Stok saat ini' : 'Stok awal'; ?>
+                            <?php if ($lama): ?>
+                                <span class="input"><input type="number" value="<?php echo e($nilai['stok_awal']); ?>" readonly></span>
+                                <span class="muted small">Koreksi stok lewat Stock Opname, bukan di sini</span>
+                            <?php else: ?>
+                                <span class="input"><input type="number" name="stok_awal" value="<?php echo e($nilai['stok_awal']); ?>" min="0" required></span>
+                            <?php endif; ?>
                         </label>
                         <label>Stok minimum
                             <span class="input"><input type="number" name="stok_min" value="<?php echo e($nilai['stok_min']); ?>" min="0" required></span>
@@ -225,10 +278,10 @@ include __DIR__ . '/../includes/header_admin.php';
                     </div>
 
                     <footer class="row between push">
-                        <p class="row muted small"><?php echo ikon('alert', 16); ?>Kode dan stok awal tidak bisa diubah setelah disimpan; koreksi stok lewat Stock Opname.</p>
+                        <p class="row muted small"><?php echo ikon('alert', 16); ?><?php echo $lama ? 'Stok tidak dapat diubah dari halaman ini.' : 'Kode dan stok awal tidak bisa diubah setelah disimpan; koreksi stok lewat Stock Opname.'; ?></p>
                         <div class="row">
                             <a class="btn" href="produk.php">Batal</a>
-                            <button class="btn btn--primary" type="submit"><?php echo ikon('check'); ?>Simpan Produk</button>
+                            <button class="btn btn--primary" type="submit"><?php echo ikon('check'); ?><?php echo $lama ? 'Simpan Perubahan' : 'Simpan Produk'; ?></button>
                         </div>
                     </footer>
                 </section>
@@ -239,9 +292,9 @@ include __DIR__ . '/../includes/header_admin.php';
                         <p class="muted small">Tampil di katalog pembeli dan data produk.</p>
                     </div>
                     <label class="tile drop center">
-                        <img alt="Preview foto produk" hidden data-preview>
-                        <span class="text-primary" data-ikon-unggah><?php echo ikon('upload', 24); ?></span>
-                        <span data-info-file>Klik untuk memilih foto<br><span class="muted small">JPG atau PNG, maks. 2 MB</span></span>
+                        <img alt="Preview foto produk"<?php echo $ada_foto_lama ? ' src="' . e($base . 'assets/img/produk/' . $foto_lama) . '"' : ' hidden'; ?> data-preview>
+                        <span class="text-primary" data-ikon-unggah<?php echo $ada_foto_lama ? ' hidden' : ''; ?>><?php echo ikon('upload', 24); ?></span>
+                        <span data-info-file><?php echo $ada_foto_lama ? 'Foto saat ini · pilih berkas untuk mengganti' : 'Klik untuk memilih foto<br><span class="muted small">JPG atau PNG, maks. 2 MB</span>'; ?></span>
                         <input type="file" name="foto" accept="image/jpeg,image/png">
                     </label>
                     <ul class="muted small push">

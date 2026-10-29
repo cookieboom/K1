@@ -1,9 +1,46 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
-wajib_peran('pemilik');
+require_once __DIR__ . '/../includes/csrf.php';
 require_once __DIR__ . '/../includes/query.php';
+wajib_peran('pemilik');
 $page_title = 'Produk';
-include __DIR__ . '/../includes/header_admin.php';
+
+// Hapus produk: POST + CSRF, diproses sebelum header dikirim agar bisa redirect.
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['hapus'])) {
+    csrf_verify();
+
+    $id_hapus = filter_var($_POST['hapus'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($id_hapus === false) {
+        $_SESSION['flash'] = 'Produk yang ingin dihapus tidak ditemukan.';
+    } else {
+        try {
+            $stmt = $pdo->prepare('DELETE FROM produk WHERE id_produk = ? RETURNING kode_produk, foto');
+            $stmt->execute([$id_hapus]);
+            $dihapus = $stmt->fetch();
+
+            if (!$dihapus) {
+                $_SESSION['flash'] = 'Produk yang ingin dihapus tidak ditemukan.';
+            } else {
+                if ($dihapus['foto']) {
+                    @unlink(__DIR__ . '/../assets/img/produk/' . $dihapus['foto']);
+                }
+                $_SESSION['flash'] = 'Produk ' . $dihapus['kode_produk'] . ' dihapus.';
+                $_SESSION['flash_ok'] = true;
+            }
+        } catch (PDOException $e) {
+            // 23503 = foreign key RESTRICT: produk sudah punya riwayat mutasi_stok.
+            if ($e->getCode() === '23503') {
+                $_SESSION['flash'] = 'Produk tidak bisa dihapus karena memiliki riwayat mutasi stok.';
+            } else {
+                error_log('Gagal menghapus produk: ' . $e->getMessage());
+                $_SESSION['flash'] = 'Produk gagal dihapus. Coba lagi.';
+            }
+        }
+    }
+
+    header('Location: produk.php');
+    exit;
+}
 
 $produk = ambil_produk();
 $kategori = ['Semua', 'Beras & Tepung', 'Minyak', 'Mi Instan', 'Minuman', 'Bumbu', 'Telur & Susu', 'Gula & Kopi', 'Kebutuhan Rumah'];
@@ -18,6 +55,8 @@ $hasil = array_values(array_filter($produk, fn($p) =>
 // Pagination berjalan di browser (data-paginasi); server mengirim semua hasil terfilter.
 $totalRows = count($hasil);
 $daftarProduk = $hasil;
+
+include __DIR__ . '/../includes/header_admin.php';
 ?>
             <header class="row between">
                 <h1>Data Produk</h1>
@@ -85,8 +124,12 @@ $daftarProduk = $hasil;
                                 <td><span class="status <?php echo $badge; ?>"><?php echo $status; ?></span></td>
                                 <td>
                                     <div class="row">
-                                        <a class="btn btn--icon" href="#" aria-label="Edit <?php echo e($p['nama_produk']); ?>"><?php echo ikon('pencil'); ?></a>
-                                        <a class="btn btn--icon" href="#" aria-label="Hapus <?php echo e($p['nama_produk']); ?>"><?php echo ikon('trash'); ?></a>
+                                        <a class="btn btn--icon" href="produk_tambah.php?edit=<?php echo (int) $p['id_produk']; ?>" aria-label="Edit <?php echo e($p['nama_produk']); ?>"><?php echo ikon('pencil'); ?></a>
+                                        <form class="form-hapus" method="post" action="produk.php" data-nama="<?php echo e($p['nama_produk']); ?>">
+                                            <?php echo csrf_field(); ?>
+                                            <input type="hidden" name="hapus" value="<?php echo (int) $p['id_produk']; ?>">
+                                            <button class="btn btn--icon" type="submit" aria-label="Hapus <?php echo e($p['nama_produk']); ?>"><?php echo ikon('trash'); ?></button>
+                                        </form>
                                     </div>
                                 </td>
                             </tr>

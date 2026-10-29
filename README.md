@@ -28,21 +28,22 @@ Mata kuliah terintegrasi: Manajemen Proyek, Desain dan Pemrograman Web, Basis Da
 
 ## Status Proyek
 
-Front-end hampir seluruhnya selesai. Basis data PostgreSQL menopang modul login, lapisan baca halaman (produk, kategori, pemasok, mutasi hari ini), otorisasi per peran, **pencatatan transaksi barang masuk/keluar** (stok + `mutasi_stok` dalam satu transaksi DB, nomor `BM-/BK-` otomatis), **halaman Cek Harga** untuk penjaga, serta **tambah produk** (kode `PRD-###` otomatis + unggah foto). Yang belum ada: ubah/hapus/ekspor produk dan penyimpanan formulir kategori.
+Front-end hampir seluruhnya selesai. Basis data PostgreSQL menopang modul login, lapisan baca halaman (produk, kategori, pemasok, mutasi hari ini), otorisasi per peran, **pencatatan transaksi barang masuk/keluar** (stok + `mutasi_stok` dalam satu transaksi DB, nomor `BM-/BK-` otomatis), **halaman Cek Harga** untuk penjaga, serta **tambah, ubah, dan hapus produk** (kode `PRD-###` otomatis + unggah foto). Yang belum ada: ekspor produk dan penyimpanan formulir kategori.
 
 | Bagian | Kondisi |
 |---|---|
 | Desain sistem (`assets/css/style.css`) | ✅ Lengkap — token visual, tata letak, seluruh komponen |
 | Katalog publik (`index.php`) | ✅ Antarmuka berfungsi — data dari PostgreSQL; pencarian, filter kategori, pengurutan ketersediaan, paginasi |
 | Alur Login & Autentikasi | ✅ Terverifikasi menyeluruh dengan PostgreSQL (`auth/proses_login.php`, `includes/session.php`) |
-| Data Produk (`admin/produk.php`) | ⚠️ Tabel, cari, filter DB, paginasi client-side tanpa reload; aksi ubah/hapus/ekspor belum terhubung |
+| Data Produk (`admin/produk.php`) | ✅ Tabel, cari, filter DB, paginasi client-side; ubah/hapus berfungsi (hapus ditolak bila ada riwayat mutasi); ekspor belum |
 | Kategori (`admin/kategori.php`) | ⚠️ Daftar + jumlah produk dari DB, paginasi client-side; panel tambah/ubah belum menyimpan |
-| Tambah Produk (`admin/produk_tambah.php`) | ✅ Tersimpan ke DB — kode `PRD-###` otomatis, 8 kategori dari DB, unggah foto JPG/PNG ≤2 MB; ubah/hapus/ekspor belum |
+| Tambah/Ubah Produk (`admin/produk_tambah.php`) | ✅ Simpan & perbarui DB — kode `PRD-###` otomatis, 8 kategori DB, foto JPG/PNG ≤2 MB bisa diganti; ekspor belum |
 | Barang Masuk / Keluar | ✅ Tersimpan ke DB — satu transaksi per formulir, stok produk diperbarui, baris `mutasi_stok` tercatat, nomor `BM-/BK-` dari *sequence* PostgreSQL |
 | Dasbor (`admin/index.php`) | ⚠️ Menampilkan angka statis (120 / 86 / 248) |
 | Stock Opname, Pemasok, Laporan, Pengguna | ⛔ Masih berupa kerangka kosong (hanya judul) |
 | Cek Harga (halaman utama penjaga) | ✅ Pencarian live + fallback GET, *chip* kategori, kartu harga/stok/status, batang stok, tombol pintas Barang Keluar |
-| Aksi Ubah/Hapus produk, *handler* unggah foto, ekspor data | ❌ Belum dibangun |
+| Aksi Ubah/Hapus produk + ganti foto | ✅ Berfungsi — ubah lewat `?edit=`, hapus POST + CSRF dengan konfirmasi; hapus produk bermutasi ditolak |
+| Ekspor data produk (CSV) | ❌ Belum dibangun |
 | Pembatasan menu berbasis peran / Otorisasi per halaman | ✅ Aktif — `includes/auth.php` + `includes/akses.php`, menu 8 item (pemilik) / 3 item (penjaga) |
 
 ---
@@ -74,7 +75,7 @@ Front-end hampir seluruhnya selesai. Basis data PostgreSQL menopang modul login,
 ├── admin/                    Halaman terproteksi (login + pembatasan peran aktif)
 │   ├── index.php             Dasbor (khusus pemilik)
 │   ├── produk.php            Daftar master produk (khusus pemilik)
-│   ├── produk_tambah.php     Tambah produk + unggah foto (khusus pemilik)
+│   ├── produk_tambah.php     Tambah/ubah produk + unggah foto (khusus pemilik)
 │   ├── kategori.php          Daftar kategori + panel tambah/ubah (khusus pemilik)
 │   ├── barang_masuk.php      Pencatatan barang masuk
 │   ├── barang_keluar.php     Pencatatan barang keluar
@@ -99,7 +100,7 @@ Front-end hampir seluruhnya selesai. Basis data PostgreSQL menopang modul login,
 │   ├── koneksi.php           Koneksi PDO ke PostgreSQL
 │   ├── mutasi.php            Penyimpanan transaksi: catat_transaksi(), baris_dari_post(), nomor_transaksi()
 │   ├── pagination.php        Komponen tombol paginasi server-side (katalog publik)
-│   └── query.php             Fungsi baca data: ambil_produk(), ambil_kategori(), ambil_pemasok(), mutasi_terakhir()
+│   └── query.php             Fungsi baca data: ambil_produk(), ambil_produk_id(), ambil_kategori(), ambil_pemasok(), mutasi_terakhir()
 ├── assets/
 │   ├── css/style.css         Seluruh aturan styling dan desain sistem
 │   ├── js/app.js             Logika stepper, hitung stok, live filter, preview foto
@@ -164,8 +165,8 @@ Front-end hampir seluruhnya selesai. Basis data PostgreSQL menopang modul login,
 | `auth/login.php` | Publik | Tampilan aktif + pemroses login nyata |
 | `auth/logout.php` | Pengguna Login | Berfungsi normal |
 | `admin/index.php` | Pemilik | Menampilkan data statis |
-| `admin/produk.php` | Pemilik | Antarmuka berfungsi, data dari DB |
-| `admin/produk_tambah.php` | Pemilik | Form berfungsi: simpan produk + unggah foto |
+| `admin/produk.php` | Pemilik | Daftar, cari, filter, paginasi client-side, ubah/hapus |
+| `admin/produk_tambah.php` | Pemilik | Tambah produk dan ubah produk (`?edit=<id>`) + ganti foto |
 | `admin/kategori.php` | Pemilik | Daftar dari DB, panel belum menyimpan |
 | `admin/barang_masuk.php` | Pemilik, Penjaga | Data dari DB + kalkulasi JS; POST menyimpan stok & nomor `BM-####` |
 | `admin/barang_keluar.php` | Pemilik, Penjaga | Data dari DB + kalkulasi JS; POST menyimpan stok & nomor `BK-####`, ditolak bila melebihi stok |
@@ -214,7 +215,8 @@ Harga beli dan jual difungsikan sebagai referensi informasi visual staf dan pemb
 
 | Masalah | Letak Berkas | Dampak |
 |---|---|---|
-| Penyimpanan formulir kategori belum ada | `admin/kategori.php` | Tambah/ubah kategori masih antarmuka saja; produk, transaksi, dan tambah produk sudah menulis ke DB |
+| Penyimpanan formulir kategori belum ada | `admin/kategori.php` | Tambah/ubah kategori masih antarmuka saja; produk (tambah/ubah/hapus), transaksi sudah menulis ke DB |
+| Hapus produk dengan riwayat mutasi ditolak | `admin/produk.php`, `sql/01_schema.sql` | FK `ON DELETE RESTRICT` menjaga audit stok; belum ada soft-delete/arsip, jadi produk lama tidak bisa dihapus permanen |
 | Kredensial koneksi DB tertulis langsung (*hardcoded*) | `includes/koneksi.php` | Relatif aman untuk keperluan repositori lokal tugas PBL, tetapi wajib dipindahkan ke berkas lingkungan (*env/config*) sebelum tahap rilis/hosting |
 | Jumlah 5 baris data per halaman di tabel admin | `admin/produk.php`, `admin/kategori.php` | Dokumen desain PRD menentukan standar 8 baris per halaman |
 | Belum ada stylesheet khusus cetak (*print*) | — | Kebutuhan PRD RPT-4 tombol "Cetak" belum dapat menghasilkan tata letak fisik yang rapi |
@@ -232,7 +234,7 @@ Disusun secara urut; penyelesaian tiga poin teratas akan membuka jalan untuk pen
 5. **Stock Opname** — pembuatan lembar hitung fisik, pencatatan angka selisih + kolom wajib catatan, aksi "Simpan Penyesuaian" yang menerbitkan mutasi jenis `opname`, serta tampilan tabel riwayat opname.
 6. **Laporan Persediaan** — filter data, kartu rekapitulasi (stok awal/masuk/keluar/akhir), tabel detail pergerakan mutasi, serta fitur cetak + unduh data (format berkas menyesuaikan poin kesepakatan PRD nomor 8).
 7. **Master Data** — modul Pemasok (tampilan *card grid* + riwayat suplai), modul Pengguna (tab peran, tambah/ubah data, atur ulang sandi, sakelar aktivasi), dan widget Dasbor (daftar perlu restock, donat stok, mutasi terbaru, grafik tren 7 hari).
-8. **✅ Tambah Produk + Unggah Foto — selesai; ubah/hapus/ekspor menyusul** — `admin/produk_tambah.php` menyimpan produk ke DB, kode `PRD-###` dari MAX + advisory lock, kategori dari `ambil_kategori()`, validasi harga/stok, foto JPG/PNG ≤2 MB dengan nama acak ke `assets/img/produk/`, serta render ulang yang mempertahankan isian saat validasi gagal. Aksi ubah/hapus (PRD-6) dan ekspor CSV (PRD-7) belum dibangun.
+8. **✅ CRUD Produk + Unggah Foto — selesai; ekspor menyusul** — `admin/produk_tambah.php` menyimpan dan memperbarui produk, kode `PRD-###` dari MAX + advisory lock, kategori dari `ambil_kategori()`, validasi harga/stok, foto JPG/PNG ≤2 MB dengan nama acak ke `assets/img/produk/`, serta render ulang yang mempertahankan isian saat validasi gagal. Halaman daftar punya aksi ubah (`?edit=`) dan hapus (POST + CSRF + konfirmasi) yang menghapus berkas foto; hapus produk dengan riwayat mutasi ditolak. Ekspor CSV (PRD-7) belum dibangun.
 9. **Penyempurnaan Akhir (*Finishing*)** — penanganan tampilan saat data kosong dan pesan galat, optimasi tampilan responsif layar ponsel untuk halaman admin, visualisasi fokus navigasi keyboard (*focus-visible*), perbaikan kontras rasio warna, dan styling CSS cetak.
 
 ## Daftar Periksa Pengujian Manual
@@ -281,6 +283,10 @@ Telah diuji dan diverifikasi langsung pada basis data lokal `sembako_a1` (menggu
 - [x] Foto `.png` berisi teks dan berkas > 2 MB → ditolak dengan pesan, tidak ada baris/berkas tersimpan
 - [x] Katalog `index.php`: foto 600×600 tampil terpotong rapi dalam thumbnail 158px (`object-fit: cover`), nama/harga tidak tertutup; berkas foto dihapus → kembali ke ikon placeholder; `src` memakai `$base`
 - [x] Paginasi client-side Produk/Kategori: 11 produk → 5+5+1 dengan footer 1–5/6–10/11–11; klik nomor tidak memuat ulang halaman; cari `aqua` → 1 baris + nav sembunyi; `zzz` → footer 0 produk; 8 kategori → 5+3; `data-baris-kosong` tidak dihitung
+- [x] Ubah Produk: `?edit=<id>` mengisi nama/kategori/harga/stok minimum dari DB, kode & stok `readonly`, 8 kategori, foto lama tampil; ID palsu → `302 produk.php`
+- [x] Ubah Produk tanpa foto → `302`, flash "diperbarui", kode/stok/foto tetap meski `stok_awal=999` dikirim; ganti PNG → berkas baru tersimpan dan berkas lama terhapus; foto palsu ditolak
+- [x] Ubah Produk tidak valid (nama kosong, kategori 999, harga `abc`) → `200`, 3 `.alert`, DB tidak berubah; POST tanpa CSRF → `403`
+- [x] Hapus Produk: POST + CSRF + konfirmasi → baris & foto terhapus + flash sukses; produk dengan baris `mutasi_stok` → ditolak dengan flash, baris/foto tetap; penjaga → `302 cek_harga.php`
 - [x] POST tanpa CSRF → `403`; baris & berkas uji dibersihkan setelah pengujian
 - [ ] Pengujian fungsionalitas pencarian katalog publik, filter *chip*, pengurutan ketersediaan, serta paginasi
 - [ ] Validasi Barang Keluar sisi klien: kontrol stepper dilarang melampaui sisa stok; sisa stok berubah warna merah jika bernilai ≤ 0
