@@ -136,25 +136,25 @@ include __DIR__ . '/../includes/header_admin.php';
                     </div>
 
                     <div class="grid grid--3">
-                        <article class="tile opname-ringkas opname-ringkas--sesuai">
-                            <span class="opname-ringkas-ikon"><?php echo ikon('check', 18); ?></span>
-                            <div class="opname-ringkas-teks">
-                                <p class="small opname-ringkas-label">Sesuai</p>
-                                <h2 class="opname-ringkas-angka"><span data-opname-sesuai><?php echo $ringkas['sesuai']; ?></span> <span class="opname-ringkas-satuan">produk</span></h2>
+                        <article class="tile row status_available">
+                            <span class="icon center text-success"><?php echo ikon('check', 18); ?></span>
+                            <div>
+                                <p class="small">Sesuai</p>
+                                <p class="price"><span data-opname-sesuai><?php echo $ringkas['sesuai']; ?></span> <span class="small">produk</span></p>
                             </div>
                         </article>
-                        <article class="tile opname-ringkas opname-ringkas--selisih">
-                            <span class="opname-ringkas-ikon"><?php echo ikon('alert', 18); ?></span>
-                            <div class="opname-ringkas-teks">
-                                <p class="small opname-ringkas-label">Ada selisih</p>
-                                <h2 class="opname-ringkas-angka"><span data-opname-selisih><?php echo $ringkas['selisih']; ?></span> <span class="opname-ringkas-satuan">produk</span></h2>
+                        <article class="tile row status_low">
+                            <span class="icon center text-warning"><?php echo ikon('alert', 18); ?></span>
+                            <div>
+                                <p class="small">Ada selisih</p>
+                                <p class="price"><span data-opname-selisih><?php echo $ringkas['selisih']; ?></span> <span class="small">produk</span></p>
                             </div>
                         </article>
-                        <article class="tile opname-ringkas opname-ringkas--belum">
-                            <span class="opname-ringkas-ikon"><?php echo ikon('clock', 18); ?></span>
-                            <div class="opname-ringkas-teks">
-                                <p class="small opname-ringkas-label">Belum dihitung</p>
-                                <h2 class="opname-ringkas-angka"><span data-opname-belum><?php echo $ringkas['belum']; ?></span> <span class="opname-ringkas-satuan">produk</span></h2>
+                        <article class="tile row status_belum">
+                            <span class="icon center "><?php echo ikon('clock', 18); ?></span>
+                            <div>
+                                <p class="small">Belum dihitung</p>
+                                <p class="price"><span data-opname-belum><?php echo $ringkas['belum']; ?></span> <span class="small">produk</span></p>
                             </div>
                         </article>
                     </div>
@@ -162,7 +162,7 @@ include __DIR__ . '/../includes/header_admin.php';
                     <p class="muted small">Filter kategori hanya menyaring tampilan; semua isian stok fisik yang tidak kosong tetap disimpan.</p>
 
                     <div class="scroll">
-                        <table class="table opname-table">
+                        <table class="table">
                             <thead>
                                 <tr>
                                     <th>Produk</th>
@@ -198,7 +198,7 @@ include __DIR__ . '/../includes/header_admin.php';
                                     ?>
                                     <tr data-opname-baris data-stok="<?php echo (int) $p['stok']; ?>" data-kategori="<?php echo e($p['nama_kategori']); ?>">
                                         <td>
-                                            <div class="row opname-produk">
+                                            <div class="row">
                                                 <span class="icon icon--soft center"><?php echo ikon('box'); ?></span>
                                                 <div>
                                                     <h4><?php echo e($p['nama_produk']); ?></h4>
@@ -209,12 +209,16 @@ include __DIR__ . '/../includes/header_admin.php';
                                         <td><?php echo e($p['nama_kategori']); ?></td>
                                         <td><strong><?php echo (int) $p['stok']; ?></strong> <?php echo e($p['satuan']); ?></td>
                                         <td>
-                                            <input class="opname-input opname-input--angka" type="number" name="stok_fisik[<?php echo $id; ?>]" min="0" step="1" value="<?php echo e($t['nilai']); ?>" data-opname-fisik aria-label="Stok fisik <?php echo e($p['nama_produk']); ?>">
+                                            <div class="row stepper">
+                                                <button class="btn btn--icon" type="button" data-step="-" aria-label="Kurangi">–</button>
+                                                <input type="number" name="stok_fisik[<?php echo $id; ?>]" min="0" step="1" value="<?php echo e($t['nilai']); ?>" data-opname-fisik aria-label="Stok fisik <?php echo e($p['nama_produk']); ?>">
+                                                <button class="btn btn--icon btn--primary" type="button" data-step="+" aria-label="Tambah">+</button>
+                                            </div>
                                         </td>
-                                        <td><strong class="<?php echo $selisih === null ? 'muted' : ($selisih === 0 ? 'text-dark' : ($selisih > 0 ? 'text-success' : 'text-danger')); ?>" data-opname-selisih><?php echo e($teksSelisih); ?></strong></td>
-                                        <td><span class="status opname-status <?php echo $badge; ?>" data-opname-status><?php echo $label; ?></span></td>
+                                        <td><strong class="<?php echo $selisih === null ? 'muted' : ($selisih === 0 ? '' : ($selisih > 0 ? 'text-primary' : 'text-danger')); ?>" data-opname-selisih><?php echo e($teksSelisih); ?></strong></td>
+                                        <td><span class="status <?php echo $badge; ?>" data-opname-status><?php echo $label; ?></span></td>
                                         <td>
-                                            <input class="opname-input opname-ket" type="text" name="keterangan[<?php echo $id; ?>]" maxlength="255" value="<?php echo e($t['keterangan']); ?>" placeholder="Wajib jika selisih" data-opname-ket aria-label="Catatan <?php echo e($p['nama_produk']); ?>"<?php echo $selisih !== null && $selisih !== 0 ? ' required' : ''; ?>>
+                                            <span class="input"><input type="text" name="keterangan[<?php echo $id; ?>]" maxlength="255" value="<?php echo e($t['keterangan']); ?>" placeholder="Wajib jika selisih" data-opname-ket aria-label="Catatan <?php echo e($p['nama_produk']); ?>"<?php echo $selisih !== null && $selisih !== 0 ? ' required' : ''; ?>></span>
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>
@@ -222,24 +226,24 @@ include __DIR__ . '/../includes/header_admin.php';
                         </table>
                     </div>
 
-                    <footer class="row between push opname-footer">
+                    <footer class="row between push">
                         <p class="row muted small"><?php echo ikon('alert', 16); ?><span data-opname-progress><?php echo $ringkas['terverifikasi']; ?> / <?php echo count($barang); ?> terverifikasi</span> · Catatan wajib diisi bila ada selisih.</p>
-                        <button class="btn btn--primary opname-simpan" type="submit"><?php echo ikon('check'); ?>Simpan Penyesuaian</button>
+                        <button class="btn btn--primary" type="submit"><?php echo ikon('check'); ?>Simpan Penyesuaian</button>
                     </footer>
                 </section>
             </form>
 
-            <section class="card card--soft stack opname-riwayat">
+            <section class="card card--soft stack">
                 <div class="row between">
                     <div>
-                        <h2 class="opname-riwayat-judul">Riwayat Opname</h2>
+                        <h3>Riwayat Opname</h3>
                         <p class="muted small">Penyesuaian stok terakhir, dikelompokkan per nomor SO.</p>
                     </div>
-                    <span class="opname-riwayat-batas">10 terakhir</span>
+                    <span class="muted small">10 terakhir</span>
                 </div>
 
                 <div class="scroll">
-                    <table class="table opname-riwayat-tabel">
+                    <table class="table">
                         <thead>
                             <tr><th>No. transaksi</th><th>Tanggal</th><th>Petugas</th><th>Item disesuaikan</th><th>Total selisih</th></tr>
                         </thead>

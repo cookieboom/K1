@@ -2,6 +2,7 @@ document.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-step]');
     if (!btn) return;
     const input = btn.parentElement.querySelector('input');
+    if (input.value === '') input.value = btn.closest('[data-stok]')?.dataset.stok ?? 0;
     btn.dataset.step === '+' ? input.stepUp() : input.stepDown();
     input.dispatchEvent(new Event('input', { bubbles: true }));
 });
@@ -51,14 +52,14 @@ function hitungOpname(form) {
         const stok = Number(tr.dataset.stok) || 0;
         const sel = tr.querySelector('[data-opname-selisih]');
         const badge = tr.querySelector('[data-opname-status]');
-        sel.classList.remove('text-dark', 'text-success', 'text-danger', 'text-primary', 'text-warning', 'muted');
+        sel.classList.remove('text-danger', 'text-primary', 'text-warning', 'muted');
 
         if (nilai === '' || !/^\d+$/.test(nilai)) {
             belum++;
             sel.textContent = '—';
             sel.classList.add('muted');
             badge.textContent = 'Belum';
-            badge.className = 'status opname-status status_belum';
+            badge.className = 'status status_belum';
             if (ket) ket.required = false;
             return;
         }
@@ -68,16 +69,15 @@ function hitungOpname(form) {
         if (beda === 0) {
             sesuai++;
             sel.textContent = '0';
-            sel.classList.add('text-dark');
             badge.textContent = 'Sesuai';
-            badge.className = 'status opname-status status_available';
+            badge.className = 'status status_available';
             if (ket) ket.required = false;
         } else {
             selisih++;
             sel.textContent = (beda > 0 ? '+' : '') + beda;
-            sel.classList.add(beda > 0 ? 'text-success' : 'text-danger');
+            sel.classList.add(beda > 0 ? 'text-primary' : 'text-danger');
             badge.textContent = 'Selisih';
-            badge.className = 'status opname-status status_low';
+            badge.className = 'status status_low';
             if (ket) ket.required = true;
         }
     });

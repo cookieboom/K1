@@ -50,6 +50,16 @@ function ambil_pemasok(): array
     )->fetchAll();
 }
 
+function ambil_pengguna(): array
+{
+    global $pdo;
+    return $pdo->query(
+        'SELECT id_user, nama, username, role, sesi_jaga, is_aktif, last_login
+           FROM users
+          ORDER BY role, nama'
+    )->fetchAll();
+}
+
 // Riwayat stock opname dikelompokkan per nomor SO. Hanya produk yang
 // selisih yang punya baris mutasi, jadi jml_item = item yang disesuaikan.
 function riwayat_opname(int $batas = 10): array

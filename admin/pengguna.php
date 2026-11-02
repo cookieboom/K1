@@ -1,8 +1,10 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/csrf.php';
-require_once __DIR__ . '/../includes/pengguna.php';
+require_once __DIR__ . '/../includes/query.php';
 wajib_peran('pemilik');
+
+const SESI_JAGA = ['pagi' => 'Pagi · 07.00–12.00', 'malam' => 'Malam · 19.00–21.00'];
 
 $id_login = (int) $_SESSION['user_id'];
 
