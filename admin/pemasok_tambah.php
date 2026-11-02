@@ -6,7 +6,45 @@ wajib_peran('pemilik');
 $page_title = 'Pemasok';
 
 // ?id= membuka form dalam mode ubah, terisi data lama.
-$lama = array_column(ambil_pemasok(), null, 'id_pemasok')[(int) get_teks('id')] ?? null;
+$lama = ambil_pemasok_id((int) get_teks('id'));
+$id_lama = (int) ($lama['id_pemasok'] ?? 0);
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    csrf_verify();
+    try {
+        $id = (int) ($_POST['id_pemasok'] ?? 0);
+        $nama = trim((string) ($_POST['nama_pemasok'] ?? ''));
+        $kontak = trim((string) ($_POST['nama_kontak'] ?? ''));
+        $telp = trim((string) ($_POST['no_telp'] ?? ''));
+        $alamat = trim((string) ($_POST['alamat'] ?? ''));
+
+        if ($nama === '') {
+            throw new RuntimeException('Nama pemasok wajib diisi.');
+        }
+        if ($telp !== '' && !preg_match('/^[0-9+()\-\s]{5,30}$/', $telp)) {
+            throw new RuntimeException('Nomor telepon tidak valid.');
+        }
+
+        if ($id > 0) {
+            $diubah = true;
+            if (!ubah_pemasok($id, $nama, $kontak ?: null, $telp ?: null, $alamat ?: null)) {
+                throw new RuntimeException('Pemasok tidak ditemukan.');
+            }
+        } else {
+            $diubah = false;
+            $id = tambah_pemasok($nama, $kontak ?: null, $telp ?: null, $alamat ?: null);
+        }
+
+        $_SESSION['flash'] = 'Pemasok ' . $nama . ($diubah ? ' diperbarui.' : ' tersimpan.');
+        $_SESSION['flash_ok'] = true;
+        header('Location: pemasok.php?id=' . $id);
+        exit;
+    } catch (RuntimeException $e) {
+        $_SESSION['flash'] = $e->getMessage();
+        header('Location: pemasok_tambah.php' . ($id_lama ? '?id=' . $id_lama : ''));
+        exit;
+    }
+}
 $judul = $lama ? 'Ubah Pemasok' : 'Tambah Pemasok';
 include __DIR__ . '/../includes/header_admin.php';
 ?>

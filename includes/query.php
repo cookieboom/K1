@@ -44,10 +44,90 @@ function ambil_pemasok(): array
 {
     global $pdo;
     return $pdo->query(
+        'SELECT ps.id_pemasok, ps.nama_pemasok, ps.nama_kontak, ps.no_telp, ps.alamat,
+                (SELECT MAX(m.tanggal) FROM mutasi_stok m
+                  WHERE m.jenis = \'masuk\' AND m.id_pemasok = ps.id_pemasok) AS pasokan_terakhir,
+                (SELECT COUNT(DISTINCT m.no_transaksi) FROM mutasi_stok m
+                  WHERE m.jenis = \'masuk\' AND m.id_pemasok = ps.id_pemasok
+                    AND m.tanggal >= date_trunc(\'month\', CURRENT_DATE)) AS transaksi_bulan_ini
+           FROM pemasok ps
+          ORDER BY ps.nama_pemasok'
+    )->fetchAll();
+}
+
+// Produk yang dipasok pemasok pada bulan berjalan (akumulasi unit masuk).
+function ambil_produk_pasokan_bulan_ini(int $id_pemasok): array
+{
+    global $pdo;
+    $stmt = $pdo->prepare(
+        'SELECT p.nama_produk, SUM(m.jumlah)::int AS jumlah, p.satuan
+           FROM mutasi_stok m
+           JOIN produk p USING (id_produk)
+          WHERE m.jenis = \'masuk\'
+            AND m.id_pemasok = :id
+            AND m.tanggal >= date_trunc(\'month\', CURRENT_DATE)
+       GROUP BY p.id_produk, p.nama_produk, p.satuan
+       ORDER BY p.nama_produk'
+    );
+    $stmt->execute([':id' => $id_pemasok]);
+    return $stmt->fetchAll();
+}
+
+// Riwayat transaksi pasokan terakhir, dikelompokkan per nomor transaksi.
+function ambil_riwayat_pasokan(int $id_pemasok, int $limit = 5): array
+{
+    global $pdo;
+    $stmt = $pdo->prepare(
+        'SELECT m.no_transaksi, MIN(m.tanggal) AS tanggal,
+                COUNT(*)::int AS jml_produk, SUM(m.jumlah)::int AS total_unit
+           FROM mutasi_stok m
+          WHERE m.jenis = \'masuk\'
+            AND m.id_pemasok = :id
+       GROUP BY m.no_transaksi
+       ORDER BY MIN(m.tanggal) DESC, m.no_transaksi DESC
+          LIMIT :batas'
+    );
+    $stmt->bindValue(':id', $id_pemasok, PDO::PARAM_INT);
+    $stmt->bindValue(':batas', $limit, PDO::PARAM_INT);
+    $stmt->execute();
+    return $stmt->fetchAll();
+}
+
+function ambil_pemasok_id(int $id): ?array
+{
+    global $pdo;
+    $stmt = $pdo->prepare(
         'SELECT id_pemasok, nama_pemasok, nama_kontak, no_telp, alamat
            FROM pemasok
-          ORDER BY nama_pemasok'
-    )->fetchAll();
+          WHERE id_pemasok = ?'
+    );
+    $stmt->execute([$id]);
+    $hasil = $stmt->fetch();
+    return $hasil ?: null;
+}
+
+// @return int id_pemasok baru
+function tambah_pemasok(string $nama, ?string $kontak, ?string $telp, ?string $alamat): int
+{
+    global $pdo;
+    $stmt = $pdo->prepare(
+        'INSERT INTO pemasok (nama_pemasok, nama_kontak, no_telp, alamat)
+         VALUES (?, ?, ?, ?)
+         RETURNING id_pemasok'
+    );
+    $stmt->execute([$nama, $kontak, $telp, $alamat]);
+    return (int) $stmt->fetchColumn();
+}
+
+function ubah_pemasok(int $id_pemasok, string $nama, ?string $kontak, ?string $telp, ?string $alamat): bool
+{
+    global $pdo;
+    $stmt = $pdo->prepare(
+        'UPDATE pemasok
+            SET nama_pemasok = ?, nama_kontak = ?, no_telp = ?, alamat = ?
+          WHERE id_pemasok = ?'
+    );
+    return $stmt->execute([$nama, $kontak, $telp, $alamat, $id_pemasok]);
 }
 
 function ambil_pengguna(): array

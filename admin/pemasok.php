@@ -8,8 +8,8 @@ include __DIR__ . '/../includes/header_admin.php';
 $pemasok = ambil_pemasok();
 $dipilih = array_column($pemasok, null, 'id_pemasok')[(int) get_teks('id')] ?? ($pemasok[0] ?? null);
 
-$produk_bulan_ini = [];
-$riwayat_pasokan = [];
+$produk_bulan_ini = $dipilih ? ambil_produk_pasokan_bulan_ini((int) $dipilih['id_pemasok']) : [];
+$riwayat_pasokan = $dipilih ? ambil_riwayat_pasokan((int) $dipilih['id_pemasok']) : [];
 ?>
             <header class="row between">
                 <h1>Pemasok</h1>
@@ -31,11 +31,6 @@ $riwayat_pasokan = [];
                                     <p class="muted small"><?php echo e(implode(' · ', array_filter([$p['nama_kontak'], $p['no_telp']]))); ?></p>
                                 </div>
                             </div>
-                            <div class="row wrap">
-                                <?php foreach ($p['kategori_pasokan'] ?? [] as $k): ?>
-                                    <span class="tile small"><?php echo e($k); ?></span>
-                                <?php endforeach; ?>
-                            </div>
                             <footer class="row between push muted small">
                                 <span class="row"><?php echo ikon('truck', 16); ?>Pasokan terakhir: <?php echo waktu_login($p['pasokan_terakhir'] ?? null, false); ?></span>
                                 <span class="text-primary"><?php echo (int) ($p['transaksi_bulan_ini'] ?? 0); ?>× bulan ini</span>
@@ -51,7 +46,6 @@ $riwayat_pasokan = [];
                         <span class="avatar center"><?php echo e(inisial($dipilih['nama_pemasok'])); ?></span>
                         <div>
                             <h3><?php echo e($dipilih['nama_pemasok']); ?></h3>
-                            <p class="muted small"><?php echo count($dipilih['kategori_pasokan'] ?? []); ?> kategori produk</p>
                         </div>
                     </div>
 
