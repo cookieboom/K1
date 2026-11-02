@@ -61,7 +61,7 @@ $sesi_ini = mutasi_terakhir('masuk', 100);
                             <span class="input"><?php echo ikon('truck'); ?>
                                 <select name="id_pemasok" required>
                                     <?php foreach ($pemasok as $p): ?>
-                                        <option value="<?php echo (int) $p['id_pemasok']; ?>"><?php echo e($p['nama_pemasok']); ?></option>
+                                        <option value="<?php echo (int) $p['id_pemasok']; ?>"<?php echo get_teks('pemasok') === (string) $p['id_pemasok'] ? ' selected' : ''; ?>><?php echo e($p['nama_pemasok']); ?></option>
                                     <?php endforeach; ?>
                                 </select>
                             </span>

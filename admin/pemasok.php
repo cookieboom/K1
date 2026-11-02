@@ -1,157 +1,99 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
-require_once __DIR__ . '/../includes/koneksi.php';
-require_once __DIR__ . '/../includes/pemasok.php';
-
+require_once __DIR__ . '/../includes/query.php';
 wajib_peran('pemilik');
-
 $page_title = 'Pemasok';
-$suppliers = get_all_suppliers($pdo);
-
 include __DIR__ . '/../includes/header_admin.php';
+
+$pemasok = ambil_pemasok();
+$dipilih = array_column($pemasok, null, 'id_pemasok')[(int) get_teks('id')] ?? ($pemasok[0] ?? null);
+
+$produk_bulan_ini = [];
+$riwayat_pasokan = [];
 ?>
+            <header class="row between">
+                <h1>Pemasok</h1>
+                <div class="row">
+                    <label class="input"><?php echo ikon('search'); ?><input type="search" id="search-input" placeholder="Cari pemasok..." aria-label="Cari pemasok"></label>
+                    <a class="btn btn--primary" href="pemasok_tambah.php"><?php echo ikon('plus'); ?>Tambah Pemasok</a>
+                </div>
+            </header>
 
-<div class="container-fluid px-4">
-    <h1 class="mt-4">Kelola Pemasok</h1>
-    
-    <!-- Flash Messages -->
-    <?php if (isset($_SESSION['success'])): ?>
-        <div class="alert alert-success alert-dismissible fade show" role="alert">
-            <?= htmlspecialchars($_SESSION['success']); unset($_SESSION['success']); ?>
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-    <?php endif; ?>
+            <div class="split fill">
+                <section class="grid cols--2" data-grid-cari>
+                    <?php foreach ($pemasok as $p): ?>
+                        <?php $aktif = $dipilih && $p['id_pemasok'] === $dipilih['id_pemasok']; ?>
+                        <article class="card card--soft stack kartu-tautan"<?php echo $aktif ? ' aria-current="true"' : ''; ?>>
+                            <div class="row">
+                                <span class="avatar center"><?php echo e(inisial($p['nama_pemasok'])); ?></span>
+                                <div>
+                                    <h4><a href="<?php echo e(url_query(['id' => $p['id_pemasok']])); ?>"><?php echo e($p['nama_pemasok']); ?></a></h4>
+                                    <p class="muted small"><?php echo e(implode(' · ', array_filter([$p['nama_kontak'], $p['no_telp']]))); ?></p>
+                                </div>
+                            </div>
+                            <div class="row wrap">
+                                <?php foreach ($p['kategori_pasokan'] ?? [] as $k): ?>
+                                    <span class="tile small"><?php echo e($k); ?></span>
+                                <?php endforeach; ?>
+                            </div>
+                            <footer class="row between push muted small">
+                                <span class="row"><?php echo ikon('truck', 16); ?>Pasokan terakhir: <?php echo waktu_login($p['pasokan_terakhir'] ?? null, false); ?></span>
+                                <span class="text-primary"><?php echo (int) ($p['transaksi_bulan_ini'] ?? 0); ?>× bulan ini</span>
+                            </footer>
+                        </article>
+                    <?php endforeach; ?>
+                    <p class="muted small" data-kosong-cari<?php echo $pemasok ? ' hidden' : ''; ?>>Belum ada pemasok yang cocok.</p>
+                </section>
 
-    <?php if (isset($_SESSION['error'])): ?>
-        <div class="alert alert-danger alert-dismissible fade show" role="alert">
-            <?= htmlspecialchars($_SESSION['error']); unset($_SESSION['error']); ?>
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-    <?php endif; ?>
+                <?php if ($dipilih): ?>
+                <aside class="card card--soft stack aside">
+                    <div class="row">
+                        <span class="avatar center"><?php echo e(inisial($dipilih['nama_pemasok'])); ?></span>
+                        <div>
+                            <h3><?php echo e($dipilih['nama_pemasok']); ?></h3>
+                            <p class="muted small"><?php echo count($dipilih['kategori_pasokan'] ?? []); ?> kategori produk</p>
+                        </div>
+                    </div>
 
-    <div class="card mb-4">
-        <div class="card-header d-flex justify-content-between align-items-center">
-            <div><i class="fas fa-truck me-1"></i> Daftar Pemasok</div>
-            <!-- Tombol Tambah (Modal Trigger) -->
-            <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modalTambah">
-                <i class="fas fa-plus me-1"></i> Tambah Pemasok
-            </button>
-        </div>
-        <div class="card-body">
-            <table class="table table-bordered table-striped align-middle">
-                <thead>
-                    <tr>
-                        <th>No</th>
-                        <th>Nama Pemasok</th>
-                        <th>Telepon</th>
-                        <th>Email</th>
-                        <th>Alamat</th>
-                        <th>Aksi</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php if (empty($suppliers)): ?>
-                        <tr><td colspan="6" class="text-center">Belum ada data pemasok.</td></tr>
-                    <?php else: ?>
-                        <?php foreach ($suppliers as $index => $row): ?>
-                            <tr>
-                                <td><?= $index + 1 ?></td>
-                                <td><?= htmlspecialchars($row['nama_pemasok']) ?></td>
-                                <td><?= htmlspecialchars($row['telepon'] ?? '-') ?></td>
-                                <td><?= htmlspecialchars($row['email'] ?? '-') ?></td>
-                                <td><?= htmlspecialchars($row['alamat'] ?? '-') ?></td>
-                                <td>
-                                    <!-- Tombol Edit -->
-                                    <button class="btn btn-warning btn-sm me-1" 
-                                            data-bs-toggle="modal" 
-                                            data-bs-target="#modalEdit<?= $row['id'] ?>">
-                                        Edit
-                                    </button>
-                                    <!-- Tombol Hapus -->
-                                    <a href="proses_pemasok.php?action=hapus&id=<?= $row['id'] ?>" 
-                                       class="btn btn-danger btn-sm"
-                                       onclick="return confirm('Apakah Anda yakin ingin menghapus pemasok ini?')">
-                                        Hapus
-                                    </a>
-                                </td>
-                            </tr>
-
-                            <!-- Modal Edit Pemasok -->
-                            <div class="modal fade" id="modalEdit<?= $row['id'] ?>" tabindex="-1">
-                                <div class="modal-dialog">
-                                    <form action="proses_pemasok.php" method="POST" class="modal-content">
-                                        <input type="hidden" name="action" value="edit">
-                                        <input type="hidden" name="id" value="<?= $row['id'] ?>">
-                                        <div class="modal-header">
-                                            <h5 class="modal-title">Edit Pemasok</h5>
-                                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                        </div>
-                                        <div class="modal-body">
-                                            <div class="mb-3">
-                                                <label class="form-label">Nama Pemasok *</label>
-                                                <input type="text" name="nama_pemasok" class="form-control" value="<?= htmlspecialchars($row['nama_pemasok']) ?>" required>
-                                            </div>
-                                            <div class="mb-3">
-                                                <label class="form-label">Telepon</label>
-                                                <input type="text" name="telepon" class="form-control" value="<?= htmlspecialchars($row['telepon']) ?>">
-                                            </div>
-                                            <div class="mb-3">
-                                                <label class="form-label">Email</label>
-                                                <input type="email" name="email" class="form-control" value="<?= htmlspecialchars($row['email']) ?>">
-                                            </div>
-                                            <div class="mb-3">
-                                                <label class="form-label">Alamat</label>
-                                                <textarea name="alamat" class="form-control" rows="3"><?= htmlspecialchars($row['alamat']) ?></textarea>
-                                            </div>
-                                        </div>
-                                        <div class="modal-footer">
-                                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
-                                            <button type="submit" class="btn btn-warning">Simpan Perubahan</button>
-                                        </div>
-                                    </form>
+                    <div class="tile stack">
+                        <?php foreach (['user' => ['Kontak', 'nama_kontak'], 'phone' => ['Telepon', 'no_telp'], 'map-pin' => ['Alamat', 'alamat']] as $ikon => [$label, $kolom]): ?>
+                            <div class="row start">
+                                <span class="muted"><?php echo ikon($ikon); ?></span>
+                                <div>
+                                    <p class="muted small"><?php echo $label; ?></p>
+                                    <p><?php echo e($dipilih[$kolom] ?: '—'); ?></p>
                                 </div>
                             </div>
                         <?php endforeach; ?>
-                    <?php endif; ?>
-                </tbody>
-            </table>
-        </div>
-    </div>
-</div>
+                    </div>
 
-<!-- Modal Tambah Pemasok -->
-<div class="modal fade" id="modalTambah" tabindex="-1">
-    <div class="modal-dialog">
-        <form action="proses_pemasok.php" method="POST" class="modal-content">
-            <input type="hidden" name="action" value="tambah">
-            <div class="modal-header">
-                <h5 class="modal-title">Tambah Pemasok Baru</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <div class="mb-3">
-                    <label class="form-label">Nama Pemasok *</label>
-                    <input type="text" name="nama_pemasok" class="form-control" placeholder="Contoh: PT Sumber Makmur" required>
-                </div>
-                <div class="mb-3">
-                    <label class="form-label">Telepon</label>
-                    <input type="text" name="telepon" class="form-control" placeholder="081234567890">
-                </div>
-                <div class="mb-3">
-                    <label class="form-label">Email</label>
-                    <input type="email" name="email" class="form-control" placeholder="pemasok@email.com">
-                </div>
-                <div class="mb-3">
-                    <label class="form-label">Alamat</label>
-                    <textarea name="alamat" class="form-control" rows="3" placeholder="Alamat lengkap..."></textarea>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
-                <button type="submit" class="btn btn-primary">Simpan</button>
-            </div>
-        </form>
-    </div>
-</div>
+                    <h3>Produk dipasok bulan ini</h3>
+                    <?php foreach ($produk_bulan_ini as $b): ?>
+                        <div class="tile row">
+                            <span class="icon icon--soft center"><?php echo ikon('image', 16); ?></span>
+                            <h4><?php echo e($b['nama_produk']); ?></h4>
+                            <span class="muted small push-left">+<?php echo (int) $b['jumlah'] . ' ' . e(strtolower($b['satuan'])); ?></span>
+                        </div>
+                    <?php endforeach; ?>
+                    <?php if (!$produk_bulan_ini): ?><p class="muted small">Belum ada pasokan bulan ini.</p><?php endif; ?>
 
+                    <h3>Riwayat pasokan</h3>
+                    <?php foreach ($riwayat_pasokan as $r): ?>
+                        <div class="tile row">
+                            <div>
+                                <h4>#<?php echo e($r['no_transaksi']); ?></h4>
+                                <p class="muted small"><?php echo waktu_login($r['tanggal'], false); ?> · <?php echo (int) $r['jml_produk']; ?> produk</p>
+                            </div>
+                            <strong class="text-primary small push-left">+<?php echo (int) $r['total_unit']; ?> unit</strong>
+                        </div>
+                    <?php endforeach; ?>
+                    <?php if (!$riwayat_pasokan): ?><p class="muted small">Belum ada riwayat pasokan.</p><?php endif; ?>
+
+                    <footer class="row push">
+                        <a class="btn fill" href="pemasok_tambah.php?id=<?php echo (int) $dipilih['id_pemasok']; ?>"><?php echo ikon('pencil'); ?>Ubah</a>
+                        <a class="btn btn--primary fill" href="barang_masuk.php?pemasok=<?php echo (int) $dipilih['id_pemasok']; ?>"><?php echo ikon('masuk'); ?>Catat Masuk</a>
+                    </footer>
+                </aside>
+                <?php endif; ?>
+            </div>
 <?php include __DIR__ . '/../includes/footer.php'; ?>

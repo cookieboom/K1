@@ -858,3 +858,28 @@ footer > [data-nav-halaman] {
 .nonaktif .avatar {
     background: var(--soft-hover);
 }
+
+/* Halaman Pemasok */
+.card[aria-current="true"] {
+    outline: 2px solid var(--primary);
+}
+
+.row.wrap {
+    flex-wrap: wrap;
+}
+
+/* Seluruh kartu bisa diklik: tautan di dalamnya direntangkan menutupi kartu */
+.kartu-tautan {
+    position: relative;
+}
+
+.kartu-tautan a::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+}
+
+.kartu-tautan:hover {
+    background: var(--soft-hover);
+}
