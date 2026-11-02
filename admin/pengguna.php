@@ -1,23 +1,99 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/koneksi.php';
 require_once __DIR__ . '/../includes/csrf.php';
 require_once __DIR__ . '/../includes/query.php';
 wajib_peran('pemilik');
 
 const SESI_JAGA = ['pagi' => 'Pagi · 07.00–12.00', 'malam' => 'Malam · 19.00–21.00'];
 
-$id_login = (int) $_SESSION['user_id'];
+// ---- Handler POST (pola PRG): sebelum output apa pun agar redirect aman ----
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_verify();
+    $aksi = $_POST['aksi'] ?? '';
+    $balik = url_query(['tambah' => null, 'ubah' => null, 'reset' => null]);
+    $id_post = (int) ($_POST['id_user'] ?? 0);
 
-// "Hari ini 07:02", "Kemarin 19:01", atau "12 Sep 2026".
-function waktu_login($waktu)
-{
-    if (!$waktu) return 'Belum pernah';
-    $t = strtotime($waktu);
-    if (date('Y-m-d', $t) === date('Y-m-d')) return 'Hari ini ' . date('H:i', $t);
-    if (date('Y-m-d', $t) === date('Y-m-d', strtotime('-1 day'))) return 'Kemarin ' . date('H:i', $t);
-    $bulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-    return date('j', $t) . ' ' . $bulan[date('n', $t) - 1] . ' ' . date('Y', $t);
+    try {
+        if ($aksi === 'aktif') {
+            if ($id_post === (int) $_SESSION['user_id']) {
+                $_SESSION['flash'] = 'Anda tidak dapat menonaktifkan akun sendiri yang sedang digunakan.';
+            } else {
+                $u = array_column(ambil_pengguna(), null, 'id_user')[$id_post] ?? null;
+                if ($u && toggle_status_pengguna($id_post, !filter_var($u['is_aktif'], FILTER_VALIDATE_BOOLEAN))) {
+                    $aktif_lama = filter_var($u['is_aktif'], FILTER_VALIDATE_BOOLEAN);
+                    $_SESSION['flash'] = 'Akun ' . $u['nama'] . ($aktif_lama ? ' dinonaktifkan.' : ' diaktifkan.');
+                    $_SESSION['flash_ok'] = true;
+                } else {
+                    $_SESSION['flash'] = 'Pengguna tidak ditemukan.';
+                }
+            }
+        } elseif ($aksi === 'tambah') {
+            $nama = trim($_POST['nama'] ?? '');
+            $username = trim($_POST['username'] ?? '');
+            $password = $_POST['password'] ?? '';
+            $sesi = $_POST['sesi_jaga'] ?? '';
+            $salah = [];
+            if ($nama === '') $salah[] = 'Nama wajib diisi.';
+            if (!preg_match('/^[A-Za-z0-9._]{3,50}$/', $username)) $salah[] = 'Username 3–50 karakter: huruf, angka, titik, atau garis bawah.';
+            if (strlen($password) < 8) $salah[] = 'Password minimal 8 karakter.';
+            if (!isset(SESI_JAGA[$sesi])) $salah[] = 'Sesi jaga tidak valid.';
+            if (!$salah && username_sudah_dipakai($username)) $salah[] = 'Username @' . $username . ' sudah dipakai.';
+            if ($salah) {
+                $_SESSION['flash'] = implode(' ', $salah);
+                $balik = url_query(['tambah' => 1, 'ubah' => null, 'reset' => null]);
+            } else {
+                tambah_pengguna($nama, $username, $password, 'penjaga', $sesi);
+                $_SESSION['flash'] = 'Akun ' . $nama . ' (@' . $username . ') tersimpan.';
+                $_SESSION['flash_ok'] = true;
+            }
+        } elseif ($aksi === 'ubah') {
+            $target = array_column(ambil_pengguna(), null, 'id_user')[$id_post] ?? null;
+            if (!$target) {
+                $_SESSION['flash'] = 'Pengguna tidak ditemukan.';
+            } else {
+                $nama = trim($_POST['nama'] ?? '');
+                $username = trim($_POST['username'] ?? '');
+                $sesi = $target['role'] === 'penjaga' ? ($_POST['sesi_jaga'] ?? '') : null;
+                $salah = [];
+                if ($nama === '') $salah[] = 'Nama wajib diisi.';
+                if (!preg_match('/^[A-Za-z0-9._]{3,50}$/', $username)) $salah[] = 'Username 3–50 karakter: huruf, angka, titik, atau garis bawah.';
+                if ($target['role'] === 'penjaga' && !isset(SESI_JAGA[$sesi])) $salah[] = 'Sesi jaga tidak valid.';
+                if (!$salah && username_sudah_dipakai($username, $id_post)) $salah[] = 'Username @' . $username . ' sudah dipakai.';
+                if ($salah) {
+                    $_SESSION['flash'] = implode(' ', $salah);
+                    $balik = url_query(['ubah' => $id_post, 'tambah' => null, 'reset' => null]);
+                } else {
+                    ubah_pengguna($id_post, $nama, $username, $target['role'] === 'penjaga' ? $sesi : null);
+                    $_SESSION['flash'] = 'Profil ' . $nama . ' diperbarui.';
+                    $_SESSION['flash_ok'] = true;
+                }
+            }
+        } elseif ($aksi === 'reset') {
+            $password = $_POST['password'] ?? '';
+            if (strlen($password) < 8) {
+                $_SESSION['flash'] = 'Password minimal 8 karakter.';
+                $balik = url_query(['reset' => $id_post, 'tambah' => null, 'ubah' => null]);
+            } else {
+                ubah_password_pengguna($id_post, $password);
+                $_SESSION['flash'] = 'Password berhasil diubah.';
+                $_SESSION['flash_ok'] = true;
+            }
+        }
+    } catch (PDOException $e) {
+        // 23505: pelanggaran unik username yang lolos validasi awal.
+        $_SESSION['flash'] = $e->getCode() === '23505' ? 'Username sudah dipakai pengguna lain.' : 'Terjadi kesalahan basis data. Coba lagi.';
+        if ($aksi === 'ubah' || $aksi === 'reset') {
+            $balik = url_query([$aksi => $id_post, 'tambah' => null, $aksi === 'ubah' ? 'reset' : 'ubah' => null]);
+        } elseif ($aksi === 'tambah') {
+            $balik = url_query(['tambah' => 1, 'ubah' => null, 'reset' => null]);
+        }
+    }
+    header('Location: ' . $balik);
+    exit;
 }
+
+$id_login = (int) $_SESSION['user_id'];
 
 $page_title = 'Pengguna';
 include __DIR__ . '/../includes/header_admin.php';

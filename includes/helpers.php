@@ -42,6 +42,19 @@ function inisial($nama)
     return strtoupper(implode('', array_map(fn($k) => $k[0], array_slice(preg_split('/\s+/', trim((string) $nama), -1, PREG_SPLIT_NO_EMPTY), 0, 2))));
 }
 
+// "Hari ini 07:02", "Kemarin 19:01", atau "12 Sep 2026".
+// $jam = false untuk format tanggal saja ("12 Sep 2026").
+function waktu_login($waktu, $jam = true)
+{
+    if (!$waktu) return 'Belum pernah';
+    $t = strtotime($waktu);
+    $pukul = $jam ? ' ' . date('H:i', $t) : '';
+    if (date('Y-m-d', $t) === date('Y-m-d')) return 'Hari ini' . $pukul;
+    if (date('Y-m-d', $t) === date('Y-m-d', strtotime('-1 day'))) return 'Kemarin' . $pukul;
+    $bulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    return date('j', $t) . ' ' . $bulan[date('n', $t) - 1] . ' ' . date('Y', $t);
+}
+
 function ikon($nama, $ukuran = 18)
 {
     $svg = file_get_contents(__DIR__ . '/../assets/component/' . $nama . '.svg');

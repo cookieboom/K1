@@ -60,6 +60,60 @@ function ambil_pengguna(): array
     )->fetchAll();
 }
 
+// ---- Pengguna: tambah/ubah/reset password/toggle status ----
+
+function username_sudah_dipakai(string $username, ?int $abaikan_id = null): bool
+{
+    global $pdo;
+    $stmt = $pdo->prepare(
+        'SELECT 1 FROM users
+          WHERE username = ?
+            AND (?::int IS NULL OR id_user <> ?::int)
+          LIMIT 1'
+    );
+    $stmt->execute([$username, $abaikan_id, $abaikan_id]);
+    return (bool) $stmt->fetch();
+}
+
+function tambah_pengguna(string $nama, string $username, string $password, string $role, ?string $sesi_jaga): bool
+{
+    global $pdo;
+    $stmt = $pdo->prepare(
+        'INSERT INTO users (nama, username, password, role, sesi_jaga, is_aktif)
+         VALUES (?, ?, ?, ?, ?, TRUE)'
+    );
+    return $stmt->execute([
+        $nama, $username,
+        password_hash($password, PASSWORD_DEFAULT),
+        $role, $sesi_jaga,
+    ]);
+}
+
+function ubah_pengguna(int $id_user, string $nama, string $username, ?string $sesi_jaga): bool
+{
+    global $pdo;
+    $stmt = $pdo->prepare(
+        'UPDATE users
+            SET nama = ?, username = ?, sesi_jaga = ?
+          WHERE id_user = ?'
+    );
+    return $stmt->execute([$nama, $username, $sesi_jaga, $id_user]);
+}
+
+function ubah_password_pengguna(int $id_user, string $password): bool
+{
+    global $pdo;
+    $stmt = $pdo->prepare('UPDATE users SET password = ? WHERE id_user = ?');
+    return $stmt->execute([password_hash($password, PASSWORD_DEFAULT), $id_user]);
+}
+
+function toggle_status_pengguna(int $id_user, bool $status): bool
+{
+    global $pdo;
+    $stmt = $pdo->prepare('UPDATE users SET is_aktif = ? WHERE id_user = ?');
+    return $stmt->execute([$status, $id_user]);
+}
+
 // Riwayat stock opname dikelompokkan per nomor SO. Hanya produk yang
 // selisih yang punya baris mutasi, jadi jml_item = item yang disesuaikan.
 function riwayat_opname(int $batas = 10): array
