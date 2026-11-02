@@ -37,6 +37,11 @@ function rupiah($n)
     return 'Rp' . number_format($n, 0, ',', '.');
 }
 
+function inisial($nama)
+{
+    return strtoupper(implode('', array_map(fn($k) => $k[0], array_slice(preg_split('/\s+/', trim((string) $nama), -1, PREG_SPLIT_NO_EMPTY), 0, 2))));
+}
+
 function ikon($nama, $ukuran = 18)
 {
     $svg = file_get_contents(__DIR__ . '/../assets/component/' . $nama . '.svg');

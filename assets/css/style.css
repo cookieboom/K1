@@ -1008,3 +1008,60 @@ footer > [data-nav-halaman] {
 .split:has([data-mutasi]) > .aside {
     flex-basis: 300px;
 }
+
+/* Halaman Pengguna */
+.badge {
+    padding: 4px 12px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--primary);
+    background: #EEEBFE;
+    border-radius: 20px;
+}
+
+.badge--dark {
+    color: #FFFFFF;
+    background: var(--dark);
+}
+
+.switch {
+    width: 36px;
+    height: 20px;
+    padding: 2px;
+    background: var(--soft-hover);
+    border: none;
+    border-radius: 999px;
+    cursor: pointer;
+}
+
+.switch::after {
+    content: "";
+    display: block;
+    width: 16px;
+    height: 16px;
+    background: #FFFFFF;
+    border-radius: 50%;
+    transition: transform 0.15s;
+}
+
+.switch[aria-pressed="true"] {
+    background: var(--primary);
+}
+
+.switch[aria-pressed="true"]::after {
+    transform: translateX(16px);
+}
+
+.switch:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+.nonaktif td,
+.nonaktif h4 {
+    color: var(--muted);
+}
+
+.nonaktif .avatar {
+    background: var(--soft-hover);
+}

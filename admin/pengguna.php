@@ -1,190 +1,150 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
-require_once __DIR__ . '/../includes/koneksi.php';
+require_once __DIR__ . '/../includes/csrf.php';
 require_once __DIR__ . '/../includes/pengguna.php';
-
 wajib_peran('pemilik');
 
+$id_login = (int) $_SESSION['user_id'];
+
+// "Hari ini 07:02", "Kemarin 19:01", atau "12 Sep 2026".
+function waktu_login($waktu)
+{
+    if (!$waktu) return 'Belum pernah';
+    $t = strtotime($waktu);
+    if (date('Y-m-d', $t) === date('Y-m-d')) return 'Hari ini ' . date('H:i', $t);
+    if (date('Y-m-d', $t) === date('Y-m-d', strtotime('-1 day'))) return 'Kemarin ' . date('H:i', $t);
+    $bulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    return date('j', $t) . ' ' . $bulan[date('n', $t) - 1] . ' ' . date('Y', $t);
+}
+
 $page_title = 'Pengguna';
-$users = get_all_users($pdo);
-
 include __DIR__ . '/../includes/header_admin.php';
+
+$pengguna = ambil_pengguna();
+$tab = ['' => 'Semua', 'pemilik' => 'Admin', 'penjaga' => 'Penjaga'];
+$peran = isset($tab[get_teks('peran')]) ? get_teks('peran') : '';
+$jumlah = array_count_values(array_column($pengguna, 'role')) + ['pemilik' => 0, 'penjaga' => 0, '' => count($pengguna)];
+$daftar = array_filter($pengguna, fn($u) => $peran === '' || $u['role'] === $peran);
+
+// Panel kanan: ?tambah=1, ?ubah=id atau ?reset=id; tanpa itu panel ditutup.
+$target = array_column($pengguna, null, 'id_user')[(int) (get_teks('ubah') ?: get_teks('reset'))] ?? null;
+$mode = $target ? (get_teks('reset') !== '' ? 'reset' : 'ubah') : (get_teks('tambah') !== '' ? 'tambah' : null);
 ?>
+            <header class="row between">
+                <h1>Pengguna</h1>
+                <a class="btn btn--primary" href="<?php echo e(url_query(['tambah' => 1, 'ubah' => null, 'reset' => null])); ?>"><?php echo ikon('plus'); ?>Tambah Penjaga</a>
+            </header>
 
-<div class="container-fluid px-4">
-    <h1 class="mt-4">Kelola Pengguna</h1>
-
-    <!-- Flash Messages -->
-    <?php if (isset($_SESSION['success'])): ?>
-        <div class="alert alert-success alert-dismissible fade show" role="alert">
-            <?= htmlspecialchars($_SESSION['success']); unset($_SESSION['success']); ?>
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-    <?php endif; ?>
-
-    <?php if (isset($_SESSION['error'])): ?>
-        <div class="alert alert-danger alert-dismissible fade show" role="alert">
-            <?= htmlspecialchars($_SESSION['error']); unset($_SESSION['error']); ?>
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-    <?php endif; ?>
-
-    <div class="card mb-4">
-        <div class="card-header d-flex justify-content-between align-items-center">
-            <div><i class="fas fa-users me-1"></i> Daftar Pengguna System</div>
-            <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modalTambah">
-                <i class="fas fa-user-plus me-1"></i> Tambah Pengguna
-            </button>
-        </div>
-        <div class="card-body">
-            <table class="table table-bordered table-striped align-middle">
-                <thead>
-                    <tr>
-                        <th>No</th>
-                        <th>Username</th>
-                        <th>Nama Lengkap</th>
-                        <th>Peran (Role)</th>
-                        <th>Tanggal Dibuat</th>
-                        <th>Aksi</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php if (empty($users)): ?>
-                        <tr><td colspan="6" class="text-center">Belum ada data pengguna.</td></tr>
-                    <?php else: ?>
-                        <?php foreach ($users as $index => $row): ?>
-                            <tr>
-                                <td><?= $index + 1 ?></td>
-                                <td><code><?= htmlspecialchars($row['username']) ?></code></td>
-                                <td><?= htmlspecialchars($row['nama_lengkap']) ?></td>
-                                <td>
-                                    <span class="badge bg-<?= $row['peran'] === 'pemilik' ? 'danger' : 'success' ?>">
-                                        <?= ucfirst($row['peran']) ?>
-                                    </span>
-                                </td>
-                                <td><?= date('d-m-Y H:i', strtotime($row['created_at'])) ?></td>
-                                <td>
-                                    <!-- Edit Profile -->
-                                    <button class="btn btn-warning btn-sm" data-bs-toggle="modal" data-bs-target="#modalEdit<?= $row['id'] ?>">
-                                        Edit
-                                    </button>
-                                    <!-- Ganti Password -->
-                                    <button class="btn btn-info btn-sm text-white" data-bs-toggle="modal" data-bs-target="#modalPass<?= $row['id'] ?>">
-                                        Password
-                                    </button>
-                                    <!-- Hapus (Sembunyikan jika akun diri sendiri) -->
-                                    <?php if ($row['id'] != $_SESSION['user_id']): ?>
-                                        <a href="proses_pengguna.php?action=hapus&id=<?= $row['id'] ?>" 
-                                           class="btn btn-danger btn-sm" 
-                                           onclick="return confirm('Apakah Anda yakin ingin menghapus pengguna ini?')">
-                                            Hapus
-                                        </a>
-                                    <?php endif; ?>
-                                </td>
-                            </tr>
-
-                            <!-- Modal Edit Pengguna -->
-                            <div class="modal fade" id="modalEdit<?= $row['id'] ?>" tabindex="-1">
-                                <div class="modal-dialog">
-                                    <form action="proses_pengguna.php" method="POST" class="modal-content">
-                                        <input type="hidden" name="action" value="edit">
-                                        <input type="hidden" name="id" value="<?= $row['id'] ?>">
-                                        <div class="modal-header">
-                                            <h5 class="modal-title">Edit Pengguna</h5>
-                                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                        </div>
-                                        <div class="modal-body">
-                                            <div class="mb-3">
-                                                <label class="form-label">Username</label>
-                                                <input type="text" class="form-control" value="<?= htmlspecialchars($row['username']) ?>" disabled>
-                                            </div>
-                                            <div class="mb-3">
-                                                <label class="form-label">Nama Lengkap *</label>
-                                                <input type="text" name="nama_lengkap" class="form-control" value="<?= htmlspecialchars($row['nama_lengkap']) ?>" required>
-                                            </div>
-                                            <div class="mb-3">
-                                                <label class="form-label">Peran (Role) *</label>
-                                                <select name="peran" class="form-select" required>
-                                                    <option value="kasir" <?= $row['peran'] === 'kasir' ? 'selected' : '' ?>>Kasir</option>
-                                                    <option value="pemilik" <?= $row['peran'] === 'pemilik' ? 'selected' : '' ?>>Pemilik</option>
-                                                </select>
-                                            </div>
-                                        </div>
-                                        <div class="modal-footer">
-                                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
-                                            <button type="submit" class="btn btn-warning">Simpan Perubahan</button>
-                                        </div>
-                                    </form>
-                                </div>
-                            </div>
-
-                            <!-- Modal Ganti Password -->
-                            <div class="modal fade" id="modalPass<?= $row['id'] ?>" tabindex="-1">
-                                <div class="modal-dialog">
-                                    <form action="proses_pengguna.php" method="POST" class="modal-content">
-                                        <input type="hidden" name="action" value="ganti_password">
-                                        <input type="hidden" name="id" value="<?= $row['id'] ?>">
-                                        <div class="modal-header">
-                                            <h5 class="modal-title">Ubah Password - <?= htmlspecialchars($row['username']) ?></h5>
-                                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                        </div>
-                                        <div class="modal-body">
-                                            <div class="mb-3">
-                                                <label class="form-label">Password Baru *</label>
-                                                <input type="password" name="new_password" class="form-control" placeholder="Minimal 6 karakter" required minlength="6">
-                                            </div>
-                                        </div>
-                                        <div class="modal-footer">
-                                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
-                                            <button type="submit" class="btn btn-info text-white">Ubah Password</button>
-                                        </div>
-                                    </form>
-                                </div>
-                            </div>
+            <div class="split fill">
+                <section class="stack">
+                    <nav class="row" aria-label="Peran">
+                        <?php foreach ($tab as $kunci => $label): ?>
+                            <a class="chip<?php echo $kunci === $peran ? ' active' : ''; ?>" href="<?php echo e(url_query(['peran' => $kunci])); ?>"<?php echo $kunci === $peran ? ' aria-current="page"' : ''; ?>><?php echo $label . ' (' . $jumlah[$kunci] . ')'; ?></a>
                         <?php endforeach; ?>
-                    <?php endif; ?>
-                </tbody>
-            </table>
-        </div>
-    </div>
-</div>
+                    </nav>
 
-<!-- Modal Tambah Pengguna -->
-<div class="modal fade" id="modalTambah" tabindex="-1">
-    <div class="modal-dialog">
-        <form action="proses_pengguna.php" method="POST" class="modal-content">
-            <input type="hidden" name="action" value="tambah">
-            <div class="modal-header">
-                <h5 class="modal-title">Tambah Pengguna Baru</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <div class="mb-3">
-                    <label class="form-label">Username *</label>
-                    <input type="text" name="username" class="form-control" placeholder="Contoh: kasir1" required>
-                </div>
-                <div class="mb-3">
-                    <label class="form-label">Password *</label>
-                    <input type="password" name="password" class="form-control" placeholder="Minimal 6 karakter" required minlength="6">
-                </div>
-                <div class="mb-3">
-                    <label class="form-label">Nama Lengkap *</label>
-                    <input type="text" name="nama_lengkap" class="form-control" placeholder="Contoh: Budi Santoso" required>
-                </div>
-                <div class="mb-3">
-                    <label class="form-label">Peran (Role) *</label>
-                    <select name="peran" class="form-select" required>
-                        <option value="kasir">Kasir</option>
-                        <option value="pemilik">Pemilik</option>
-                    </select>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
-                <button type="submit" class="btn btn-primary">Simpan</button>
-            </div>
-        </form>
-    </div>
-</div>
+                    <div class="card card--soft stack fill">
+                        <div class="scroll">
+                        <table class="table">
+                            <thead>
+                                <tr><th>Nama</th><th>Peran</th><th>Sesi jaga</th><th>Login terakhir</th><th>Aktif</th><th>Aksi</th></tr>
+                            </thead>
+                            <tbody>
+                                <?php if (!$daftar): ?>
+                                    <tr><td colspan="6" class="muted text-center">Belum ada pengguna.</td></tr>
+                                <?php endif; ?>
+                                <?php foreach ($daftar as $u): ?>
+                                    <?php $aktif = filter_var($u['is_aktif'], FILTER_VALIDATE_BOOLEAN); ?>
+                                    <tr<?php echo $aktif ? '' : ' class="nonaktif"'; ?>>
+                                        <td>
+                                            <div class="row">
+                                                <span class="avatar center"><?php echo e(inisial($u['nama'])); ?></span>
+                                                <div>
+                                                    <h4><?php echo e($u['nama']); ?></h4>
+                                                    <p class="muted small">@<?php echo e($u['username']); ?></p>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <?php if ($u['role'] === 'pemilik'): ?>
+                                                <span class="badge badge--dark">Admin</span>
+                                            <?php else: ?>
+                                                <span class="badge">Penjaga</span>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td><?php echo $u['sesi_jaga'] ? e(ucfirst($u['sesi_jaga'])) : 'Semua sesi'; ?></td>
+                                        <td class="muted small"><?php echo waktu_login($u['last_login']); ?></td>
+                                        <td>
+                                            <form action="" method="post">
+                                                <?php echo csrf_field(); ?>
+                                                <input type="hidden" name="aksi" value="aktif">
+                                                <input type="hidden" name="id_user" value="<?php echo (int) $u['id_user']; ?>">
+                                                <button class="switch" type="submit" aria-pressed="<?php echo $aktif ? 'true' : 'false'; ?>" aria-label="<?php echo ($aktif ? 'Nonaktifkan ' : 'Aktifkan ') . e($u['nama']); ?>"<?php echo (int) $u['id_user'] === $id_login ? ' disabled' : ''; ?>></button>
+                                            </form>
+                                        </td>
+                                        <td>
+                                            <div class="row">
+                                                <a class="btn btn--icon" href="<?php echo e(url_query(['ubah' => $u['id_user'], 'reset' => null, 'tambah' => null])); ?>" aria-label="Ubah <?php echo e($u['nama']); ?>"><?php echo ikon('pencil', 16); ?></a>
+                                                <a class="btn btn--icon" href="<?php echo e(url_query(['reset' => $u['id_user'], 'ubah' => null, 'tambah' => null])); ?>" aria-label="Reset password <?php echo e($u['nama']); ?>"><?php echo ikon('lock', 16); ?></a>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                        </div>
 
+                        <p class="row muted small push"><?php echo ikon('lock', 14); ?>Ikon gembok untuk reset password. Akun nonaktif tidak bisa login, tetapi riwayat catatannya tetap tersimpan.</p>
+                    </div>
+                </section>
+
+                <?php if ($mode): ?>
+                <form class="card card--soft stack aside" action="" method="post">
+                    <?php echo csrf_field(); ?>
+                    <input type="hidden" name="aksi" value="<?php echo $mode; ?>">
+                    <?php if ($target): ?><input type="hidden" name="id_user" value="<?php echo (int) $target['id_user']; ?>"><?php endif; ?>
+
+                    <header class="row between">
+                        <div>
+                            <h3><?php echo ['tambah' => 'Tambah Penjaga Toko', 'ubah' => 'Ubah Profil', 'reset' => 'Reset Password'][$mode]; ?></h3>
+                            <p class="muted small"><?php echo $mode === 'tambah' ? 'Akun baru langsung bisa dipakai login.' : e($target['nama']) . ' · @' . e($target['username']); ?></p>
+                        </div>
+                        <a class="btn btn--icon" href="<?php echo e(url_query(['tambah' => null, 'ubah' => null, 'reset' => null])); ?>" aria-label="Tutup"><?php echo ikon('x'); ?></a>
+                    </header>
+
+                    <div class="cols">
+                        <?php if ($mode !== 'reset'): ?>
+                            <label>Nama lengkap
+                                <span class="input"><?php echo ikon('user'); ?><input type="text" name="nama" value="<?php echo e($target['nama'] ?? ''); ?>" placeholder="Contoh: Dewi Lestari" maxlength="255" required></span>
+                            </label>
+                            <label>Username
+                                <span class="input"><input type="text" name="username" value="<?php echo e($target['username'] ?? ''); ?>" pattern="[A-Za-z0-9._]{3,50}" title="3–50 karakter: huruf, angka, titik, atau garis bawah" autocomplete="off" required></span>
+                            </label>
+                        <?php endif; ?>
+                        <?php if ($mode !== 'ubah'): ?>
+                            <label><?php echo $mode === 'reset' ? 'Password baru' : 'Password'; ?>
+                                <span class="input"><?php echo ikon('lock'); ?><input type="password" name="password" minlength="8" autocomplete="new-password" required></span>
+                                <span class="muted small">Minimal 8 karakter.</span>
+                            </label>
+                        <?php endif; ?>
+                        <?php if ($mode !== 'reset' && ($target['role'] ?? 'penjaga') === 'penjaga'): ?>
+                            <label>Sesi jaga
+                                <span class="input"><?php echo ikon('clock'); ?>
+                                    <select name="sesi_jaga" required>
+                                        <?php foreach (SESI_JAGA as $kunci => $label): ?>
+                                            <option value="<?php echo $kunci; ?>"<?php echo ($target['sesi_jaga'] ?? '') === $kunci ? ' selected' : ''; ?>><?php echo $label; ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </span>
+                            </label>
+                        <?php endif; ?>
+                    </div>
+
+                    <footer class="row push">
+                        <a class="btn fill" href="<?php echo e(url_query(['tambah' => null, 'ubah' => null, 'reset' => null])); ?>">Batal</a>
+                        <button class="btn btn--primary fill" type="submit"><?php echo ikon('check'); ?><?php echo $mode === 'tambah' ? 'Simpan Akun' : 'Simpan'; ?></button>
+                    </footer>
+                </form>
+                <?php endif; ?>
+            </div>
 <?php include __DIR__ . '/../includes/footer.php'; ?>

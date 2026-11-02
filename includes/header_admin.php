@@ -31,7 +31,7 @@ $label_peran = ['pemilik' => 'Pemilik Toko', 'penjaga' => 'Penjaga Toko'][peran_
 $flash = $_SESSION['flash'] ?? null;
 $flash_ok = !empty($_SESSION['flash_ok']);
 unset($_SESSION['flash'], $_SESSION['flash_ok']);
-$inisial = strtoupper(implode('', array_map(fn($k) => $k[0], array_slice(preg_split('/\s+/', trim($nama), -1, PREG_SPLIT_NO_EMPTY), 0, 2))));
+$inisial = inisial($nama);
 ?>
 <!DOCTYPE html>
 <html lang="id">
