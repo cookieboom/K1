@@ -234,3 +234,13 @@ navToggle?.addEventListener('click', () => {
     const terbuka = navToggle.closest('.sidebar').classList.toggle('nav-open');
     navToggle.setAttribute('aria-expanded', terbuka);
 });
+
+// Filter laporan langsung diterapkan saat pilihan berubah; rentang tanggal
+// menunggu tombol ✓ supaya halaman tidak dimuat ulang dua kali.
+document.querySelectorAll('[data-kirim-otomatis]').forEach((form) => {
+    form.addEventListener('change', (e) => {
+        if (e.target.type !== 'date') form.submit();
+    });
+});
+
+document.querySelector('[data-cetak]')?.addEventListener('click', () => window.print());
