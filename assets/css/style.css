@@ -958,3 +958,9 @@ main .card--ringkas {
     width: 32px;
     height: 32px;
 }
+
+/* Katalog: kartu di luar layar tidak di-layout/paint sampai mendekati layar */
+[data-katalog] > article {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 360px;
+}

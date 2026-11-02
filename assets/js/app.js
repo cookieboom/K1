@@ -244,3 +244,47 @@ document.querySelectorAll('[data-kirim-otomatis]').forEach((form) => {
 });
 
 document.querySelector('[data-cetak]')?.addEventListener('click', () => window.print());
+
+// Katalog: halaman berikutnya dimuat saat penanda di bawah grid mendekati
+// layar. Tanpa JavaScript, tombol "Muat lebih banyak" tetap jadi tautan biasa.
+const penanda = document.querySelector('[data-muat-lagi]');
+if (penanda) {
+    const grid = document.querySelector('[data-katalog]');
+    const tombol = penanda.querySelector('a');
+    const total = Number(penanda.dataset.total);
+    const url = new URL(penanda.dataset.muatLagi, location.href);
+    let memuat = false;
+
+    const muat = async () => {
+        if (memuat) return;
+        memuat = true;
+        tombol.textContent = 'Memuat...';
+        try {
+            const res = await fetch(url);
+            if (!res.ok) throw new Error(res.status);
+            grid.insertAdjacentHTML('beforeend', await res.text());
+            const berikut = Number(url.searchParams.get('page')) + 1;
+            if (berikut > total) {
+                pengamat.disconnect();
+                penanda.innerHTML = '<p class="muted small">Semua barang sudah ditampilkan.</p>';
+                return;
+            }
+            url.searchParams.set('page', berikut);
+            tombol.textContent = 'Muat lebih banyak';
+            // Amati ulang: di layar tinggi penanda bisa masih terlihat setelah kartu ditambahkan.
+            pengamat.unobserve(penanda);
+            pengamat.observe(penanda);
+        } catch {
+            tombol.textContent = 'Gagal memuat, coba lagi';
+        } finally {
+            memuat = false;
+        }
+    };
+
+    const pengamat = new IntersectionObserver(([entri]) => entri.isIntersecting && muat(), { rootMargin: '600px' });
+    pengamat.observe(penanda);
+    tombol.addEventListener('click', (e) => {
+        e.preventDefault();
+        muat();
+    });
+}
