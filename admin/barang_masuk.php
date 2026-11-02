@@ -99,7 +99,6 @@ $sesi_ini = mutasi_terakhir('masuk', 100);
                                         </div>
                                     </td>
                                     <td><strong data-hasil><?php echo (int) $p['stok']; ?></strong> <span class="text-primary small" data-selisih>+0</span></td>
-                                    <td><button class="btn btn--icon" type="button" data-hapus-baris aria-label="Hapus baris"><?php echo ikon('trash', 16); ?></button></td>
                                 </tr>
                             <?php endforeach; ?>
                         </tbody>

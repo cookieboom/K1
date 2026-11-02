@@ -108,7 +108,6 @@ $alasan = ['Terjual', 'Kedaluwarsa', 'Rusak'];
                                         <strong data-hasil class="<?php echo $stok <= 0 ? 'text-danger' : ''; ?>"><?php echo $stok; ?></strong>
                                         <p class="muted small">min <?php echo (int) $p['stok_minimum']; ?></p>
                                     </td>
-                                    <td><button class="btn btn--icon" type="button" data-hapus-baris aria-label="Hapus baris"><?php echo ikon('trash', 16); ?></button></td>
                                 </tr>
                             <?php endforeach; ?>
                         </tbody>

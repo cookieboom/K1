@@ -207,12 +207,14 @@ include __DIR__ . '/../includes/header_admin.php';
                 <a class="btn btn--icon" href="produk.php" aria-label="Tutup"><?php echo ikon('x'); ?></a>
             </header>
 
-            <form class="split fill" action="" method="post" enctype="multipart/form-data">
+            <form class="card card--soft stack fill" action="" method="post" enctype="multipart/form-data">
                 <?php echo csrf_field(); ?>
-                <section class="card card--soft stack">
-                    <?php foreach ($galat as $pesan): ?>
-                        <p class="alert" role="alert"><?php echo e($pesan); ?></p>
-                    <?php endforeach; ?>
+                <?php foreach ($galat as $pesan): ?>
+                    <p class="alert" role="alert"><?php echo e($pesan); ?></p>
+                <?php endforeach; ?>
+
+                <div class="split">
+                <section class="stack">
 
                     <div>
                         <h3>Informasi produk</h3>
@@ -276,17 +278,9 @@ include __DIR__ . '/../includes/header_admin.php';
                             <span class="input"><input type="number" name="stok_min" value="<?php echo e($nilai['stok_min']); ?>" min="0" required></span>
                         </label>
                     </div>
-
-                    <footer class="row between push">
-                        <p class="row muted small"><?php echo ikon('alert', 16); ?><?php echo $lama ? 'Stok tidak dapat diubah dari halaman ini.' : 'Kode dan stok awal tidak bisa diubah setelah disimpan; koreksi stok lewat Stock Opname.'; ?></p>
-                        <div class="row">
-                            <a class="btn" href="produk.php">Batal</a>
-                            <button class="btn btn--primary" type="submit"><?php echo ikon('check'); ?><?php echo $lama ? 'Simpan Perubahan' : 'Simpan Produk'; ?></button>
-                        </div>
-                    </footer>
                 </section>
 
-                <aside class="card card--soft stack aside">
+                <section class="stack aside">
                     <div>
                         <h3>Foto produk</h3>
                         <p class="muted small">Tampil di katalog pembeli dan data produk.</p>
@@ -297,10 +291,19 @@ include __DIR__ . '/../includes/header_admin.php';
                         <span data-info-file><?php echo $ada_foto_lama ? 'Foto saat ini · pilih berkas untuk mengganti' : 'Klik untuk memilih foto<br><span class="muted small">JPG atau PNG, maks. 2 MB</span>'; ?></span>
                         <input type="file" name="foto" accept="image/jpeg,image/png">
                     </label>
-                    <ul class="muted small push">
+                    <ul class="muted small">
                         <li>• Gunakan foto kemasan asli dengan latar polos.</li>
                         <li>• Rasio 1:1 agar rapi di kartu katalog.</li>
                     </ul>
-                </aside>
+                </section>
+                </div>
+
+                <footer class="row between push">
+                    <p class="row muted small"><?php echo ikon('alert', 16); ?><?php echo $lama ? 'Stok tidak dapat diubah dari halaman ini.' : 'Kode dan stok awal tidak bisa diubah setelah disimpan; koreksi stok lewat Stock Opname.'; ?></p>
+                    <div class="row push-left">
+                        <a class="btn" href="produk.php">Batal</a>
+                        <button class="btn btn--primary" type="submit"><?php echo ikon('check'); ?><?php echo $lama ? 'Simpan Perubahan' : 'Simpan Produk'; ?></button>
+                    </div>
+                </footer>
             </form>
 <?php include __DIR__ . '/../includes/footer.php'; ?>
