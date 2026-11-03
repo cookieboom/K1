@@ -224,11 +224,10 @@ function saring_mutasi(array &$syarat, array &$nilai, array $filter): void
 }
 
 // Stok awal = stok_sesudah mutasi terakhir tiap produk sebelum $dari (0 bila
-// belum pernah bergerak), disaring per kategori saja — posisi stok tidak
-// bergantung pada jenis mutasi maupun pencatat. Stok akhir = stok awal +
-// masuk − keluar + selisih opname, jadi hanya sebanding bila filter jenis
-// kosong/'masuk'+'keluar'+'opname' semua. Nominal memakai harga beli/jual saat
-// ini karena harga per transaksi tidak disimpan di mutasi_stok.
+// belum pernah bergerak); stok akhir = stok_sesudah mutasi terakhir s.d.
+// $sampai. Keduanya posisi stok sungguhan, jadi tidak terpengaruh filter jenis
+// maupun pencatat — hanya kategori yang relevan. Nominal memakai harga
+// beli/jual saat ini karena harga per transaksi tidak disimpan di mutasi_stok.
 function ambil_rekap_mutasi(string $dari, string $sampai, array $filter = []): array
 {
     global $pdo;
@@ -254,21 +253,26 @@ function ambil_rekap_mutasi(string $dari, string $sampai, array $filter = []): a
     $stmt->execute($nilai);
     $rekap = $stmt->fetch();
 
-    $awal = $pdo->prepare(
+    // Posisi stok (awal & akhir) hanya bergantung pada kategori, bukan jenis
+    // mutasi atau pencatat: filter keduanya sengaja tidak diteruskan.
+    $posisi = fn(string $syaratTanggal) => $pdo->prepare(
         'SELECT COALESCE(SUM(t.stok_sesudah), 0)
            FROM (
                 SELECT DISTINCT ON (m.id_produk) m.stok_sesudah
                   FROM mutasi_stok m
                   JOIN produk pr USING (id_produk)
-                 WHERE m.tanggal::date < :dari'
+                 WHERE ' . $syaratTanggal
                   . (isset($nilai[':id_kategori']) ? ' AND pr.id_kategori = :id_kategori' : '') . '
                  ORDER BY m.id_produk, m.tanggal DESC, m.id_mutasi DESC
            ) t'
     );
-    // Posisi stok hanya bergantung pada kategori, bukan jenis mutasi/pencatat:
-    // filter jenis & pencatat sengaja tidak diteruskan ke sini.
-    $awal->execute(array_intersect_key($nilai, [':dari' => true, ':id_kategori' => true]));
+    $param = array_intersect_key($nilai, [':dari' => true, ':sampai' => true, ':id_kategori' => true]);
+    $awal = $posisi('m.tanggal::date < :dari');
+    $awal->execute(array_intersect_key($param, [':dari' => true, ':id_kategori' => true]));
     $stok_awal = (int) $awal->fetchColumn();
+    $akhir = $posisi('m.tanggal::date <= :sampai');
+    $akhir->execute(array_intersect_key($param, [':sampai' => true, ':id_kategori' => true]));
+    $stok_akhir = (int) $akhir->fetchColumn();
 
     return [
         'total_transaksi' => (int) $rekap['total_transaksi'],
@@ -283,7 +287,7 @@ function ambil_rekap_mutasi(string $dari, string $sampai, array $filter = []): a
         'nilai_nominal_masuk' => (float) $rekap['nilai_nominal_masuk'],
         'nilai_nominal_keluar' => (float) $rekap['nilai_nominal_keluar'],
         'stok_awal' => $stok_awal,
-        'stok_akhir' => $stok_awal + (int) $rekap['total_masuk'] - (int) $rekap['total_keluar'] + (int) $rekap['total_penyesuaian'],
+        'stok_akhir' => $stok_akhir,
     ];
 }
 
