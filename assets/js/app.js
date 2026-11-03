@@ -31,14 +31,25 @@ function hitungMutasi(table) {
     if (ringkasan) ringkasan.textContent = rows.length + ' produk · ' + unit + ' unit';
 }
 
+// Baris yang tersaring disembunyikan lewat style.display supaya paginasi()
+// tetap bisa memakai atribut hidden untuk halaman.
+function saringOpname(form) {
+    const kategori = form.querySelector('[data-opname-kategori]')?.value ?? '';
+    const kata = (document.querySelector('[data-opname-cari]')?.value ?? '').trim().toLowerCase();
+    form.querySelectorAll('[data-opname-baris]').forEach((tr) => {
+        const cocok = (!kategori || tr.dataset.kategori === kategori) && tr.cells[0].textContent.toLowerCase().includes(kata);
+        tr.style.display = cocok ? '' : 'none';
+    });
+    const wadah = form.querySelector('[data-paginasi]');
+    if (wadah) paginasi(wadah, 1);
+    hitungOpname(form);
+}
+
 function hitungOpname(form) {
-    const filter = form.querySelector('[data-opname-kategori]');
-    const kategori = filter ? filter.value : '';
     let sesuai = 0, selisih = 0, belum = 0, terverifikasi = 0, tampil = 0;
 
     form.querySelectorAll('[data-opname-baris]').forEach((tr) => {
-        const cocok = !kategori || tr.dataset.kategori === kategori;
-        tr.hidden = !cocok;
+        const cocok = tr.style.display !== 'none';
 
         const ket = tr.querySelector('[data-opname-ket]');
         if (!cocok) {
@@ -97,8 +108,19 @@ document.querySelectorAll('[data-opname]').forEach((form) => {
         if (e.target.matches('[data-opname-fisik], [data-opname-ket]')) hitungOpname(form);
     });
     form.addEventListener('change', (e) => {
-        if (e.target.matches('[data-opname-kategori]')) hitungOpname(form);
+        if (e.target.matches('[data-opname-kategori]')) saringOpname(form);
     });
+    document.querySelector('[data-opname-cari]')?.addEventListener('input', () => saringOpname(form));
+    // Catatan wajib yang kosong di halaman lain: pindah ke halamannya dulu
+    // supaya browser bisa menunjukkan isian yang belum diisi.
+    form.addEventListener('invalid', (e) => {
+        const tr = e.target.closest('tr');
+        const wadah = tr?.closest('[data-paginasi]');
+        if (!tr?.hidden || !wadah || form.querySelector(':invalid') !== e.target) return;
+        const urutan = [...wadah.querySelectorAll('[data-opname-baris]')].filter((el) => el.style.display !== 'none').indexOf(tr);
+        paginasi(wadah, Math.floor(urutan / Number(wadah.dataset.paginasi)) + 1);
+        setTimeout(() => e.target.reportValidity());
+    }, true);
     form.addEventListener('submit', (e) => {
         if (!confirm('Simpan penyesuaian? Stok sistem akan diubah sesuai stok fisik.')) e.preventDefault();
     });
@@ -141,9 +163,14 @@ function paginasi(wadah, halaman = 1) {
         if (btn) paginasi(wadah, Number(btn.dataset.ke));
     };
     nav.hidden = total <= 1;
-    nav.innerHTML = Array.from({ length: total }, (_, i) => {
-        const aktif = i + 1 === halaman;
-        return `<button class="btn btn--icon${aktif ? ' btn--primary' : ''}" type="button" data-ke="${i + 1}"${aktif ? ' aria-current="page"' : ''}>${i + 1}</button>`;
+    // Maksimal 5 tombol (1 … h-1 h h+1 … akhir) supaya muat di layar HP.
+    const nomor = [1, halaman - 1, halaman, halaman + 1, total]
+        .filter((n, i, a) => n >= 1 && n <= total && a.indexOf(n) === i)
+        .sort((a, b) => a - b);
+    nav.innerHTML = nomor.map((n, i) => {
+        const aktif = n === halaman;
+        const celah = i && n - nomor[i - 1] > 1 ? '<span class="muted" aria-hidden="true">…</span>' : '';
+        return `${celah}<button class="btn btn--icon${aktif ? ' btn--primary' : ''}" type="button" data-ke="${n}"${aktif ? ' aria-current="page"' : ''}>${n}</button>`;
     }).join('');
 }
 

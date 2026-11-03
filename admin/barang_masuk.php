@@ -108,8 +108,10 @@ $sesi_ini = mutasi_terakhir('masuk', 100);
                     <?php if (!$barang): ?><p class="muted small text-center">Belum ada produk. Tambahkan produk dulu di menu Produk.</p><?php endif; ?>
 
                     <footer class="row between push">
-                        <nav class="row" aria-label="Halaman" data-nav-halaman></nav>
-                        <p class="row muted small"><?php echo ikon('alert', 16); ?>Cek fisik barang dan jumlahnya sebelum disimpan. Kesalahan dikoreksi oleh pemilik lewat Stock Opname.</p>
+                        <div>
+                            <p class="row muted small"><?php echo ikon('alert', 16); ?>Cek fisik barang dan jumlahnya sebelum disimpan.</p>
+                            <p class="muted small">Kesalahan dikoreksi oleh pemilik lewat Stock Opname.</p>
+                        </div>
                         <div class="row">
                             <a class="btn" href="index.php">Batal</a>
                             <button class="btn btn--primary" type="submit"><?php echo ikon('check'); ?>Simpan</button>
@@ -124,10 +126,10 @@ $sesi_ini = mutasi_terakhir('masuk', 100);
                         <div class="tile row">
                             <span class="icon icon--dark center"><?php echo ikon('truck', 16); ?></span>
                             <div>
-                                <h4><?php echo e($m['nama_pemasok'] ?? $m['nama_produk']); ?></h4>
-                                <p class="muted small">#<?php echo e($m['no_transaksi']); ?> · <?php echo date('H:i', strtotime($m['tanggal'])); ?></p>
+                                <h4><?php echo e($m['nama_produk']); ?></h4>
+                                <p class="muted small">#<?php echo e($m['no_transaksi']); ?> · <?php echo date('H:i', strtotime($m['tanggal'])); ?><?php echo $m['nama_pemasok'] ? ' · ' . e($m['nama_pemasok']) : ''; ?></p>
                             </div>
-                            <strong class="text-primary small push-left">+<?php echo (int) $m['jumlah']; ?> unit</strong>
+                            <strong class="text-primary small push-left">+<?php echo (int) $m['jumlah']; ?> <?php echo e(strtolower($m['satuan'])); ?></strong>
                         </div>
                     <?php endforeach; ?>
                     </div>
