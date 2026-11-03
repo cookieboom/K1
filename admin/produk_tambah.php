@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/csrf.php';
 require_once __DIR__ . '/../includes/query.php';
+require_once __DIR__ . '/../includes/mutasi.php';
 wajib_peran('pemilik');
 
 // Nomor urut kode produk dari data yang sudah ada (PRD-###).
@@ -134,7 +135,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 $stmt = $pdo->prepare(
                     'INSERT INTO produk
                         (id_kategori, kode_produk, nama_produk, satuan, harga_beli, harga_jual, stok, stok_minimum, foto)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     RETURNING id_produk'
                 );
                 $stmt->execute([
                     (int) $id_kategori,
@@ -147,6 +149,24 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                     (int) $nilai['stok_min'],
                     $foto_baru,
                 ]);
+                $id_baru = (int) $stmt->fetchColumn();
+
+                // Stok awal ikut dicatat sebagai mutasi supaya laporan dapat
+                // menelusuri asal stok (awal + arus = akhir).
+                if ((int) $nilai['stok_awal'] > 0) {
+                    $pdo->prepare(
+                        "INSERT INTO mutasi_stok
+                            (id_produk, id_user, id_pemasok, no_transaksi, jenis, alasan,
+                             jumlah, stok_sebelum, stok_sesudah, keterangan)
+                         VALUES (?, ?, NULL, ?, 'opname', 'stock opname', ?, 0, ?, 'Stok awal produk baru')"
+                    )->execute([
+                        $id_baru,
+                        (int) $_SESSION['user_id'],
+                        nomor_transaksi('opname'),
+                        (int) $nilai['stok_awal'],
+                        (int) $nilai['stok_awal'],
+                    ]);
+                }
             } else {
                 // Stok dan kode sengaja tidak di-update.
                 $stmt = $pdo->prepare(
