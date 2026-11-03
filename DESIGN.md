@@ -222,20 +222,30 @@ Memakai elemen asli `<progress>` agar lebar isi tidak perlu atribut `style` (dit
 
 ### Komponen Paginasi
 
-Daftar admin (`admin/produk.php`, `admin/kategori.php`) memakai paginasi **client-side**: wrapper `.scroll` diberi `data-paginasi="5"`, `<nav data-nav-halaman>` disediakan di footer, dan `app.js::paginasi()` menyembunyikan baris di luar halaman aktif, menghitung ulang total halaman, serta memperbarui `[data-info-halaman]` menjadi "Menampilkan X–Y dari N produk/kategori". Tidak ada request ulang dan filter pencarian `#search-input` selalu mereset ke halaman 1. Server mengirim seluruh hasil terfilter, jadi `?page=` tidak dipakai di dua halaman ini.
+Daftar admin (`admin/produk.php`, `admin/kategori.php`, `admin/laporan.php`) memakai paginasi **client-side**: wrapper `.scroll` diberi `data-paginasi="5"` (laporan `7`), `<nav data-nav-halaman>` disediakan di footer, dan `app.js::paginasi()` menyembunyikan baris di luar halaman aktif, menghitung ulang total halaman, serta memperbarui `[data-info-halaman]` menjadi "Menampilkan X–Y dari N produk/kategori/catatan". Tidak ada request ulang dan filter pencarian `#search-input` selalu mereset ke halaman 1. Server mengirim seluruh hasil terfilter, jadi `?page=` tidak dipakai di halaman-halaman ini.
 
 ```html
 <div class="scroll" data-paginasi="5">...</div>
 <nav class="row" aria-label="Halaman" data-nav-halaman></nav>
 ```
 
-Katalog publik `index.php` tetap memakai paginasi **server-side** `includes/pagination.php` (tautan `?page=N`) agar URL halaman dan filter kategori bisa dibagikan; komponen itu menghasilkan deretan angka `.btn--icon` dengan halaman aktif berkelas `.btn--primary` dan `aria-current="page"`.
+Katalog publik `index.php` menggunakan paginasi **server-side berbasis potongan**: `?page=N` tetap menjadi URL yang bisa dibagikan dan menjadi fallback tanpa JavaScript, tetapi `app.js` memuat halaman berikutnya otomatis lewat `fetch` ke `?page=N&potongan=1` (hanya mengembalikan kartu produk dari `includes/kartu_produk.php`), disulut `IntersectionObserver` pada penanda `[data-muat-lagi]` dengan `rootMargin: 600px`. Saat seluruh halaman termuat, penanda diganti teks "Semua barang sudah ditampilkan." Tombol "Muat lebih banyak" tetap berfungsi sebagai tautan biasa bila skrip gagal atau dimatikan.
 
 ### Notifikasi, Garis Pembatas, dan Avatar
 
 - `.alert` - khusus untuk notifikasi sebaris: teks merah di atas latar merah muda untuk galat, atau `.alert--ok` (teks hijau `--success`, latar `--success-bg`) untuk konfirmasi sukses seperti "Barang masuk BM-0001 tersimpan". Selalu gunakan atribut `role="alert"`; pesan diambil dari `$_SESSION['flash']` dan ditampilkan sekali di atas `<main>` oleh `header_admin.php`.
 - `.divider` — garis pemisah horizontal dengan teks label di tengah (contoh: teks "atau" antara tombol masuk dan tautan katalog).
 - `.avatar` — lingkaran berdiameter 44px yang memuat inisial nama dengan latar belakang warna `#DCD6FD`.
+
+### Filter Otomatis, Kartu Tautan, dan Kartu Ringkas
+
+Berbagai kait `data-*` menyambungkan kontrol formulir ke `app.js` tanpa perlu skrip per halaman:
+
+- `[data-kirim-otomatis]` pada `<form method="get">` — setiap `change` pada `select` langsung mengirim formulir; input `type="date"` dikecualikan agar halaman tidak dimuat ulang dua kali dan rentang dikirim lewat tombol ✓. Dipakai formulir filter `admin/laporan.php`.
+- `[data-cetak]` pada tombol — memanggil `window.print()`; tata letak cetak diatur `@media print` (lihat §9).
+- `.kartu-tautan` pada `<article class="card card--soft">` — kartu yang seluruh isinya dapat diklik lewat tautan di dalamnya; diberi `aria-current="true"` saat menandai item yang sedang terbuka di panel detail. Dipakai grid pemasok.
+- `.card--ringkas` — kartu statistik laporan (padding lebih padat); paduannya `.card--gradient` dan `.card--dark` masing-masing untuk barang masuk dan barang keluar, dengan *chip* `.chip--glass` merinci terjual/rusak/kedaluwarsa/opname.
+- `[data-baris-kosong]` — baris tabel penanda "tidak ada data"; dikecualikan dari hitungan paginasi dan disembunyikan otomatis bila ada baris data.
 
 ### Status Data Kosong (Empty State)
 
@@ -257,7 +267,15 @@ Belum memiliki komponen khusus yang baku. Pola yang saat ini diterapkan adalah k
 
 **Halaman Stock Opname** — Header h1 + jumlah produk/kategori → kartu lembut berisi `.cols` (tanggal, target kategori, petugas readonly) → tiga kartu ringkasan `.grid.grid--3` untuk Sesuai / Ada selisih / Belum dihitung, masing-masing horizontal: ikon bulat 44px di kiri, label dan angka "N produk" di kanan → tabel berisi stok sistem, input stok fisik, selisih bertanda, lencana status, dan catatan → footer progres `x / y terverifikasi` + tombol "Simpan Penyesuaian" → kartu riwayat di bawahnya. Filter kategori menyaring baris di browser tanpa memuat ulang agar isian tidak hilang; `app.js::hitungOpname()` memperbarui selisih, status, `required` catatan, dan ringkasan. Server tetap menghitung ulang selisih dari stok DB yang dikunci.
 
-**Dasbor (Dashboard)** — Judul h1 + tombol cepat "Catat Barang Masuk" → tata letak `.split` berisi kartu-kartu statistik (barang masuk hari ini / keluar hari ini) → kartu metrik lebar penuh. Anatomi kartu metrik = kontainer `.card--soft`, judul subbab `h3`, ubin ikon berlatar gelap + angka statistik besar berkode kelas `.display` + keterangan satuan kecil `.small`.
+**Dasbor (Dashboard)** — Judul h1 + tombol cepat "Catat Barang Masuk" → tata letak `.split` berisi kartu-kartu statistik (barang masuk hari ini / keluar hari ini) → kartu metrik lebar penuh. Anatomi kartu metrik = kontainer `.card--soft`, judul subbab `h3`, ubin ikon berlatar gelap + angka statistik besar berkode kelas `.display` + keterangan satuan kecil `.small`. Angka diambil dari `mutasi_stok` (agregasi `CURRENT_DATE`) dan `produk`; widget PRD (perlu restock, donat, tren 7 hari) belum ditambahkan.
+
+**Halaman Pemasok** — Header h1 + pencarian `#search-input` (saring kartu di browser) + tombol "Tambah Pemasok" → tata letak `.split`: kiri grid `.grid.cols--2` berisi kartu `.card--soft.kartu-tautan` (avatar inisial, nama sebagai tautan `?id=`, kontak · telepon, footer "Pasokan terakhir" + "N× bulan ini"), kanan `.aside` panel detail berisi kontak/telepon/alamat dalam baris `.tile`, daftar produk yang dipasok bulan ini, dan riwayat nomor BM. Kartu yang sedang dibuka diberi `aria-current="true"`. Keadaan kosong memakai `[data-kosong-cari]`.
+
+**Halaman Tambah/Ubah Pemasok** — Halaman tersendiri (`pemasok_tambah.php`, `?id=` untuk mode ubah) dengan formulir `.card--soft` berisi nama, kontak, telepon, dan alamat (`.input--area`), serta tombol Batal + Simpan di footer `.push`.
+
+**Halaman Pengguna** — Header h1 + tombol "Tambah Penjaga" → `.split`: kiri berisi navigasi tab `.chip` (Semua / Admin N / Penjaga N) dan kartu tabel berisi avatar+nama+`@username`, lencana peran (`.badge--dark` untuk Admin), sesi jaga, login terakhir (`waktu_login()`), sakelar aktif berupa formulir POST, serta aksi ubah dan atur ulang sandi; kanan `.aside` panel kontekstual yang dibuka lewat `?tambah=1`, `?ubah=<id>`, atau `?reset=<id>`. Baris akun nonaktif diberi kelas `.nonaktif`.
+
+**Halaman Laporan Persediaan** — Header h1 + tombol "Cetak" (`data-cetak`) dan "Unduh Laporan" (tautan ke `?unduh=csv`, mempertahankan filter aktif lewat `url_query()`) → formulir filter `[data-kirim-otomatis]` berisi periode (select), rentang kustom (dua input `date` + tombol ✓), jenis pergerakan, kategori, dan pencatat → empat kartu `.card--ringkas` dalam `.grid`: stok awal (soft), barang masuk (gradient, memuat jumlah transaksi dan nominal beli), barang keluar (gelap, *chip* terjual/rusak/kedaluwarsa/opname + nominal jual), dan stok akhir (soft) → kartu tabel riwayat mutasi dengan `data-paginasi="7"`. Nilai filter selalu dipertahankan sebagai `selected`/`value` agar pencarian tidak ter-reset setelah submit.
 
 **Katalog Belanja Publik** — Bagian header: logo toko + tombol gelap "Masuk Petugas" → tata letak `.split`: kartu *hero* gradasi berisi bilah pencarian dan kartu gelap berisi informasi jam operasional toko serta alamat fisik → baris navigasi filter kategori berupa *chip* (ke-8 kategori selalu ditampilkan) → tata letak `.grid` kartu produk → navigasi paginasi → tidak memerlukan navigasi footer. Struktur kartu produk: kontainer `.card--soft`, foto produk (`.thumb`), label kategori `.small` abu-abu, judul nama produk `h3`, harga `.price` + `/satuan`, indikator sisa stok + lencana status ketersediaan. Kelas `.out` (Habis) akan membuat foto produk dan teks judul menjadi abu-abu redup.
 
@@ -267,7 +285,7 @@ Belum memiliki komponen khusus yang baku. Pola yang saat ini diterapkan adalah k
 
 ## 5. Standar Penggunaan Ikon
 
-Tersedia 27 berkas ikon SVG di dalam direktori `assets/component/`. Hindari menyematkan kode SVG mentah secara manual di berkas tampilan antarmuka:
+Tersedia 28 berkas ikon SVG di dalam direktori `assets/component/`. Hindari menyematkan kode SVG mentah secara manual di berkas tampilan antarmuka:
 
 ```php
 <?php echo ikon('box', 20); ?>
@@ -275,7 +293,7 @@ Tersedia 27 berkas ikon SVG di dalam direktori `assets/component/`. Hindari meny
 
 - Ukuran standar adalah 18px; 22px untuk menu bilah samping; 16px untuk baris tabel dan catatan kaki; 24–32px untuk area unggah foto atau penampung status kosong.
 - Output fungsi otomatis menyertakan atribut `aria-hidden="true"` — pastikan setiap tombol yang hanya berupa ikon memiliki atribut pelengkap `aria-label` pada elemen pembungkusnya.
-- Daftar nama ikon yang tersedia: `alert basket box calendar check chevron clipboard-check clock download file-text house image keluar lock log-out map-pin masuk pencil plus search tag trash truck upload user users x`.
+- Daftar nama ikon yang tersedia: `alert basket box calendar check chevron clipboard-check clock download file-text house image keluar lock log-out map-pin masuk pencil phone plus search tag trash truck upload user users x`.
 
 ---
 
@@ -287,6 +305,7 @@ Tersedia 27 berkas ikon SVG di dalam direktori `assets/component/`. Hindari meny
 - Pilihan kata status stok bersifat baku: `Tersedia`, `Menipis`, `Habis`. Pilihan kata alasan mutasi keluar bersifat baku: `Terjual`, `Rusak`, `Kedaluwarsa`.
 - Format nomor transaksi: Awalan `BM-####`, `BK-####`, `SO-####`; ditampilkan dengan warna abu-abu samar bersama keterangan waktu (contoh: `#BM-0424 · 19:12`).
 - Format tanggal pada kolom input menggunakan `Y-m-d`; format tanggal tampilan di halaman antarmuka memakai gaya lokal `Senin, 13 Okt 2026` (fungsi pemformat belum diimplementasikan penuh).
+- Format berkas unduhan laporan: CSV `text/csv; charset=UTF-8` diawali BOM `EF BB BF` agar Excel membaca huruf beraksen dan tanda baca dengan benar; kolom dipisah `fputcsv` (kutip otomatis untuk sel yang memuat koma), tanggal tetap `Y-m-d`, angka ditulis tanpa pemisah ribuan, dan nama berkas mengikuti pola `laporan-mutasi-<dari>-sd-<sampai>.csv`.
 - Penanganan data kosong vs nol: Gunakan kalimat "Belum ada …" untuk daftar yang kosong, dan tulis `Stok 0 pcs` jika kuantitas barang bernilai nol.
 - Teks catatan kaki menggunakan kelas utilitas `.muted .small` dipadukan dengan ikon pendukung (`alert` untuk peringatan penting, `lock` untuk kolom yang terkunci).
 
@@ -303,7 +322,7 @@ Daftar perbaikan aksesibilitas untuk tahapan CSS berikutnya (*backlog*):
 3. Belum ada visualisasi `:focus-visible` pada tombol `.btn`, *chip* kategori, maupun tautan menu `.menu a` — tambahkan garis luar fokus warna utama selebar 2px dengan jarak *offset*.
 4. Tambahkan atribut `scope="col"` pada setiap sel judul tabel `<th>`; sediakan tautan loncat langsung (*skip link*) menuju tag `<main>`.
 5. Belum ada visualisasi status nonaktif pada `.btn:disabled` maupun `.btn[aria-disabled="true"]` — tombol yang dinonaktifkan saat ini masih tampak seperti bisa diklik.
-6. Belum ada berkas aturan CSS khusus cetak (*print stylesheet*) untuk mendukung fungsi "Cetak" (kebutuhan PRD RPT-4).
+6. Stylesheet cetak sudah ada (`@media print` di `style.css`) — menyembunyikan sidebar, tombol filter, dan navigasi halaman, serta memaksa semua baris tabel tercetak. Kekurangan: belum ada kop/judul periode dan ringkasan rekap di atas tabel, dan lebar kolom tabel panjang belum dioptimasi untuk A4.
 7. Belum ada penanganan preferensi gerak berkurang (*reduced-motion*) — tingkat risiko masih rendah karena aplikasi belum memuat animasi berat.
 
 ---
@@ -312,22 +331,22 @@ Daftar perbaikan aksesibilitas untuk tahapan CSS berikutnya (*backlog*):
 
 | Halaman | Berkas | Status Pengerjaan |
 |---|---|---|
-| Katalog Pembeli (Publik) | `index.php` | Telah dibangun — data dari PostgreSQL, pencarian/filter/pengurutan/paginasi berfungsi |
+| Katalog Pembeli (Publik) | `index.php` | Telah dibangun — data dari PostgreSQL, pencarian/filter/pengurutan berfungsi, *infinite scroll* + tombol "Muat lebih banyak" sebagai fallback |
 | Login Petugas | `auth/login.php` | Berfungsi — diproses `auth/proses_login.php`, sesi + `last_login` tersimpan |
-| Dasbor Admin | `admin/index.php` | Menggunakan angka penampung statis (120 / 86 / 248); daftar perlu restock, diagram, dan riwayat aktivitas belum aktif |
+| Dasbor Admin | `admin/index.php` | Barang masuk/keluar hari ini dan total produk diambil dari DB; daftar perlu restock, diagram, dan riwayat aktivitas belum aktif |
 | Data Master Produk | `admin/produk.php` | Tabel + pencarian + filter + paginasi client-side berfungsi dari DB; ubah/hapus berfungsi (hapus POST + CSRF + konfirmasi); ekspor belum |
 | Tambah/Ubah Produk | `admin/produk_tambah.php` | Berfungsi penuh: simpan + ubah (`?edit=<id>`) + validasi, kode `PRD-###` otomatis, 8 kategori DB, unggah/ganti JPG/PNG ≤2 MB, galat render ulang tanpa kehilangan isian |
-| Kelola Kategori | `admin/kategori.php` | Daftar + jumlah produk dari DB; panel tambah/ubah belum menyimpan perubahan |
+| Kelola Kategori | `admin/kategori.php` | Daftar + jumlah produk dari DB, cari, paginasi client-side; tambah/ubah/hapus tersimpan lewat POST + CSRF, hapus ditolak FK saat masih dipakai produk |
 | Barang Masuk | `admin/barang_masuk.php` | Antarmuka lengkap + kalkulasi selisih stok via JS; POST menyimpan stok + `mutasi_stok` bernomor `BM-####` dalam satu DB transaction |
 | Barang Keluar | `admin/barang_keluar.php` | Antarmuka lengkap + kalkulasi stok + pilihan alasan mutasi; POST menyimpan `BK-####`, menolak jumlah melebihi stok, alasan disimpan huruf kecil |
 | Stock Opname | `admin/stock_opname.php` | Berfungsi: lembar hitung fisik, filter kategori live, ringkasan status, penyesuaian `SO-####`, riwayat per nomor; hanya selisih yang menulis mutasi |
-| Pemasok | `admin/pemasok.php` | Kerangka kosong (hanya memuat judul) |
-| Laporan Persediaan | `admin/laporan.php` | Kerangka kosong (hanya memuat judul) |
-| Kelola Pengguna | `admin/pengguna.php` | Kerangka kosong (hanya memuat judul) |
+| Pemasok | `admin/pemasok.php` | Berfungsi: grid kartu + cari, panel detail `?id=` (kontak, pasokan bulan ini, riwayat BM) |
+| Tambah/Ubah Pemasok | `admin/pemasok_tambah.php` | Berfungsi: tambah baru dan ubah (`?id=<id>`) dengan validasi nama & nomor telepon |
+| Laporan Persediaan | `admin/laporan.php` | Berfungsi: filter periode/jenis/kategori/pencatat, kartu rekap, riwayat mutasi (paginasi 7 baris), unduh CSV, cetak |
+| Kelola Pengguna | `admin/pengguna.php` | Berfungsi: tab peran, tambah penjaga, ubah profil, atur ulang sandi, sakelar aktif (menolak menonaktifkan akun sendiri) |
 | Cek Harga & Stok (Penjaga) | `admin/cek_harga.php` | Pencarian live + fallback GET, chip kategori, kartu harga/stok/status, batang stok, tombol Catat Barang Keluar |
-| Ubah Produk / Ubah Pemasok | — | Ubah produk selesai; ubah pemasok belum dibangun. Riwayat opname ringkas sudah tampil di halaman Stock Opname |
 
-Sumber data saat ini: fungsi baca di `includes/query.php` (`ambil_produk()`, `ambil_kategori()`, `ambil_pemasok()`, `riwayat_opname()`, `mutasi_terakhir()`) di atas skema `sql/01_schema.sql`; data contoh dimuat oleh `sql/03_seed_demo.sql`. Penulisan data (POST) sudah ada untuk produk, barang masuk/keluar, dan penyesuaian stock opname; panel samping halaman mutasi membaca transaksi hari ini dari `mutasi_stok`.
+Sumber data saat ini: fungsi di `includes/query.php` — baca master (`ambil_produk()`, `ambil_produk_id()`, `ambil_kategori()`, `ambil_pemasok()`, `ambil_pemasok_id()`, `ambil_pengguna()`), baca riwayat (`ambil_produk_pasokan_bulan_ini()`, `ambil_riwayat_pasokan()`, `riwayat_opname()`, `mutasi_terakhir()`, `ambil_riwayat_mutasi()`), rekap laporan (`ambil_rekap_mutasi()`), serta tulis pemasok/pengguna (`tambah_pemasok()`, `ubah_pemasok()`, `tambah_pengguna()`, `ubah_pengguna()`, `ubah_password_pengguna()`, `toggle_status_pengguna()`, `username_sudah_dipakai()`) — di atas skema `sql/01_schema.sql`; data contoh dimuat oleh `sql/03_seed_demo.sql`. Penulisan data (POST) sudah ada untuk produk, kategori, pemasok, pengguna, barang masuk/keluar, dan penyesuaian stock opname; panel samping halaman mutasi membaca transaksi hari ini dari `mutasi_stok`.
 
 ---
 
@@ -342,12 +361,19 @@ Sumber data saat ini: fungsi baca di `includes/query.php` (`ambil_produk()`, `am
 - **Skala batang stok Cek Harga = 3× `stok_minimum`** (30 bila minimum 0), bukan kapasitas gudang nyata yang belum ada di skema. Ganti bila tabel produk kelak menyimpan kapasitas maksimum.
 - **Stok awal produk baru tidak membuat baris `mutasi_stok`** — riwayat mutasi dimulai dari transaksi berikutnya; koreksi tetap lewat Stock Opname. Tambahkan mutasi awal bila audit trail stok awal diminta.
 - **Kode produk dihitung dari `MAX` angka kode yang ada lalu dikunci `pg_advisory_xact_lock`** selama transaksi insert — bukan sequence, agar tetap benar meski data lama berlompatan (`PRD-001`, `PRD-014`, …).
+- **Mutasi stok, pemasok, dan pengguna memakai pola PRG dengan *flash*** — handler POST pada `admin/pemasok_tambah.php` dan `admin/pengguna.php` berjalan sebelum output apa pun, memanggil `csrf_verify()`, lalu `header('Location: …')` + `exit`. Validasi gagal mengembalikan URL yang sama dengan `url_query()` agar panel (tambah/ubah/reset) tetap terbuka. `pengguna.php` menolak menonaktifkan akun yang sedang dipakai dan menolak username yang sudah terpakai (`username_sudah_dipakai()` dengan `?::int IS NULL` untuk kasus tambah/ubah).
 - **Foto disimpan dengan nama acak dan ekstensi hasil `getimagesize()`**, bukan nama berkas kiriman pengguna. Nama asli tidak pernah menyentuh disk sehingga tidak ada path traversal/eksekusi berkas.
 - **Ubah produk memakai halaman yang sama (`produk_tambah.php?edit=<id>`)** agar validasi dan penanganan unggah tidak diduplikasi. Kode dan stok dikunci (readonly, bukan `name`), hanya `stok_minimum` yang dapat diubah; koreksi stok tetap lewat Stock Opname. Ganti foto memakai nama acak baru, sedangkan berkas lama baru dihapus setelah `UPDATE` ter-commit; tanpa berkas baru, foto lama dipertahankan.
 - **Hapus produk memakai POST + CSRF + konfirmasi `app.js`**, bukan tautan GET, dan `DELETE ... RETURNING foto` agar berkas foto ikut dibersihkan setelah baris hilang. FK `mutasi_stok.id_produk ON DELETE RESTRICT` membuat produk dengan riwayat mutasi tidak dapat dihapus; handler menangkap SQLSTATE `23503` dan menampilkan flash peringatan. Belum ada soft-delete/arsip — tambahkan kolom arsip bila produk lama harus bisa "dihapus" tanpa kehilangan riwayat.
 - **Thumbnail katalog dikunci `position: absolute; inset: 0` di dalam `.thumb` (158px, `overflow: hidden`)** agar foto persegi/portrait tidak meluber menutupi nama dan harga. `object-fit: cover` memotong sisi berlebih; berkas yang hilang atau `foto` NULL diganti ikon lewat `is_file()`, dan `src` memakai `$base` agar tetap benar saat aplikasi dipasang di subfolder.
 - **Logika evaluasi status stok berada terpusat di fungsi `helpers.php::status_stok()`**, bukan ditulis acak di CSS atau skrip SQL. Pertahankan pola terpusat ini; fungsi mengembalikan nilai `[label, badgeClass, textClass]` dan batasan `stok < min` telah sesuai dengan kebutuhan PRD.
-- **Paginasi daftar admin (Produk/Kategori) dipindah ke client-side** (`data-paginasi="5"` + `app.js::paginasi()`) agar pindah halaman tidak memuat ulang dan pencarian menjangkau semua baris yang sudah dikirim server. Konsekuensinya server mengirim seluruh hasil terfilter dan `?page=` tidak dipakai di dua halaman itu; katalog publik tetap server-side agar URL filter/paginasi bisa dibagikan. Bila data kelak ribuan baris, kembalikan `LIMIT/OFFSET` server-side.
+- **Paginasi daftar admin (Produk/Kategori/Laporan) dipindah ke client-side** (`data-paginasi="5"`, laporan `7`) + `app.js::paginasi()` agar pindah halaman tidak memuat ulang dan pencarian menjangkau semua baris yang sudah dikirim server. Konsekuensinya server mengirim seluruh hasil terfilter dan `?page=` tidak dipakai di halaman-halaman itu; katalog publik tetap server-side (dengan *infinite scroll* `?potongan=1` di atasnya) agar URL filter/paginasi bisa dibagikan. Bila data kelak ribuan baris, kembalikan `LIMIT/OFFSET` server-side.
+- **Filter laporan diseragamkan lewat satu pembantu `query.php::saring_mutasi()`** — `ambil_rekap_mutasi()` dan `ambil_riwayat_mutasi()` berbagi potongan `WHERE` yang sama (jenis, kategori, pencatat) dan memakai *named parameter* karena PDO menolak campuran parameter bernama dengan posisional. Nilai filter lama yang tidak ada lagi di daftar master tetap ditampilkan `selected` agar kondisi pencarian tidak ter-reset diam-diam.
+- **Tanggal laporan divalidasi `tanggal_laporan()` sebelum masuk query** — hanya `Y-m-d` ketat (`DateTime::createFromFormat('!Y-m-d')` + pembandingan hasil format) yang dipakai; selain itu jatuh ke bawaan (awal bulan s.d. hari ini). Pola ini lebih ketat dari regex `^\d{4}-\d{2}-\d{2}$` di formulir mutasi karena menolak tanggal mustahil seperti `2026-02-30`.
+- **Stok awal laporan dihitung dari `stok_sesudah` baris mutasi terakhir tiap produk sebelum `$dari`** (`DISTINCT ON (id_produk) … ORDER BY tanggal DESC, id_mutasi DESC`), bukan replay seluruh mutasi. Cepat untuk data bertahun-tahun, tetapi bergantung pada `stok_sesudah` yang konsisten; bila ada pembaruan stok manual di luar `mutasi_stok`, angkanya ikut melenceng. Stok akhir = stok awal + masuk − keluar + selisih opname, sehingga memenuhi RPT-5.
+- **Nominal masuk/keluar pada rekap memakai `harga_beli`/`harga_jual` saat ini**, bukan harga pada saat transaksi — `mutasi_stok` tidak menyimpan harga. Angka ini hanya indikasi nilai, bukan pembukuan keuangan; tambahkan kolom `harga_satuan` di `mutasi_stok` bila nilai historis dibutuhkan.
+- **Unduh laporan memakai `fputcsv()` ke `php://output` dengan BOM UTF-8**, bukan pustaka spreadsheet. BOM (`\xEF\xBB\xBF`) ditulis manual agar Excel mendeteksi UTF-8; nama sel dikutip otomatis oleh `fputcsv`. Handler berada setelah `wajib_peran('pemilik')` dan sebelum output HTML apa pun. Batas unduhan `100000` baris dipakai sebagai pengaman, sementara tampilan halaman dibatasi `100` baris + paginasi JS.
+- **Tata letak cetak memakai `@media print` di `style.css`** — menyembunyikan `.sidebar`, baris tombol header, formulir filter `[data-kirim-otomatis]`, dan navigasi halaman, lalu memaksa `.table tr[hidden]` tampil agar semua baris ikut tercetak meski halaman sedang berstatus terpaginasi. Tombol "Cetak" cukup memanggil `window.print()` lewat `[data-cetak]`, tanpa `window.open` atau berkas PDF server-side.
 - **Kelas `.split.fill` otomatis bertumpuk ke bawah pada resolusi layar ≤ 1400px** — keputusan ini disengaja agar tabel mutasi barang masuk/keluar tetap luas dan mudah dibaca pada layar laptop beresolusi 1366px.
 - **Tanpa pustaka komponen eksternal, tanpa proses kompilasi (*build step*).** Penambahan kode CSS harus diletakkan pada berkas `style.css` di bawah komentar bagian yang relevan; jangan memasukkan framework seperti Tailwind, Bootstrap, atau Sass.
 - **JavaScript murni (Vanilla JS), berbasis delegasi event, tanpa framework.** Logika interaksi baru diletakkan pada berkas `app.js` memanfaatkan atribut kait `data-*` dan *optional chaining*; seluruh formulir halaman harus dipastikan tetap dapat berfungsi normal melalui metode POST/GET bawaan peramban meski JavaScript dimatikan.

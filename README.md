@@ -28,24 +28,26 @@ Mata kuliah terintegrasi: Manajemen Proyek, Desain dan Pemrograman Web, Basis Da
 
 ## Status Proyek
 
-Front-end hampir seluruhnya selesai. Basis data PostgreSQL menopang modul login, lapisan baca halaman (produk, kategori, pemasok, mutasi hari ini), otorisasi per peran, **pencatatan transaksi barang masuk/keluar** (stok + `mutasi_stok` dalam satu transaksi DB, nomor `BM-/BK-` otomatis), **halaman Cek Harga** untuk penjaga, **tambah, ubah, dan hapus produk** (kode `PRD-###` otomatis + unggah foto), serta **Stock Opname** (lembar hitung fisik, penyesuaian `SO-####`, riwayat). Yang belum ada: ekspor produk, penyimpanan formulir kategori, modul pemasok/laporan/pengguna, dan dasbor dinamis.
+Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produk, kategori, pemasok, pengguna, mutasi), otorisasi per peran, **pencatatan transaksi barang masuk/keluar** (stok + `mutasi_stok` dalam satu transaksi DB, nomor `BM-/BK-` otomatis), **halaman Cek Harga** untuk penjaga, **CRUD produk** (kode `PRD-###` otomatis + unggah foto), **Stock Opname** (lembar hitung fisik, penyesuaian `SO-####`, riwayat), **modul Pemasok** (grid + panel detail + tambah/ubah), **modul Pengguna** (tambah penjaga, ubah profil, atur ulang sandi, sakelar aktif), serta **Laporan Persediaan** (filter rentang/jenis/kategori/pencatat, kartu rekapitulasi, riwayat mutasi, unduh CSV, cetak). Yang belum ada: ekspor data produk (CSV), widget dinamis dasbor (perlu restock, donat kondisi stok, tren 7 hari), dan pemolesan tata letak cetak.
 
 | Bagian | Kondisi |
 |---|---|
-| Desain sistem (`assets/css/style.css`) | ✅ Lengkap — token visual, tata letak, seluruh komponen |
-| Katalog publik (`index.php`) | ✅ Antarmuka berfungsi — data dari PostgreSQL; pencarian, filter kategori, pengurutan ketersediaan, paginasi |
+| Desain sistem (`assets/css/style.css`) | ✅ Lengkap — token visual, tata letak, seluruh komponen, aturan `@media print` untuk laporan |
+| Katalog publik (`index.php`) | ✅ Antarmuka berfungsi — data dari PostgreSQL; pencarian, filter kategori, pengurutan ketersediaan, *infinite scroll* + tombol "Muat lebih banyak" |
 | Alur Login & Autentikasi | ✅ Terverifikasi menyeluruh dengan PostgreSQL (`auth/proses_login.php`, `includes/session.php`) |
 | Data Produk (`admin/produk.php`) | ✅ Tabel, cari, filter DB, paginasi client-side; ubah/hapus berfungsi (hapus ditolak bila ada riwayat mutasi); ekspor belum |
-| Kategori (`admin/kategori.php`) | ⚠️ Daftar + jumlah produk dari DB, paginasi client-side; panel tambah/ubah belum menyimpan |
-| Tambah/Ubah Produk (`admin/produk_tambah.php`) | ✅ Simpan & perbarui DB — kode `PRD-###` otomatis, 8 kategori DB, foto JPG/PNG ≤2 MB bisa diganti; ekspor belum |
+| Kategori (`admin/kategori.php`) | ✅ Daftar + jumlah produk dari DB, cari, paginasi client-side; tambah/ubah/hapus tersimpan (hapus ditolak bila masih dipakai produk) |
+| Tambah/Ubah Produk (`admin/produk_tambah.php`) | ✅ Simpan & perbarui DB — kode `PRD-###` otomatis, 8 kategori DB, foto JPG/PNG ≤2 MB bisa diganti |
 | Barang Masuk / Keluar | ✅ Tersimpan ke DB — satu transaksi per formulir, stok produk diperbarui, baris `mutasi_stok` tercatat, nomor `BM-/BK-` dari *sequence* PostgreSQL |
-| Dasbor (`admin/index.php`) | ⚠️ Menampilkan angka statis (120 / 86 / 248) |
+| Dasbor (`admin/index.php`) | ⚠️ Kartu barang masuk/keluar hari ini & total produk dari DB; widget PRD (restock, donat, tren) belum |
 | Stock Opname (`admin/stock_opname.php`) | ✅ Lembar hitung fisik, ringkasan status, penyesuaian `SO-####`, riwayat per nomor |
-| Pemasok, Laporan, Pengguna | ⛔ Masih berupa kerangka kosong (hanya judul) |
+| Pemasok (`admin/pemasok.php`, `admin/pemasok_tambah.php`) | ✅ Grid kartu + panel detail (kontak, pasokan bulan ini, riwayat nomor BM) + tambah/ubah; cari client-side |
+| Laporan (`admin/laporan.php`) | ✅ Filter periode/jenis/kategori/pencatat, kartu rekap, riwayat mutasi, paginasi client-side, unduh CSV (BOM UTF-8), tombol cetak |
+| Pengguna (`admin/pengguna.php`) | ✅ Tab peran, tambah penjaga, ubah profil, atur ulang sandi, sakelar aktif/nonaktif (dilarang menonaktifkan akun sendiri) |
 | Cek Harga (halaman utama penjaga) | ✅ Pencarian live + fallback GET, *chip* kategori, kartu harga/stok/status, batang stok, tombol pintas Barang Keluar |
 | Aksi Ubah/Hapus produk + ganti foto | ✅ Berfungsi — ubah lewat `?edit=`, hapus POST + CSRF dengan konfirmasi; hapus produk bermutasi ditolak |
-| Ekspor data produk (CSV) | ❌ Belum dibangun |
-| Pembatasan menu berbasis peran / Otorisasi per halaman | ✅ Aktif — `includes/auth.php` + `includes/akses.php`, menu 8 item (pemilik) / 3 item (penjaga) |
+| Ekspor data produk (CSV) | ❌ Belum dibangun (tombol "Ekspor" di `admin/produk.php` masih `href="#"`) |
+| Pembatasan menu berbasis peran / Otorisasi per halaman | ✅ Aktif — `includes/auth.php` + `includes/akses.php`, menu 8 item (pemilik) / 3 item (penjaga), 9 halaman `wajib_peran('pemilik')` |
 
 ---
 
@@ -55,7 +57,7 @@ Front-end hampir seluruhnya selesai. Basis data PostgreSQL menopang modul login,
 - **PostgreSQL 14+** via ekstensi PDO (`pdo_pgsql`)
 - **Vanilla CSS** (satu berkas stylesheet, memanfaatkan CSS *custom properties*) dan **vanilla JS** (tanpa tahapan *build*, tanpa npm)
 - Tipografi Plus Jakarta Sans via Google Fonts
-- 27 ikon SVG bawaan di direktori `assets/component/`
+- 28 ikon SVG bawaan di direktori `assets/component/`
 
 ## Kebutuhan Sistem
 
@@ -74,17 +76,18 @@ Front-end hampir seluruhnya selesai. Basis data PostgreSQL menopang modul login,
 ├── PRD.md                    Spesifikasi kebutuhan produk
 ├── DESIGN.md                 Desain sistem & panduan konvensi UI
 ├── admin/                    Halaman terproteksi (login + pembatasan peran aktif)
-│   ├── index.php             Dasbor (khusus pemilik)
+│   ├── index.php             Dasbor (khusus pemilik) — angka hari ini dari DB
 │   ├── produk.php            Daftar master produk (khusus pemilik)
 │   ├── produk_tambah.php     Tambah/ubah produk + unggah foto (khusus pemilik)
-│   ├── kategori.php          Daftar kategori + panel tambah/ubah (khusus pemilik)
+│   ├── kategori.php          Daftar kategori + panel tambah/ubah/hapus (khusus pemilik)
 │   ├── barang_masuk.php      Pencatatan barang masuk
 │   ├── barang_keluar.php     Pencatatan barang keluar
 │   ├── cek_harga.php         Cek harga & stok (beranda penjaga)
 │   ├── stock_opname.php      Lembar hitung + penyesuaian stok (khusus pemilik)
-│   ├── pemasok.php           Halaman cadangan (placeholder)
-│   ├── laporan.php           Halaman cadangan (placeholder)
-│   └── pengguna.php          Halaman cadangan (placeholder)
+│   ├── pemasok.php           Grid pemasok + panel detail (khusus pemilik)
+│   ├── pemasok_tambah.php    Tambah/ubah pemasok (`?id=<id>` untuk ubah)
+│   ├── laporan.php           Laporan persediaan + unduh CSV (`?unduh=csv`)
+│   └── pengguna.php          Kelola pengguna: tambah/ubah/sandi/aktif (khusus pemilik)
 ├── auth/
 │   ├── login.php             Formulir login
 │   ├── proses_login.php      Pemroses login (POST, CSRF, password_verify)
@@ -95,16 +98,16 @@ Front-end hampir seluruhnya selesai. Basis data PostgreSQL menopang modul login,
 │   ├── header_public.php     Kerangka publik: logo + tombol "Masuk Petugas"
 │   ├── footer.php            Penutup tag halaman, pemanggilan file app.js
 │   ├── auth.php              Pemeriksa login (wajib di-include di awal file admin)
-│   ├── akses.php             Aturan peran: peran_sekarang(), beranda(), wajib_peran()
+│   ├── akses.php             Aturan peran: peran_sekarang(), beranda(), wajib_login(), wajib_peran()
 │   ├── csrf.php              Helper token pengaman CSRF
-│   ├── helpers.php           Fungsi bantuan: $base, e(), status_stok(), rupiah(), ikon()
+│   ├── helpers.php           Fungsi bantuan: $base, e(), get_teks(), url_query(), status_stok(), rupiah(), inisial(), waktu_login(), ikon()
 │   ├── koneksi.php           Koneksi PDO ke PostgreSQL
+│   ├── kartu_produk.php      Potongan kartu produk (dipakai katalog & respons infinite scroll)
 │   ├── mutasi.php            Penyimpanan transaksi: catat_transaksi(), catat_opname(), baris_dari_post(), nomor_transaksi()
-│   ├── pagination.php        Komponen tombol paginasi server-side (katalog publik)
-│   └── query.php             Fungsi baca data: ambil_produk(), ambil_produk_id(), ambil_kategori(), ambil_pemasok(), riwayat_opname(), mutasi_terakhir()
+│   └── query.php             Seluruh SQL: produk, kategori, pemasok, pengguna, opname, mutasi, rekap & riwayat laporan
 ├── assets/
-│   ├── css/style.css         Seluruh aturan styling dan desain sistem
-│   ├── js/app.js             Logika stepper, hitung stok, live filter, preview foto
+│   ├── css/style.css         Seluruh aturan styling, desain sistem, dan `@media print` laporan
+│   ├── js/app.js             Logika stepper, hitung stok, live filter, preview foto, paginasi, kirim-otomatis filter, infinite scroll, cetak
 │   ├── img/produk/           Berkas foto produk hasil unggahan (nama acak)
 │   └── component/*.svg       Koleksi aset ikon SVG
 ├── sql/
@@ -164,20 +167,21 @@ Front-end hampir seluruhnya selesai. Basis data PostgreSQL menopang modul login,
 
 | URL | Hak Akses | Status Fungsional |
 |---|---|---|
-| `index.php` | Publik | Berfungsi normal |
+| `index.php` | Publik | Berfungsi normal — katalog, filter, pengurutan; `?page=` & `?potongan=1` (infinite scroll) |
 | `auth/login.php` | Publik | Tampilan aktif + pemroses login nyata |
 | `auth/logout.php` | Pengguna Login | Berfungsi normal |
-| `admin/index.php` | Pemilik | Menampilkan data statis |
+| `admin/index.php` | Pemilik | Angka barang masuk/keluar hari ini & total produk dari DB |
 | `admin/produk.php` | Pemilik | Daftar, cari, filter, paginasi client-side, ubah/hapus |
 | `admin/produk_tambah.php` | Pemilik | Tambah produk dan ubah produk (`?edit=<id>`) + ganti foto |
-| `admin/kategori.php` | Pemilik | Daftar dari DB, panel belum menyimpan |
+| `admin/kategori.php` | Pemilik | Daftar dari DB; tambah/ubah/hapus tersimpan (`?tambah=`, `?edit=`), hapus ditolak bila dipakai |
 | `admin/barang_masuk.php` | Pemilik, Penjaga | Data dari DB + kalkulasi JS; POST menyimpan stok & nomor `BM-####` |
 | `admin/barang_keluar.php` | Pemilik, Penjaga | Data dari DB + kalkulasi JS; POST menyimpan stok & nomor `BK-####`, ditolak bila melebihi stok |
 | `admin/cek_harga.php` | Pemilik, Penjaga | Beranda penjaga: cari/filter produk, kartu harga + stok + status |
 | `admin/stock_opname.php` | Pemilik | Lembar hitung fisik, filter kategori, simpan penyesuaian `SO-####`, riwayat grup per nomor |
-| `admin/pemasok.php` | Pemilik | Masih kosong |
-| `admin/laporan.php` | Pemilik | Masih kosong |
-| `admin/pengguna.php` | Pemilik | Masih kosong |
+| `admin/pemasok.php` | Pemilik | Grid kartu + cari + panel detail (`?id=`) berisi pasokan bulan ini & riwayat BM |
+| `admin/pemasok_tambah.php` | Pemilik | Tambah pemasok; `?id=<id>` untuk ubah |
+| `admin/laporan.php` | Pemilik | Filter `periode`/`dari`/`sampai`/`jenis`/`kategori`/`pencatat`, rekap, riwayat; `?unduh=csv` |
+| `admin/pengguna.php` | Pemilik | Tab peran, tambah/ubah (`?tambah=`, `?ubah=`), atur ulang sandi (`?reset=`), sakelar aktif |
 
 Halaman khusus pemilik yang dibuka akun penjaga akan mengalihkan kembali ke `admin/cek_harga.php` disertai pesan "Halaman ini hanya untuk pemilik toko."
 
@@ -219,28 +223,29 @@ Harga beli dan jual difungsikan sebagai referensi informasi visual staf dan pemb
 
 | Masalah | Letak Berkas | Dampak |
 |---|---|---|
-| Penyimpanan formulir kategori belum ada | `admin/kategori.php` | Tambah/ubah kategori masih antarmuka saja; produk (tambah/ubah/hapus), transaksi sudah menulis ke DB |
 | Hapus produk dengan riwayat mutasi ditolak | `admin/produk.php`, `sql/01_schema.sql` | FK `ON DELETE RESTRICT` menjaga audit stok; belum ada soft-delete/arsip, jadi produk lama tidak bisa dihapus permanen |
 | Sesi opname tanpa selisih tidak muncul di Riwayat | `admin/stock_opname.php`, `includes/mutasi.php` | Riwayat khusus penyesuaian; sesi yang seluruh stoknya sesuai tidak menulis mutasi. Tambahkan tabel header opname bila audit sesi hitung penuh dibutuhkan |
 | Kredensial koneksi DB tertulis langsung (*hardcoded*) | `includes/koneksi.php` | Relatif aman untuk keperluan repositori lokal tugas PBL, tetapi wajib dipindahkan ke berkas lingkungan (*env/config*) sebelum tahap rilis/hosting |
-| Jumlah 5 baris data per halaman di tabel admin | `admin/produk.php`, `admin/kategori.php` | Dokumen desain PRD menentukan standar 8 baris per halaman |
-| Belum ada stylesheet khusus cetak (*print*) | — | Kebutuhan PRD RPT-4 tombol "Cetak" belum dapat menghasilkan tata letak fisik yang rapi |
+| Jumlah 5 baris data per halaman di tabel admin | `admin/produk.php`, `admin/kategori.php`, `admin/laporan.php` | Dokumen desain PRD menentukan standar 8 baris per halaman |
+| Tata letak cetak masih minimal | `assets/css/style.css` (`@media print`) | Laporan tercetak sudah menyembunyikan sidebar/filter/tombol dan menampilkan semua baris, tetapi header kop surat, judul periode, dan ringkasan rekap belum ikut tercetak |
 | Rasio kontras warna di bawah standar WCAG AA | `--primary #8B7CF6` (teks putih rasio ≈3.0:1), `--muted #8E8E99` di atas putih ≈3.2:1 | Keterbacaan visual layar; lihat catatan `DESIGN.md` §7 |
+| Belum ada `:focus-visible` / `scope="col"` | `assets/css/style.css`, tabel `admin/*.php` | Navigasi keyboard tidak terlihat jelas; pembaca layar tidak mengumumkan hubungan judul-kolom |
 | Belum memiliki pengaman frekuensi akses (*rate limiting*) | `auth/proses_login.php` | Kerentanan serangan *brute force*; wajib ditambahkan sebelum aplikasi dirilis daring |
+| Ekspor data produk belum ada | `admin/produk.php` (PRD-7) | Tombol "Ekspor" masih `href="#"` |
 
 ## Tahapan Kerja Berikutnya
 
 Disusun secara urut; penyelesaian tiga poin teratas akan membuka jalan untuk pengerjaan modul lainnya.
 
-1. **✅ Integrasi Lapisan Basis Data — selesai** — `includes/query.php` menyediakan `ambil_produk()`, `ambil_kategori()`, `ambil_pemasok()`, dan `mutasi_terakhir()`; `includes/data_produk.php` beserta array statis di `index.php`, `admin/produk.php`, `admin/kategori.php`, `admin/barang_masuk.php`, dan `admin/barang_keluar.php` sudah diganti query SQL. Indeks `nama_produk`, `no_transaksi`, dan `tanggal` sudah ditambahkan di `sql/01_schema.sql`, dan `sql/03_seed_demo.sql` mengisi data contoh.
-2. **✅ Penerapan Hak Akses (Otorisasi) — selesai** — `includes/auth.php` aktif di seluruh 11 halaman `admin/*.php`, `wajib_peran('pemilik')` dipasang di 8 halaman khusus pemilik, menu sidebar mengikuti peran (8 item vs 3 item), dan penjaga kini beranda di `admin/cek_harga.php`.
+1. **✅ Integrasi Lapisan Basis Data — selesai** — `includes/query.php` menyediakan fungsi baca untuk produk, kategori, pemasok (+ pasokan & riwayat pemasok), pengguna, riwayat opname, mutasi terakhir, serta rekap & riwayat laporan; array statis di `index.php`, `admin/produk.php`, `admin/kategori.php`, `admin/barang_masuk.php`, dan `admin/barang_keluar.php` sudah diganti query SQL. Indeks `nama_produk`, `no_transaksi`, dan `tanggal` sudah ditambahkan di `sql/01_schema.sql`, dan `sql/03_seed_demo.sql` mengisi data contoh.
+2. **✅ Penerapan Hak Akses (Otorisasi) — selesai** — `includes/auth.php` aktif di seluruh 12 halaman `admin/*.php`, `wajib_peran('pemilik')` dipasang di 9 halaman khusus pemilik (dasbor, produk, produk_tambah, kategori, stock_opname, pemasok, pemasok_tambah, laporan, pengguna), menu sidebar mengikuti peran (8 item vs 3 item), dan penjaga kini beranda di `admin/cek_harga.php`. Handler unduh CSV juga dijaga `wajib_peran('pemilik')` sebelum mengirim header berkas.
 3. **✅ Pemroses Simpan Transaksi (POST) — selesai** — `includes/mutasi.php::catat_transaksi()` menjalankan satu *DB transaction*: kunci baris produk (`FOR UPDATE`), pembaruan stok, dan `INSERT` `mutasi_stok` per produk; nomor `BM-/BK-` dari *sequence* PostgreSQL (`bm_seq`, `bk_seq`), validasi server mencakup tanggal, pemasok, sesi, kuantitas > 0, serta `keluar ≤ stok`. Pesan sukses/gagal lewat *flash* (`.alert--ok` / `.alert`).
 4. **✅ Halaman Cek Harga — selesai** — `admin/cek_harga.php` kini memuat pencarian live (`?q=`, fallback GET), *chip* kategori (`?kategori=`), kartu harga jual + status + `<progress>` stok (skala 3× minimum), jumlah hasil, keadaan kosong, dan tombol pintas ke Barang Keluar. `app.js` memperbarui jumlah hasil serta menyembunyikan kartu tanpa perlu memuat ulang.
 5. **✅ Stock Opname — selesai** — `admin/stock_opname.php` memuat lembar hitung fisik dari DB, filter kategori client-side, ringkasan Sesuai/Berselisih/Belum, validasi catatan wajib saat selisih, dan aksi "Simpan Penyesuaian". `includes/mutasi.php::catat_opname()` mengunci baris produk, memperbarui stok, dan menulis mutasi `opname` bernomor `SO-####` (jumlah bertanda) dalam satu DB transaction; `query.php::riwayat_opname()` menampilkan riwayat per nomor.
-6. **Laporan Persediaan** — filter data, kartu rekapitulasi (stok awal/masuk/keluar/akhir), tabel detail pergerakan mutasi, serta fitur cetak + unduh data (format berkas menyesuaikan poin kesepakatan PRD nomor 8).
-7. **Master Data** — modul Pemasok (tampilan *card grid* + riwayat suplai), modul Pengguna (tab peran, tambah/ubah data, atur ulang sandi, sakelar aktivasi), dan widget Dasbor (daftar perlu restock, donat stok, mutasi terbaru, grafik tren 7 hari).
+6. **✅ Laporan Persediaan — selesai** — `admin/laporan.php` memilih periode (hari ini / 7 hari / bulan ini / bulan lalu / kustom `dari`–`sampai`), jenis mutasi, kategori, dan pencatat; nilai filter dipertahankan di form setelah submit. `query.php::ambil_rekap_mutasi()` menghitung total transaksi, masuk, keluar (+ rincian terjual/rusak/kedaluwarsa), penyesuaian, nominal, stok awal (`DISTINCT ON` stok terakhir sebelum `$dari`), dan stok akhir; `ambil_riwayat_mutasi()` menampilkan detail pergerakan (JOIN produk/kategori/users/pemasok, `LIMIT 100` + paginasi client-side 7 baris). `?unduh=csv` mengalirkan seluruh baris terfilter sebagai CSV UTF-8 (BOM) dengan otorisasi pemilik; tombol "Cetak" memakai `@media print`.
+7. **Master Data sebagian — selesai** — Pemasok (`admin/pemasok.php`, `admin/pemasok_tambah.php`): grid kartu, cari client-side, panel detail berisi kontak/alamat, pasokan bulan ini, dan riwayat nomor BM; tambah/ubah dengan validasi nama & telepon. Pengguna (`admin/pengguna.php`): tab Semua/Admin/Penjaga, tambah penjaga (username 3–50 karakter, sandi ≥8), ubah profil, atur ulang sandi, sakelar aktif (menolak menonaktifkan akun sendiri). **Belum:** widget Dasbor (perlu restock, donat stok, mutasi terbaru, grafik tren 7 hari).
 8. **✅ CRUD Produk + Unggah Foto — selesai; ekspor menyusul** — `admin/produk_tambah.php` menyimpan dan memperbarui produk, kode `PRD-###` dari MAX + advisory lock, kategori dari `ambil_kategori()`, validasi harga/stok, foto JPG/PNG ≤2 MB dengan nama acak ke `assets/img/produk/`, serta render ulang yang mempertahankan isian saat validasi gagal. Halaman daftar punya aksi ubah (`?edit=`) dan hapus (POST + CSRF + konfirmasi) yang menghapus berkas foto; hapus produk dengan riwayat mutasi ditolak. Ekspor CSV (PRD-7) belum dibangun.
-9. **Penyempurnaan Akhir (*Finishing*)** — penanganan tampilan saat data kosong dan pesan galat, optimasi tampilan responsif layar ponsel untuk halaman admin, visualisasi fokus navigasi keyboard (*focus-visible*), perbaikan kontras rasio warna, dan styling CSS cetak.
+9. **Penyempurnaan Akhir (*Finishing*)** — penanganan tampilan saat data kosong dan pesan galat, optimasi tampilan responsif layar ponsel untuk halaman admin, visualisasi fokus navigasi keyboard (*focus-visible*), `scope="col"` + *skip link*, perbaikan kontras rasio warna, serta kop dan ringkasan rekap pada tata letak cetak laporan.
 
 ## Daftar Periksa Pengujian Manual
 
@@ -300,5 +305,13 @@ Telah diuji dan diverifikasi langsung pada basis data lokal `sembako_a1` (menggu
 - [x] Ubah Produk tidak valid (nama kosong, kategori 999, harga `abc`) → `200`, 3 `.alert`, DB tidak berubah; POST tanpa CSRF → `403`
 - [x] Hapus Produk: POST + CSRF + konfirmasi → baris & foto terhapus + flash sukses; produk dengan baris `mutasi_stok` → ditolak dengan flash, baris/foto tetap; penjaga → `302 cek_harga.php`
 - [x] POST tanpa CSRF → `403`; baris & berkas uji dibersihkan setelah pengujian
+- [x] Kategori: tambah kategori baru → flash "Kategori … tersimpan" dan opsi muncul di form produk; ubah nama/deskripsi → tabel langsung berubah; hapus kategori yang masih punya produk → ditolak
+- [x] Pemasok: grid menampilkan avatar inisial + "Pasokan terakhir" + "N× bulan ini"; `?id=` membuka panel detail (kontak, telepon, alamat, pasokan bulan ini, riwayat BM); tambah pemasok → baris baru dan panel detail terbuka; telepon `abc` → flash galat
+- [x] Pengguna: tab Semua/Admin/Penjaga menghitung jumlah per peran; tambah penjaga → dapat login; username ganda → ditolak; sandi < 8 → ditolak; atur ulang sandi → sandi lama gagal, baru berhasil; sakelar aktif → akun nonaktif gagal login; menonaktifkan akun sendiri → ditolak
+- [x] Laporan: `?periode=bulan` (bawaan) menampilkan rekap bulan berjalan; `?periode=hari`, `7hari`, `lalu`, dan `kustom&dari=…&sampai=…` mengubah rentang; `jenis`, `kategori`, `pencatat` tersaring dan tetap `selected` setelah submit
+- [x] Laporan: rekap memenuhi `stok_awal + masuk − keluar + penyesuaian = stok_akhir`; filter kosong → baris "Tidak ada pergerakan stok pada filter ini"
+- [x] Laporan: `?unduh=csv` → `Content-Type: text/csv; charset=UTF-8` + `Content-Disposition: attachment; filename="laporan-mutasi-…-sd-….csv"`, diawali BOM `EF BB BF`, baris sesuai filter; penjaga/tanpa login → dialihkan, bukan men-download
+- [x] Laporan: nilai tanggal tidak valid (`2026-02-30`, `2026-1-3`, `<script>`) jatuh ke bawaan dan tidak mengubah query
+- [x] `php -l` bersih untuk `admin/laporan.php` dan `includes/query.php` setelah penambahan modul laporan
 - [ ] Pengujian fungsionalitas pencarian katalog publik, filter *chip*, pengurutan ketersediaan, serta paginasi
 - [ ] Validasi Barang Keluar sisi klien: kontrol stepper dilarang melampaui sisa stok; sisa stok berubah warna merah jika bernilai ≤ 0
