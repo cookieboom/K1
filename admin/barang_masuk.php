@@ -37,7 +37,7 @@ include __DIR__ . '/../includes/header_admin.php';
 
 $barang = ambil_produk();
 $pemasok = ambil_pemasok();
-$sesi_ini = mutasi_terakhir('masuk', 100);
+$hari_ini = mutasi_terakhir('masuk', 100);
 ?>
             <header class="row between">
                 <h1>Catat Barang Masuk</h1>
@@ -120,9 +120,9 @@ $sesi_ini = mutasi_terakhir('masuk', 100);
                 </form>
 
                 <aside class="card card--soft stack aside">
-                    <h3>Masuk sesi ini</h3>
+                    <h3>Masuk Hari Ini</h3>
                     <div class="stack" data-paginasi="5">
-                    <?php foreach ($sesi_ini as $m): ?>
+                    <?php foreach ($hari_ini as $m): ?>
                         <div class="tile row">
                             <span class="icon icon--dark center"><?php echo ikon('truck', 16); ?></span>
                             <div>
@@ -133,7 +133,7 @@ $sesi_ini = mutasi_terakhir('masuk', 100);
                         </div>
                     <?php endforeach; ?>
                     </div>
-                    <?php if (!$sesi_ini): ?><p class="muted small">Belum ada penerimaan hari ini.</p><?php endif; ?>
+                    <?php if (!$hari_ini): ?><p class="muted small">Belum ada penerimaan hari ini.</p><?php endif; ?>
                 </aside>
             </div>
 <?php include __DIR__ . '/../includes/footer.php'; ?>

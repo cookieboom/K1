@@ -141,7 +141,7 @@ Data awal kategori dari desain: Beras & Tepung, Minyak, Mi Instan, Minuman, Bumb
 | IN-3 | Pencarian produk per baris; menampilkan stok saat ini, input kuantitas (kontrol `±`), serta estimasi stok baru beserta perubahannya (+N) | P0 |
 | IN-4 | Baris ringkasan: total varian produk dan total akumulasi unit barang | P1 |
 | IN-5 | Saat disimpan, stok bertambah dan baris `masuk` dicatat ke mutasi stok dengan data stok sebelum/sesudah | P0 |
-| IN-6 | Panel samping "Masuk sesi ini" menampilkan daftar transaksi penerimaan dalam sesi jaga berjalan | P1 |
+| IN-6 | Panel samping menampilkan daftar transaksi penerimaan dalam sesi jaga berjalan | P1 |
 | IN-7 | Teks pengingat: lakukan verifikasi fisik sebelum menyimpan; kesalahan input diselesaikan oleh pemilik melalui Stock Opname | P1 |
 
 ### 5.7 Barang Keluar (Admin, Penjaga)

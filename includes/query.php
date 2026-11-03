@@ -344,7 +344,8 @@ function riwayat_opname(int $batas = 10): array
 }
 
 // Baris mutasi hari ini (bukan per transaksi) untuk panel samping;
-// pemasok hanya terisi pada mutasi barang masuk.
+// pemasok hanya terisi pada mutasi barang masuk. id_mutasi DESC memecah
+// timestamp kembar dalam satu nota agar urutannya stabil.
 function mutasi_terakhir(string $jenis, int $batas = 5): array
 {
     global $pdo;
@@ -356,7 +357,7 @@ function mutasi_terakhir(string $jenis, int $batas = 5): array
       LEFT JOIN pemasok ps USING (id_pemasok)
           WHERE m.jenis = :jenis
             AND m.tanggal::date = CURRENT_DATE
-       ORDER BY m.tanggal DESC
+       ORDER BY m.tanggal DESC, m.id_mutasi DESC
           LIMIT :batas'
     );
     $stmt->bindValue(':jenis', $jenis);
