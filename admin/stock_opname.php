@@ -105,7 +105,10 @@ include __DIR__ . '/../includes/header_admin.php';
                     <p class="muted small">Produk › Penyesuaian stok</p>
                     <h1>Stock Opname</h1>
                 </div>
-                <p class="muted small"><?php echo count($barang); ?> produk · <?php echo count($kategori); ?> kategori</p>
+                <div class="row">
+                    <p class="muted small"><?php echo count($barang); ?> produk · <?php echo count($kategori); ?> kategori</p>
+                    <label class="input"><?php echo ikon('search'); ?><input type="search" placeholder="Cari nama atau kode produk..." aria-label="Cari produk" data-opname-cari></label>
+                </div>
             </header>
 
             <?php if ($galat !== ''): ?>
@@ -159,9 +162,9 @@ include __DIR__ . '/../includes/header_admin.php';
                         </article>
                     </div>
 
-                    <p class="muted small">Filter kategori hanya menyaring tampilan; semua isian stok fisik yang tidak kosong tetap disimpan.</p>
+                    <p class="muted small">Filter kategori dan pencarian hanya menyaring tampilan; semua isian stok fisik yang tidak kosong tetap disimpan, termasuk di halaman lain.</p>
 
-                    <div class="scroll">
+                    <div class="scroll" data-paginasi="10">
                         <table class="table">
                             <thead>
                                 <tr>
@@ -175,11 +178,9 @@ include __DIR__ . '/../includes/header_admin.php';
                                 </tr>
                             </thead>
                             <tbody>
-                                <?php if (!$barang): ?>
-                                    <tr data-baris-kosong>
-                                        <td colspan="7" class="muted text-center">Belum ada produk. Tambahkan produk dulu di menu Produk.</td>
-                                    </tr>
-                                <?php endif; ?>
+                                <tr data-baris-kosong<?php echo $barang ? ' hidden' : ''; ?>>
+                                    <td colspan="7" class="muted text-center"><?php echo $barang ? 'Tidak ada produk yang cocok dengan pencarian atau kategori.' : 'Belum ada produk. Tambahkan produk dulu di menu Produk.'; ?></td>
+                                </tr>
                                 <?php foreach ($barang as $p): ?>
                                     <?php
                                     $id = (int) $p['id_produk'];

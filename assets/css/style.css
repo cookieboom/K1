@@ -271,6 +271,7 @@ svg {
 
 .input:focus-within {
     outline: 2px solid var(--primary);
+    outline-offset: -2px;
 }
 
 .input input,
@@ -726,10 +727,6 @@ nav.row {
         display: none;
     }
 
-    main footer.row {
-        flex-wrap: wrap;
-    }
-
     .shell {
         padding: 20px 16px;
     }
@@ -788,8 +785,34 @@ main > header .input {
     min-width: 260px;
 }
 
-footer > [data-nav-halaman] {
+@media (max-width: 640px) {
+    form.row,
+    form.row > .input,
+    main > header .input {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .card > .row.between {
+        flex-wrap: wrap;
+    }
+}
+
+[data-nav-halaman] {
     flex-shrink: 0;
+    gap: 4px;
+}
+
+main footer.row {
+    flex-wrap: wrap;
+}
+
+main footer.row > .row:last-child {
+    margin-left: auto;
+}
+
+.tile > strong {
+    white-space: nowrap;
 }
 
 .table[data-mutasi] th,
@@ -948,10 +971,17 @@ main .card--ringkas {
 }
 
 /* Rentang tanggal kustom Laporan: dua tanggal + tombol terapkan dalam satu kotak */
+/* Lebar mengikuti isi; boleh meluber ke kolom sebelah yang kosong di baris ini */
 .input--rentang {
+    width: max-content;
     gap: 6px;
     padding: 0 6px 0 12px;
     font-size: 13px;
+}
+
+.input--rentang input::-webkit-calendar-picker-indicator {
+    margin: 0;
+    padding: 0;
 }
 
 .input--rentang .btn--icon {
@@ -962,5 +992,5 @@ main .card--ringkas {
 /* Katalog: kartu di luar layar tidak di-layout/paint sampai mendekati layar */
 [data-katalog] > article {
     content-visibility: auto;
-    contain-intrinsic-size: auto 360px;
+    contain-intrinsic-height: auto 360px;
 }

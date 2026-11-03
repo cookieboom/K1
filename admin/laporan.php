@@ -33,6 +33,12 @@ $id_kategori = (int) get_teks('kategori');
 $id_pencatat = (int) get_teks('pencatat');
 $saring = ['jenis' => $jenis, 'id_kategori' => $id_kategori, 'id_pencatat' => $id_pencatat];
 
+$label_jenis = [
+    'masuk' => ['Masuk', 'masuk', ''],
+    'keluar' => ['Keluar', 'keluar', 'badge--abu'],
+    'opname' => ['Penyesuaian', 'clipboard-check', 'badge--kuning'],
+];
+
 // Batas unduhan lebih longgar dari tampilan; halaman dibatasi + pagination JS.
 if (get_teks('unduh') === 'csv') {
     $semua = ambil_riwayat_mutasi($dari, $sampai, $saring, 100000);
@@ -41,24 +47,18 @@ if (get_teks('unduh') === 'csv') {
     header('Cache-Control: no-store');
     $keluar = fopen('php://output', 'w');
     fwrite($keluar, "\xEF\xBB\xBF");
-    fputcsv($keluar, ['Tanggal', 'Jam', 'No. Transaksi', 'Kode Produk', 'Nama Produk', 'Kategori', 'Jenis', 'Jumlah', 'Satuan', 'Stok Sebelum', 'Stok Setelah', 'Pencatat', 'Keterangan']);
+    fputcsv($keluar, ['Tanggal', 'Jam', 'No. Transaksi', 'Kode Produk', 'Nama Produk', 'Kategori', 'Jenis', 'Jumlah', 'Satuan', 'Stok Sebelum', 'Stok Setelah', 'Pencatat', 'Keterangan'], escape: '');
     foreach ($semua as $r) {
         fputcsv($keluar, [
             $r['tanggal_mutasi'], $r['jam'], $r['no_transaksi'], $r['kode_produk'], $r['nama_produk'],
             $r['nama_kategori'], $label_jenis[$r['jenis']][0] ?? $r['jenis'], (int) $r['jumlah'], $r['satuan'],
             (int) $r['stok_sebelum'], (int) $r['stok_setelah'], $r['nama'],
             trim(($r['keterangan'] ?? '') . (isset($r['alasan']) && !in_array($r['alasan'], ['stock opname', null], true) ? ' (' . $r['alasan'] . ')' : '')),
-        ]);
+        ], escape: '');
     }
     fclose($keluar);
     exit;
 }
-
-$label_jenis = [
-    'masuk' => ['Masuk', 'masuk', ''],
-    'keluar' => ['Keluar', 'keluar', 'badge--abu'],
-    'opname' => ['Penyesuaian', 'clipboard-check', 'badge--kuning'],
-];
 
 $kategori = ambil_kategori();
 $petugas = ambil_pengguna();
@@ -69,6 +69,7 @@ $riwayat = ambil_riwayat_mutasi($dari, $sampai, $saring, 100);
 $ada_kategori = in_array($id_kategori, array_column($kategori, 'id_kategori'), true);
 $ada_pencatat = in_array($id_pencatat, array_column($petugas, 'id_user'), true);
 $angka = fn($n) => number_format((int) $n, 0, ',', '.');
+$catatan_stok = $jenis !== '' || $id_pencatat > 0 ? ' · semua jenis & pencatat' : '';
 
 include __DIR__ . '/../includes/header_admin.php';
 ?>
@@ -142,7 +143,7 @@ include __DIR__ . '/../includes/header_admin.php';
                 <article class="card card--soft card--ringkas stack">
                     <p class="muted">Stok awal</p>
                     <p class="display"><?php echo $angka($rekap['stok_awal']); ?></p>
-                    <p class="muted small">unit per <?php echo $tanggal($dari); ?></p>
+                    <p class="muted small">unit per <?php echo $tanggal($dari) . $catatan_stok; ?></p>
                 </article>
                 <article class="card card--gradient card--ringkas stack">
                     <p>Barang masuk</p>
@@ -165,14 +166,14 @@ include __DIR__ . '/../includes/header_admin.php';
                 <article class="card card--soft card--ringkas stack">
                     <p class="muted">Stok akhir</p>
                     <p class="display"><?php echo $angka($rekap['stok_akhir']); ?></p>
-                    <p class="muted small">unit per <?php echo $tanggal($sampai); ?></p>
+                    <p class="muted small">unit per <?php echo $tanggal($sampai) . $catatan_stok; ?><?php echo $rekap['stok_produk_baru'] ? ' · +' . $angka($rekap['stok_produk_baru']) . ' stok awal produk baru' : ''; ?></p>
                 </article>
             </section>
 
             <section class="card card--soft stack fill">
                 <div class="row between">
                     <h3>Riwayat Pergerakan Stok</h3>
-                    <p class="muted small"><?php echo $angka(count($riwayat)); ?> catatan</p>
+                    <p class="muted small"><?php echo count($riwayat) < $rekap['total_transaksi'] ? $angka(count($riwayat)) . ' terbaru dari ' . $angka($rekap['total_transaksi']) . ' catatan · unduh untuk semua' : $angka(count($riwayat)) . ' catatan'; ?></p>
                 </div>
 
                 <div class="scroll" data-paginasi="7">
@@ -188,7 +189,7 @@ include __DIR__ . '/../includes/header_admin.php';
                         <?php endif; ?>
                         <?php foreach ($riwayat as $r): ?>
                             <?php [$label, $ikon, $warna] = $label_jenis[$r['jenis']] ?? [$r['jenis'], 'file-text', 'badge--abu']; ?>
-                            <?php $jumlah = (int) $r['jumlah']; ?>
+                            <?php $jumlah = $r['jenis'] === 'keluar' ? -(int) $r['jumlah'] : (int) $r['jumlah']; ?>
                             <?php $ket = trim(($r['keterangan'] ?? '') . (in_array($r['alasan'], ['stock opname', null], true) ? '' : ($r['keterangan'] ? ' · ' : '') . ($r['alasan'] === 'terjual' ? 'Terjual' : ucfirst((string) $r['alasan'])))); ?>
                             <tr>
                                 <td class="muted"><?php echo date('j', strtotime($r['tanggal'])) . ' ' . $bulan[date('n', strtotime($r['tanggal'])) - 1] . ' · ' . $r['jam']; ?></td>

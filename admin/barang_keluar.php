@@ -117,7 +117,6 @@ $alasan = ['Terjual', 'Kedaluwarsa', 'Rusak'];
                     <?php if (!$barang): ?><p class="muted small text-center">Belum ada produk. Tambahkan produk dulu di menu Produk.</p><?php endif; ?>
 
                     <footer class="row between push">
-                        <nav class="row" aria-label="Halaman" data-nav-halaman></nav>
                         <p class="row muted small"><?php echo ikon('alert', 16); ?>Sistem hanya mengurangi stok. Total belanja dan pembayaran tidak dicatat.</p>
                         <div class="row">
                             <a class="btn" href="index.php">Batal</a>

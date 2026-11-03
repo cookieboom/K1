@@ -3,7 +3,7 @@ $page_title = 'Katalog';
 require_once __DIR__ . '/includes/helpers.php';
 require_once __DIR__ . '/includes/query.php';
 
-$kategori = ['Semua', 'Beras & Tepung', 'Minyak', 'Mi Instan', 'Minuman', 'Bumbu', 'Telur & Susu', 'Gula & Kopi', 'Kebutuhan Rumah'];
+$kategori = ['Semua', ...array_column(ambil_kategori(), 'nama_kategori')];
 
 $produk = ambil_produk();
 
