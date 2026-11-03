@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 // Semua SQL halaman dikumpulkan di sini supaya tidak tersebar di view.
 require_once __DIR__ . '/koneksi.php';
 
