@@ -14,8 +14,10 @@ $pilihan_periode = [
     'bulan' => ['Bulan ini', date('Y-m-01'), $hari_ini],
     'lalu' => ['Bulan lalu', date('Y-m-01', strtotime('first day of last month')), date('Y-m-t', strtotime('last day of last month'))],
 ];
-$tgl_valid = fn($d) => ($t = DateTime::createFromFormat('!Y-m-d', $d)) && $t->format('Y-m-d') === $d ? $d : null;
-$kustom = [$tgl_valid(get_teks('dari')) ?? date('Y-m-01'), $tgl_valid(get_teks('sampai')) ?? $hari_ini];
+$kustom = [
+    tanggal_laporan(get_teks('dari'), date('Y-m-01')),
+    tanggal_laporan(get_teks('sampai'), $hari_ini),
+];
 sort($kustom);
 $pilihan_periode['kustom'] = ['Pilih tanggal', ...$kustom];
 $rentang = function ($awal, $akhir) use ($bulan) {

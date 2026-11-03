@@ -198,8 +198,8 @@ function toggle_status_pengguna(int $id_user, bool $status): bool
 
 // ---- Laporan: rekap & riwayat mutasi ----
 // $filter: jenis ('masuk'|'keluar'|'opname'), id_kategori, id_pencatat.
-// Nilai filter divalidasi di sini (bukan cuma di view) supaya fungsi aman
-// dipanggil dari mana pun, termasuk handler unduh CSV.
+// Satu-satunya validator tanggal laporan: dipakai view untuk nilai form, dan
+// pengaman bila fungsi di bawah dipanggil langsung (mis. handler unduh CSV).
 function tanggal_laporan(string $tanggal, string $bawaan): string
 {
     $tanggal = trim($tanggal);
