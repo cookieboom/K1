@@ -245,7 +245,9 @@ function ambil_rekap_mutasi(string $dari, string $sampai, array $filter = []): a
                 COALESCE(SUM(CASE WHEN m.jenis = 'keluar' AND m.alasan = 'rusak' THEN m.jumlah END), 0) AS rusak,
                 COALESCE(SUM(CASE WHEN m.jenis = 'keluar' AND m.alasan = 'kedaluwarsa' THEN m.jumlah END), 0) AS kedaluwarsa,
                 COALESCE(SUM(CASE WHEN m.jenis = 'masuk' THEN m.jumlah * pr.harga_beli END), 0) AS nilai_nominal_masuk,
-                COALESCE(SUM(CASE WHEN m.jenis = 'keluar' THEN m.jumlah * pr.harga_jual END), 0) AS nilai_nominal_keluar
+                COALESCE(SUM(CASE WHEN m.jenis = 'keluar' AND m.alasan = 'terjual' THEN m.jumlah * pr.harga_jual END), 0) AS nilai_nominal_keluar,
+                -- Barang rusak/kedaluwarsa hilang tanpa tertukar uang: nilai kerugian.
+                COALESCE(SUM(CASE WHEN m.jenis = 'keluar' AND m.alasan IN ('rusak', 'kedaluwarsa') THEN m.jumlah * pr.harga_beli END), 0) AS nilai_kerugian
            FROM mutasi_stok m
            JOIN produk pr USING (id_produk)
           WHERE " . implode(' AND ', $syarat)
@@ -286,6 +288,7 @@ function ambil_rekap_mutasi(string $dari, string $sampai, array $filter = []): a
         'kedaluwarsa' => (int) $rekap['kedaluwarsa'],
         'nilai_nominal_masuk' => (float) $rekap['nilai_nominal_masuk'],
         'nilai_nominal_keluar' => (float) $rekap['nilai_nominal_keluar'],
+        'nilai_kerugian' => (float) $rekap['nilai_kerugian'],
         'stok_awal' => $stok_awal,
         'stok_akhir' => $stok_akhir,
     ];

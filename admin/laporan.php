@@ -161,12 +161,12 @@ include __DIR__ . '/../includes/header_admin.php';
                             <span class="chip chip--glass small">Opname <strong><?php echo ($rekap['total_penyesuaian'] > 0 ? '+' : '') . $angka($rekap['total_penyesuaian']); ?></strong></span>
                         <?php endif; ?>
                     </div>
-                    <p class="small"><?php echo rupiah($rekap['nilai_nominal_keluar']); ?> nilai jual</p>
+                    <p class="small"><?php echo rupiah($rekap['nilai_nominal_keluar']); ?> nilai jual<?php echo $rekap['nilai_kerugian'] ? ' · ' . rupiah($rekap['nilai_kerugian']) . ' kerugian' : ''; ?></p>
                 </article>
                 <article class="card card--soft card--ringkas stack">
                     <p class="muted">Stok akhir</p>
                     <p class="display"><?php echo $angka($rekap['stok_akhir']); ?></p>
-                    <p class="muted small">unit per <?php echo $tanggal($sampai) . $catatan_stok; ?><?php echo $rekap['stok_produk_baru'] ? ' · +' . $angka($rekap['stok_produk_baru']) . ' stok awal produk baru' : ''; ?></p>
+                    <p class="muted small">unit per <?php echo $tanggal($sampai) . $catatan_stok; ?></p>
                 </article>
             </section>
 
