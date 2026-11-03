@@ -224,9 +224,11 @@ function saring_mutasi(array &$syarat, array &$nilai, array $filter): void
 }
 
 // Stok awal = stok_sesudah mutasi terakhir tiap produk sebelum $dari (0 bila
-// belum pernah bergerak). Stok akhir = stok awal + masuk − keluar + selisih
-// opname. Nominal memakai harga beli/jual saat ini karena harga per transaksi
-// tidak disimpan di mutasi_stok.
+// belum pernah bergerak), disaring per kategori saja — posisi stok tidak
+// bergantung pada jenis mutasi maupun pencatat. Stok akhir = stok awal +
+// masuk − keluar + selisih opname, jadi hanya sebanding bila filter jenis
+// kosong/'masuk'+'keluar'+'opname' semua. Nominal memakai harga beli/jual saat
+// ini karena harga per transaksi tidak disimpan di mutasi_stok.
 function ambil_rekap_mutasi(string $dari, string $sampai, array $filter = []): array
 {
     global $pdo;
@@ -236,7 +238,7 @@ function ambil_rekap_mutasi(string $dari, string $sampai, array $filter = []): a
 
     $stmt = $pdo->prepare(
         "SELECT COUNT(*) AS total_transaksi,
-                COUNT(DISTINCT m.no_transaksi) AS total_nota,
+                COUNT(DISTINCT CASE WHEN m.jenis = 'masuk' THEN m.no_transaksi END) AS total_nota,
                 COALESCE(SUM(CASE WHEN m.jenis = 'masuk' THEN m.jumlah END), 0) AS total_masuk,
                 COALESCE(SUM(CASE WHEN m.jenis = 'keluar' THEN m.jumlah END), 0) AS total_keluar,
                 COALESCE(SUM(CASE WHEN m.jenis = 'opname' THEN m.jumlah END), 0) AS total_penyesuaian,
@@ -258,15 +260,19 @@ function ambil_rekap_mutasi(string $dari, string $sampai, array $filter = []): a
                 SELECT DISTINCT ON (m.id_produk) m.stok_sesudah
                   FROM mutasi_stok m
                   JOIN produk pr USING (id_produk)
-                 WHERE m.tanggal::date < :dari
+                 WHERE m.tanggal::date < :dari'
+                  . (isset($nilai[':id_kategori']) ? ' AND pr.id_kategori = :id_kategori' : '') . '
                  ORDER BY m.id_produk, m.tanggal DESC, m.id_mutasi DESC
            ) t'
     );
-    $awal->execute([':dari' => $dari]);
+    // Posisi stok hanya bergantung pada kategori, bukan jenis mutasi/pencatat:
+    // filter jenis & pencatat sengaja tidak diteruskan ke sini.
+    $awal->execute(array_intersect_key($nilai, [':dari' => true, ':id_kategori' => true]));
     $stok_awal = (int) $awal->fetchColumn();
 
     return [
         'total_transaksi' => (int) $rekap['total_transaksi'],
+        // Nota penerimaan saja (BM); kartu "Barang masuk" memakainya.
         'total_nota' => (int) $rekap['total_nota'],
         'total_masuk' => (int) $rekap['total_masuk'],
         'total_keluar' => (int) $rekap['total_keluar'],
