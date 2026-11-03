@@ -31,18 +31,43 @@ $periode = isset($pilihan_periode[get_teks('periode')]) ? get_teks('periode') : 
 $jenis = isset($pilihan_jenis[get_teks('jenis')]) ? get_teks('jenis') : '';
 $id_kategori = (int) get_teks('kategori');
 $id_pencatat = (int) get_teks('pencatat');
+$saring = ['jenis' => $jenis, 'id_kategori' => $id_kategori, 'id_pencatat' => $id_pencatat];
 
-$kategori = ambil_kategori();
-$petugas = ambil_pengguna();
-
-$rekap = ['stok_awal' => 0, 'masuk' => 0, 'jml_penerimaan' => 0, 'keluar' => 0, 'terjual' => 0, 'rusak' => 0, 'kedaluwarsa' => 0, 'stok_akhir' => 0];
-$riwayat = [];
+// Batas unduhan lebih longgar dari tampilan; halaman dibatasi + pagination JS.
+if (get_teks('unduh') === 'csv') {
+    $semua = ambil_riwayat_mutasi($dari, $sampai, $saring, 100000);
+    header('Content-Type: text/csv; charset=UTF-8');
+    header('Content-Disposition: attachment; filename="laporan-mutasi-' . $dari . '-sd-' . $sampai . '.csv"');
+    header('Cache-Control: no-store');
+    $keluar = fopen('php://output', 'w');
+    fwrite($keluar, "\xEF\xBB\xBF");
+    fputcsv($keluar, ['Tanggal', 'Jam', 'No. Transaksi', 'Kode Produk', 'Nama Produk', 'Kategori', 'Jenis', 'Jumlah', 'Satuan', 'Stok Sebelum', 'Stok Setelah', 'Pencatat', 'Keterangan']);
+    foreach ($semua as $r) {
+        fputcsv($keluar, [
+            $r['tanggal_mutasi'], $r['jam'], $r['no_transaksi'], $r['kode_produk'], $r['nama_produk'],
+            $r['nama_kategori'], $label_jenis[$r['jenis']][0] ?? $r['jenis'], (int) $r['jumlah'], $r['satuan'],
+            (int) $r['stok_sebelum'], (int) $r['stok_setelah'], $r['nama'],
+            trim(($r['keterangan'] ?? '') . (isset($r['alasan']) && !in_array($r['alasan'], ['stock opname', null], true) ? ' (' . $r['alasan'] . ')' : '')),
+        ]);
+    }
+    fclose($keluar);
+    exit;
+}
 
 $label_jenis = [
     'masuk' => ['Masuk', 'masuk', ''],
     'keluar' => ['Keluar', 'keluar', 'badge--abu'],
     'opname' => ['Penyesuaian', 'clipboard-check', 'badge--kuning'],
 ];
+
+$kategori = ambil_kategori();
+$petugas = ambil_pengguna();
+$rekap = ambil_rekap_mutasi($dari, $sampai, $saring);
+$riwayat = ambil_riwayat_mutasi($dari, $sampai, $saring, 100);
+// Opsi aktif yang tidak ada di daftar master tetap ditampilkan supaya filter
+// tidak ter-reset diam-diam setelah submit.
+$ada_kategori = in_array($id_kategori, array_column($kategori, 'id_kategori'), true);
+$ada_pencatat = in_array($id_pencatat, array_column($petugas, 'id_user'), true);
 $angka = fn($n) => number_format((int) $n, 0, ',', '.');
 
 include __DIR__ . '/../includes/header_admin.php';
@@ -88,6 +113,9 @@ include __DIR__ . '/../includes/header_admin.php';
                     <span class="input">
                         <select name="kategori">
                             <option value="">Semua kategori</option>
+                            <?php if ($id_kategori > 0 && !$ada_kategori): ?>
+                                <option value="<?php echo $id_kategori; ?>" selected>Kategori tidak dikenal (#<?php echo $id_kategori; ?>)</option>
+                            <?php endif; ?>
                             <?php foreach ($kategori as $k): ?>
                                 <option value="<?php echo (int) $k['id_kategori']; ?>"<?php echo (int) $k['id_kategori'] === $id_kategori ? ' selected' : ''; ?>><?php echo e($k['nama_kategori']); ?></option>
                             <?php endforeach; ?>
@@ -98,6 +126,9 @@ include __DIR__ . '/../includes/header_admin.php';
                     <span class="input"><?php echo ikon('user'); ?>
                         <select name="pencatat">
                             <option value="">Semua petugas</option>
+                            <?php if ($id_pencatat > 0 && !$ada_pencatat): ?>
+                                <option value="<?php echo $id_pencatat; ?>" selected>Petugas tidak dikenal (#<?php echo $id_pencatat; ?>)</option>
+                            <?php endif; ?>
                             <?php foreach ($petugas as $u): ?>
                                 <option value="<?php echo (int) $u['id_user']; ?>"<?php echo (int) $u['id_user'] === $id_pencatat ? ' selected' : ''; ?>><?php echo e($u['nama']); ?></option>
                             <?php endforeach; ?>
@@ -115,17 +146,21 @@ include __DIR__ . '/../includes/header_admin.php';
                 </article>
                 <article class="card card--gradient card--ringkas stack">
                     <p>Barang masuk</p>
-                    <p class="display">+<?php echo $angka($rekap['masuk']); ?></p>
-                    <p class="small">dari <?php echo $angka($rekap['jml_penerimaan']); ?> penerimaan</p>
+                    <p class="display">+<?php echo $angka($rekap['total_masuk']); ?></p>
+                    <p class="small">dari <?php echo $angka($rekap['total_nota']); ?> transaksi · <?php echo rupiah($rekap['nilai_nominal_masuk']); ?></p>
                 </article>
                 <article class="card card--dark card--ringkas stack">
                     <p>Barang keluar</p>
-                    <p class="display">−<?php echo $angka($rekap['keluar']); ?></p>
+                    <p class="display">−<?php echo $angka($rekap['total_keluar']); ?></p>
                     <div class="row">
                         <?php foreach (['terjual' => 'Terjual', 'rusak' => 'Rusak', 'kedaluwarsa' => 'Kedaluwarsa'] as $kunci => $label): ?>
                             <span class="chip chip--glass small"><?php echo $label; ?> <strong><?php echo $angka($rekap[$kunci]); ?></strong></span>
                         <?php endforeach; ?>
+                        <?php if ($rekap['total_penyesuaian']): ?>
+                            <span class="chip chip--glass small">Opname <strong><?php echo ($rekap['total_penyesuaian'] > 0 ? '+' : '') . $angka($rekap['total_penyesuaian']); ?></strong></span>
+                        <?php endif; ?>
                     </div>
+                    <p class="small"><?php echo rupiah($rekap['nilai_nominal_keluar']); ?> nilai jual</p>
                 </article>
                 <article class="card card--soft card--ringkas stack">
                     <p class="muted">Stok akhir</p>
@@ -148,19 +183,23 @@ include __DIR__ . '/../includes/header_admin.php';
                     <tbody>
                         <?php if (!$riwayat): ?>
                             <tr data-baris-kosong>
-                                <td colspan="7" class="muted text-center">Tidak ada pergerakan stok pada filter ini.</td>
+                                <td colspan="7" class="muted text-center">Tidak ada pergerakan stok pada filter ini. Coba ubah rentang tanggal, jenis pergerakan, kategori, atau pencatat.</td>
                             </tr>
                         <?php endif; ?>
                         <?php foreach ($riwayat as $r): ?>
-                            <?php [$label, $ikon, $warna] = $label_jenis[$r['jenis']]; ?>
+                            <?php [$label, $ikon, $warna] = $label_jenis[$r['jenis']] ?? [$r['jenis'], 'file-text', 'badge--abu']; ?>
                             <?php $jumlah = (int) $r['jumlah']; ?>
+                            <?php $ket = trim(($r['keterangan'] ?? '') . (in_array($r['alasan'], ['stock opname', null], true) ? '' : ($r['keterangan'] ? ' · ' : '') . ($r['alasan'] === 'terjual' ? 'Terjual' : ucfirst((string) $r['alasan'])))); ?>
                             <tr>
-                                <td class="muted"><?php echo date('j', strtotime($r['tanggal'])) . ' ' . $bulan[date('n', strtotime($r['tanggal'])) - 1] . ' · ' . date('H:i', strtotime($r['tanggal'])); ?></td>
+                                <td class="muted"><?php echo date('j', strtotime($r['tanggal'])) . ' ' . $bulan[date('n', strtotime($r['tanggal'])) - 1] . ' · ' . $r['jam']; ?></td>
                                 <td><strong><?php echo e($r['no_transaksi']); ?></strong></td>
-                                <td><h4><?php echo e($r['nama_produk']); ?></h4></td>
+                                <td>
+                                    <h4><?php echo e($r['nama_produk']); ?></h4>
+                                    <p class="muted small"><?php echo e($r['kode_produk'] . ' · ' . $r['nama_kategori'] . ' · stok ' . (int) $r['stok_sebelum'] . '→' . (int) $r['stok_setelah']); ?></p>
+                                </td>
                                 <td><span class="badge <?php echo $warna; ?>"><?php echo ikon($ikon, 14) . $label; ?></span></td>
-                                <td><?php echo e($r['keterangan'] ?? ''); ?></td>
-                                <td class="<?php echo $jumlah > 0 ? 'text-primary' : ''; ?>"><strong><?php echo ($jumlah > 0 ? '+' : '') . $jumlah; ?></strong></td>
+                                <td><?php echo e($ket); ?></td>
+                                <td class="<?php echo $jumlah > 0 ? 'text-primary' : ''; ?>"><strong><?php echo ($jumlah > 0 ? '+' : '') . $jumlah . ' ' . e($r['satuan']); ?></strong></td>
                                 <td><?php echo e($r['nama']); ?></td>
                             </tr>
                         <?php endforeach; ?>

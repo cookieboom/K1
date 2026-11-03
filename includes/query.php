@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 // Semua SQL halaman dikumpulkan di sini supaya tidak tersebar di view.
 require_once __DIR__ . '/koneksi.php';
 
@@ -192,6 +192,120 @@ function toggle_status_pengguna(int $id_user, bool $status): bool
     global $pdo;
     $stmt = $pdo->prepare('UPDATE users SET is_aktif = ? WHERE id_user = ?');
     return $stmt->execute([$status, $id_user]);
+}
+
+// ---- Laporan: rekap & riwayat mutasi ----
+// $filter: jenis ('masuk'|'keluar'|'opname'), id_kategori, id_pencatat.
+// Nilai filter divalidasi di sini (bukan cuma di view) supaya fungsi aman
+// dipanggil dari mana pun, termasuk handler unduh CSV.
+function tanggal_laporan(string $tanggal, string $bawaan): string
+{
+    $tanggal = trim($tanggal);
+    $t = DateTime::createFromFormat('!Y-m-d', $tanggal);
+    return $t && $t->format('Y-m-d') === $tanggal ? $tanggal : $bawaan;
+}
+
+function saring_mutasi(array &$syarat, array &$nilai, array $filter): void
+{
+    if (in_array($filter['jenis'] ?? '', ['masuk', 'keluar', 'opname'], true)) {
+        $syarat[] = 'm.jenis = :jenis_mutasi';
+        $nilai[':jenis_mutasi'] = $filter['jenis'];
+    }
+    if ((int) ($filter['id_kategori'] ?? 0) > 0) {
+        $syarat[] = 'pr.id_kategori = :id_kategori';
+        $nilai[':id_kategori'] = (int) $filter['id_kategori'];
+    }
+    if ((int) ($filter['id_pencatat'] ?? 0) > 0) {
+        $syarat[] = 'm.id_user = :id_pencatat';
+        $nilai[':id_pencatat'] = (int) $filter['id_pencatat'];
+    }
+}
+
+// Stok awal = stok_sesudah mutasi terakhir tiap produk sebelum $dari (0 bila
+// belum pernah bergerak). Stok akhir = stok awal + masuk − keluar + selisih
+// opname. Nominal memakai harga beli/jual saat ini karena harga per transaksi
+// tidak disimpan di mutasi_stok.
+function ambil_rekap_mutasi(string $dari, string $sampai, array $filter = []): array
+{
+    global $pdo;
+    $syarat = ['m.tanggal::date BETWEEN :dari AND :sampai'];
+    $nilai = [':dari' => $dari, ':sampai' => $sampai];
+    saring_mutasi($syarat, $nilai, $filter);
+
+    $stmt = $pdo->prepare(
+        "SELECT COUNT(*) AS total_transaksi,
+                COUNT(DISTINCT m.no_transaksi) AS total_nota,
+                COALESCE(SUM(CASE WHEN m.jenis = 'masuk' THEN m.jumlah END), 0) AS total_masuk,
+                COALESCE(SUM(CASE WHEN m.jenis = 'keluar' THEN m.jumlah END), 0) AS total_keluar,
+                COALESCE(SUM(CASE WHEN m.jenis = 'opname' THEN m.jumlah END), 0) AS total_penyesuaian,
+                COALESCE(SUM(CASE WHEN m.jenis = 'keluar' AND m.alasan = 'terjual' THEN m.jumlah END), 0) AS terjual,
+                COALESCE(SUM(CASE WHEN m.jenis = 'keluar' AND m.alasan = 'rusak' THEN m.jumlah END), 0) AS rusak,
+                COALESCE(SUM(CASE WHEN m.jenis = 'keluar' AND m.alasan = 'kedaluwarsa' THEN m.jumlah END), 0) AS kedaluwarsa,
+                COALESCE(SUM(CASE WHEN m.jenis = 'masuk' THEN m.jumlah * pr.harga_beli END), 0) AS nilai_nominal_masuk,
+                COALESCE(SUM(CASE WHEN m.jenis = 'keluar' THEN m.jumlah * pr.harga_jual END), 0) AS nilai_nominal_keluar
+           FROM mutasi_stok m
+           JOIN produk pr USING (id_produk)
+          WHERE " . implode(' AND ', $syarat)
+    );
+    $stmt->execute($nilai);
+    $rekap = $stmt->fetch();
+
+    $awal = $pdo->prepare(
+        'SELECT COALESCE(SUM(t.stok_sesudah), 0)
+           FROM (
+                SELECT DISTINCT ON (m.id_produk) m.stok_sesudah
+                  FROM mutasi_stok m
+                  JOIN produk pr USING (id_produk)
+                 WHERE m.tanggal::date < :dari
+                 ORDER BY m.id_produk, m.tanggal DESC, m.id_mutasi DESC
+           ) t'
+    );
+    $awal->execute([':dari' => $dari]);
+    $stok_awal = (int) $awal->fetchColumn();
+
+    return [
+        'total_transaksi' => (int) $rekap['total_transaksi'],
+        'total_nota' => (int) $rekap['total_nota'],
+        'total_masuk' => (int) $rekap['total_masuk'],
+        'total_keluar' => (int) $rekap['total_keluar'],
+        'total_penyesuaian' => (int) $rekap['total_penyesuaian'],
+        'terjual' => (int) $rekap['terjual'],
+        'rusak' => (int) $rekap['rusak'],
+        'kedaluwarsa' => (int) $rekap['kedaluwarsa'],
+        'nilai_nominal_masuk' => (float) $rekap['nilai_nominal_masuk'],
+        'nilai_nominal_keluar' => (float) $rekap['nilai_nominal_keluar'],
+        'stok_awal' => $stok_awal,
+        'stok_akhir' => $stok_awal + (int) $rekap['total_masuk'] - (int) $rekap['total_keluar'] + (int) $rekap['total_penyesuaian'],
+    ];
+}
+
+// Detail pergerakan stok untuk tabel laporan dan unduhan CSV.
+function ambil_riwayat_mutasi(string $dari, string $sampai, array $filter = [], int $limit = 100): array
+{
+    global $pdo;
+    $syarat = ['m.tanggal::date BETWEEN :dari AND :sampai'];
+    $nilai = [':dari' => $dari, ':sampai' => $sampai];
+    saring_mutasi($syarat, $nilai, $filter);
+
+    $stmt = $pdo->prepare(
+        "SELECT m.tanggal, m.tanggal::date AS tanggal_mutasi,
+                to_char(m.tanggal, 'HH24:MI') AS jam,
+                m.no_transaksi, m.jenis, m.alasan, m.jumlah, m.stok_sebelum,
+                m.stok_sesudah AS stok_setelah, m.keterangan,
+                pr.nama_produk, pr.kode_produk, pr.satuan, k.nama_kategori,
+                u.nama, ps.nama_pemasok
+           FROM mutasi_stok m
+           JOIN produk pr USING (id_produk)
+           JOIN kategori k USING (id_kategori)
+           JOIN users u USING (id_user)
+      LEFT JOIN pemasok ps USING (id_pemasok)
+          WHERE " . implode(' AND ', $syarat) . "
+       ORDER BY m.tanggal DESC, m.id_mutasi DESC
+          LIMIT :batas"
+    );
+    $nilai[':batas'] = max(1, $limit);
+    $stmt->execute($nilai);
+    return $stmt->fetchAll();
 }
 
 // Riwayat stock opname dikelompokkan per nomor SO. Hanya produk yang
