@@ -190,8 +190,10 @@ function ubah_password_pengguna(int $id_user, string $password): bool
 function toggle_status_pengguna(int $id_user, bool $status): bool
 {
     global $pdo;
-    $stmt = $pdo->prepare('UPDATE users SET is_aktif = ? WHERE id_user = ?');
-    return $stmt->execute([$status, $id_user]);
+    $stmt = $pdo->prepare('UPDATE users SET is_aktif = ?::boolean WHERE id_user = ?');
+    $stmt->bindValue(1, $status, PDO::PARAM_BOOL);
+    $stmt->bindValue(2, $id_user, PDO::PARAM_INT);
+    return $stmt->execute();
 }
 
 // ---- Laporan: rekap & riwayat mutasi ----
