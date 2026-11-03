@@ -63,6 +63,8 @@ CREATE TABLE IF NOT EXISTS mutasi_stok (
 CREATE INDEX IF NOT EXISTS idx_produk_nama ON produk (nama_produk);
 CREATE INDEX IF NOT EXISTS idx_mutasi_no_transaksi ON mutasi_stok (no_transaksi);
 CREATE INDEX IF NOT EXISTS idx_mutasi_tanggal ON mutasi_stok (tanggal);
+-- Posisi stok per produk (stok awal/akhir laporan): DISTINCT ON (id_produk) ORDER BY tanggal DESC.
+CREATE INDEX IF NOT EXISTS idx_mutasi_produk_tanggal ON mutasi_stok (id_produk, tanggal DESC);
 
 -- Nomor transaksi berurutan: BM-0001 (barang masuk), BK-0001 (barang keluar),
 -- SO-0001 (stock opname). Gagal transaksi tetap memajukan sequence; celah

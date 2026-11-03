@@ -6,8 +6,8 @@ include __DIR__ . '/../includes/header_admin.php';
 require __DIR__ . '/../includes/koneksi.php';
 
 $hari_ini = [
-    ['Barang Masuk Hari Ini', $pdo->query("SELECT COALESCE(SUM(jumlah), 0) FROM mutasi_stok WHERE jenis = 'masuk' AND tanggal::date = CURRENT_DATE")->fetchColumn(), 'masuk'],
-    ['Barang Keluar Hari Ini', $pdo->query("SELECT COALESCE(SUM(jumlah), 0) FROM mutasi_stok WHERE jenis = 'keluar' AND tanggal::date = CURRENT_DATE")->fetchColumn(), 'keluar'],
+    ['Barang Masuk Hari Ini', $pdo->query("SELECT COALESCE(SUM(jumlah), 0) FROM mutasi_stok WHERE jenis = 'masuk' AND tanggal >= CURRENT_DATE AND tanggal < CURRENT_DATE + 1")->fetchColumn(), 'masuk'],
+    ['Barang Keluar Hari Ini', $pdo->query("SELECT COALESCE(SUM(jumlah), 0) FROM mutasi_stok WHERE jenis = 'keluar' AND tanggal >= CURRENT_DATE AND tanggal < CURRENT_DATE + 1")->fetchColumn(), 'keluar'],
 ];
 $jenis_barang = $pdo->query("SELECT COUNT(*) FROM produk")->fetchColumn();
 ?>

@@ -231,7 +231,9 @@ function saring_mutasi(array &$syarat, array &$nilai, array $filter): void
 function ambil_rekap_mutasi(string $dari, string $sampai, array $filter = []): array
 {
     global $pdo;
-    $syarat = ['m.tanggal::date BETWEEN :dari AND :sampai'];
+    // Predikat rentang setengah-terbuka supaya idx_mutasi_tanggal terpakai;
+    // ::date pada kolom memaksa sequential scan.
+    $syarat = ['m.tanggal >= :dari AND m.tanggal < (:sampai::date + 1)'];
     $nilai = [':dari' => $dari, ':sampai' => $sampai];
     saring_mutasi($syarat, $nilai, $filter);
 
@@ -269,10 +271,10 @@ function ambil_rekap_mutasi(string $dari, string $sampai, array $filter = []): a
            ) t'
     );
     $param = array_intersect_key($nilai, [':dari' => true, ':sampai' => true, ':id_kategori' => true]);
-    $awal = $posisi('m.tanggal::date < :dari');
+    $awal = $posisi('m.tanggal < :dari');
     $awal->execute(array_intersect_key($param, [':dari' => true, ':id_kategori' => true]));
     $stok_awal = (int) $awal->fetchColumn();
-    $akhir = $posisi('m.tanggal::date <= :sampai');
+    $akhir = $posisi('m.tanggal < (:sampai::date + 1)');
     $akhir->execute(array_intersect_key($param, [':sampai' => true, ':id_kategori' => true]));
     $stok_akhir = (int) $akhir->fetchColumn();
 
@@ -298,7 +300,7 @@ function ambil_rekap_mutasi(string $dari, string $sampai, array $filter = []): a
 function ambil_riwayat_mutasi(string $dari, string $sampai, array $filter = [], int $limit = 100): array
 {
     global $pdo;
-    $syarat = ['m.tanggal::date BETWEEN :dari AND :sampai'];
+    $syarat = ['m.tanggal >= :dari AND m.tanggal < (:sampai::date + 1)'];
     $nilai = [':dari' => $dari, ':sampai' => $sampai];
     saring_mutasi($syarat, $nilai, $filter);
 
@@ -356,7 +358,8 @@ function mutasi_terakhir(string $jenis, int $batas = 5): array
            JOIN produk pr USING (id_produk)
       LEFT JOIN pemasok ps USING (id_pemasok)
           WHERE m.jenis = :jenis
-            AND m.tanggal::date = CURRENT_DATE
+            AND m.tanggal >= CURRENT_DATE
+            AND m.tanggal < CURRENT_DATE + 1
        ORDER BY m.tanggal DESC, m.id_mutasi DESC
           LIMIT :batas'
     );
