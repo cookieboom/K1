@@ -141,7 +141,7 @@ Data awal kategori dari desain: Beras & Tepung, Minyak, Mi Instan, Minuman, Bumb
 | IN-3 | Pencarian produk per baris; menampilkan stok saat ini, input kuantitas (kontrol `±`), serta estimasi stok baru beserta perubahannya (+N) | P0 |
 | IN-4 | Baris ringkasan: total varian produk dan total akumulasi unit barang | P1 |
 | IN-5 | Saat disimpan, stok bertambah dan baris `masuk` dicatat ke mutasi stok dengan data stok sebelum/sesudah | P0 |
-| IN-6 | Panel samping "Masuk sesi ini" menampilkan daftar transaksi penerimaan dalam sesi jaga berjalan | P1 |
+| IN-6 | Panel samping menampilkan daftar transaksi penerimaan dalam sesi jaga berjalan | P1 |
 | IN-7 | Teks pengingat: lakukan verifikasi fisik sebelum menyimpan; kesalahan input diselesaikan oleh pemilik melalui Stock Opname | P1 |
 
 ### 5.7 Barang Keluar (Admin, Penjaga)
@@ -187,6 +187,8 @@ Data awal kategori dari desain: Beras & Tepung, Minyak, Mi Instan, Minuman, Bumb
 | RPT-3 | Tabel riwayat mutasi: waktu, no. transaksi, nama produk, tipe mutasi, keterangan (alasan / nama pemasok), kuantitas, pencatat; dilengkapi paginasi | P0 |
 | RPT-4 | Fitur cetak fisik ("Cetak") dan unduh berkas ("Unduh Laporan") | P0 |
 | RPT-5 | Integritas data: Stok Awal + Masuk − Keluar ± Penyesuaian = Stok Akhir | P0 |
+
+> **Catatan implementasi (bukan perubahan kebutuhan):** RPT-1 s.d. RPT-5 sudah terpenuhi di `admin/laporan.php` + `includes/query.php`; RPT-4 memakai CSV sesuai keputusan butir 13.8. Pembacaan teknis (stok awal, nominal) dijelaskan di `DESIGN.md` §9.
 
 ### 5.11 Manajemen Pengguna (Admin)
 
@@ -336,7 +338,7 @@ Perlu diselaraskan dan disepakati sebelum tahap pengembangan lanjut:
 5. **Identitas Merek:** Wireframe awal menggunakan nama "Toko Sembako Online", sedangkan UI/UX final menggunakan "Sembako A1". Pastikan penamaan final yang disepakati mitra.
 6. **Penamaan Entitas Pengguna:** Proposal mencatat Mas Ilham sebagai pemilik toko, sedangkan desain antarmuka menempatkan Bu Sri sebagai pemilik dan Mas Ilham sebagai penjaga toko. Perlu konfirmasi data riil dan peran sebenarnya.
 7. **Komputasi widget dasbor "Terlaris Minggu Ini":** Apakah ditentukan murni berdasarkan volume unit keluar terbanyak dengan alasan `terjual`? Asumsi saat ini: ya.
-8. **Format berkas ekspor laporan:** Apakah berupa PDF, Excel/CSV, atau kedua-duanya untuk fungsi "Unduh Laporan" dan "Ekspor"?
+8. ~~**Format berkas ekspor laporan:** Apakah berupa PDF, Excel/CSV, atau kedua-duanya untuk fungsi "Unduh Laporan" dan "Ekspor"?~~ — **Diputuskan:** CSV (UTF-8 dengan BOM agar terbaca rapi di Excel). PDF tidak diimplementasikan; "Cetak" memakai tata letak cetak peramban.
 9. **Konversi satuan produk:** Barang yang sama sering kali dibeli dalam satuan karton/dus dan diecer per bungkus/pcs (cth. Aqua dus vs satuan). Pastikan apakah pencatatan sistem cukup menggunakan satu satuan tunggal per barang.
 10. **Alamat dan nomor telepon toko** yang tertera pada katalog saat ini masih merupakan data contoh ("Jl. Contoh Raya No. 1").
 11. **Tampilan foto kosong:** Katalog saat ini menggunakan kotak abu-abu *placeholder*; konfirmasikan apakah tampilan tersebut sudah memadai jika produk belum memiliki foto.

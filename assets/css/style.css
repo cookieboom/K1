@@ -271,6 +271,7 @@ svg {
 
 .input:focus-within {
     outline: 2px solid var(--primary);
+    outline-offset: -2px;
 }
 
 .input input,
@@ -391,6 +392,7 @@ input[type="checkbox"] {
 .status_available { color: var(--success); background: var(--success-bg); }
 .status_low { color: var(--warning); background: var(--warning-bg); }
 .status_out { color: var(--danger); background: var(--danger-bg); }
+.status_belum { color: var(--muted); background: var(--soft); }
 
 /* Grid produk */
 .grid {
@@ -505,6 +507,7 @@ select.status {
 .text-primary { color: var(--primary); }
 .text-warning { color: var(--warning); }
 .text-danger { color: var(--danger); }
+.text-success { color: var(--success); }
 
 .card--soft .input,
 .tile {
@@ -514,6 +517,12 @@ select.status {
 .tile {
     padding: 12px 14px;
     border-radius: 16px;
+}
+
+/* Isian di dalam baris tabel (baris sudah putih) */
+.table .input {
+    height: 40px;
+    background: var(--soft);
 }
 
 .icon--soft {
@@ -718,10 +727,6 @@ nav.row {
         display: none;
     }
 
-    main footer.row {
-        flex-wrap: wrap;
-    }
-
     .shell {
         padding: 20px 16px;
     }
@@ -780,8 +785,34 @@ main > header .input {
     min-width: 260px;
 }
 
-footer > [data-nav-halaman] {
+@media (max-width: 640px) {
+    form.row,
+    form.row > .input,
+    main > header .input {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .card > .row.between {
+        flex-wrap: wrap;
+    }
+}
+
+[data-nav-halaman] {
     flex-shrink: 0;
+    gap: 4px;
+}
+
+main footer.row {
+    flex-wrap: wrap;
+}
+
+main footer.row > .row:last-child {
+    margin-left: auto;
+}
+
+.tile > strong {
+    white-space: nowrap;
 }
 
 .table[data-mutasi] th,
@@ -792,4 +823,174 @@ footer > [data-nav-halaman] {
 
 .split:has([data-mutasi]) > .aside {
     flex-basis: 300px;
+}
+
+/* Halaman Pengguna */
+.badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--primary);
+    background: #EEEBFE;
+    border-radius: 20px;
+}
+
+.badge--dark {
+    color: #FFFFFF;
+    background: var(--dark);
+}
+
+.badge--abu {
+    color: var(--text);
+    background: var(--soft);
+}
+
+.badge--kuning {
+    color: var(--warning);
+    background: var(--warning-bg);
+}
+
+.switch {
+    width: 36px;
+    height: 20px;
+    padding: 2px;
+    background: var(--soft-hover);
+    border: none;
+    border-radius: 999px;
+    cursor: pointer;
+}
+
+.switch::after {
+    content: "";
+    display: block;
+    width: 16px;
+    height: 16px;
+    background: #FFFFFF;
+    border-radius: 50%;
+    transition: transform 0.15s;
+}
+
+.switch[aria-pressed="true"] {
+    background: var(--primary);
+}
+
+.switch[aria-pressed="true"]::after {
+    transform: translateX(16px);
+}
+
+.switch:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+.nonaktif td,
+.nonaktif h4 {
+    color: var(--muted);
+}
+
+.nonaktif .avatar {
+    background: var(--soft-hover);
+}
+
+/* Halaman Pemasok */
+/* Outline digambar ke dalam supaya tidak terpotong overflow <main> */
+.card[aria-current="true"] {
+    outline: 2px solid var(--primary);
+    outline-offset: -2px;
+}
+
+.row.wrap {
+    flex-wrap: wrap;
+}
+
+/* Seluruh kartu bisa diklik: tautan di dalamnya direntangkan menutupi kartu */
+.kartu-tautan {
+    position: relative;
+}
+
+.kartu-tautan a::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+}
+
+.kartu-tautan:hover {
+    background: var(--soft-hover);
+}
+
+/* Cetak laporan: hanya konten, semua baris tabel (abaikan paginasi) */
+@media print {
+    body {
+        padding: 0;
+        background: #FFFFFF;
+    }
+
+    .sidebar,
+    main > header .row,
+    [data-kirim-otomatis],
+    [data-nav-halaman] {
+        display: none !important;
+    }
+
+    .shell--admin {
+        height: auto;
+        padding: 0;
+    }
+
+    .table tr[hidden] {
+        display: table-row !important;
+    }
+}
+
+/* Kartu statistik Laporan */
+main .card--ringkas {
+    min-width: 0;
+    gap: 4px;
+    padding: 20px 24px;
+}
+
+.card--ringkas .display {
+    font-size: 32px;
+    font-weight: 600;
+}
+
+.card--ringkas .row {
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 4px;
+}
+
+.card--ringkas .chip {
+    padding: 2px 8px;
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+/* Rentang tanggal kustom Laporan: dua tanggal + tombol terapkan dalam satu kotak */
+/* Lebar mengikuti isi; boleh meluber ke kolom sebelah yang kosong di baris ini */
+.input--rentang {
+    width: max-content;
+    gap: 6px;
+    padding: 0 6px 0 12px;
+    font-size: 13px;
+}
+
+.input--rentang input::-webkit-calendar-picker-indicator {
+    margin: 0;
+    padding: 0;
+}
+
+.input--rentang .btn--icon {
+    width: 32px;
+    height: 32px;
+}
+
+/* Katalog: kartu di luar layar tidak di-layout/paint sampai mendekati layar */
+[data-katalog] > article {
+    content-visibility: auto;
+    contain-intrinsic-height: auto 360px;
 }

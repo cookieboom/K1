@@ -16,14 +16,19 @@ $hasil = array_values(array_filter($kategori, fn($k) =>
 $totalRows = count($hasil);
 $daftarKategori = $hasil;
 
-$edit = array_column($kategori, null, 'id_kategori')[(int) ($_GET['edit'] ?? 0)] ?? null;
+$edit = array_column($kategori, null, 'id_kategori')[(int) get_teks('edit')] ?? null;
+$panel = $edit || get_teks('tambah') !== '';
+$tutup = url_query(['tambah' => null, 'edit' => null]);
 ?>
             <header class="row between">
                 <div>
                     <p class="muted small"><a href="produk.php">Produk</a> › Kategori</p>
                     <h1>Kategori</h1>
                 </div>
-                <a class="btn btn--primary" href="kategori.php#nama"><?php echo ikon('plus'); ?>Tambah Kategori</a>
+                <div class="row">
+                    <a class="btn" href="produk.php"><?php echo ikon('box'); ?>Kembali ke Produk</a>
+                    <a class="btn btn--primary" href="<?php echo e(url_query(['tambah' => 1, 'edit' => null])); ?>"><?php echo ikon('plus'); ?>Tambah Kategori</a>
+                </div>
             </header>
 
             <div class="split fill">
@@ -67,7 +72,7 @@ $edit = array_column($kategori, null, 'id_kategori')[(int) ($_GET['edit'] ?? 0)]
                                     <td><?php echo $k['jumlah_produk']; ?> produk</td>
                                     <td>
                                         <div class="row">
-                                            <a class="btn btn--icon" href="<?php echo e(url_query(['edit' => $k['id_kategori']])); ?>#nama" aria-label="Edit <?php echo e($k['nama_kategori']); ?>"><?php echo ikon('pencil'); ?></a>
+                                            <a class="btn btn--icon" href="<?php echo e(url_query(['edit' => $k['id_kategori'], 'tambah' => null])); ?>" aria-label="Edit <?php echo e($k['nama_kategori']); ?>"><?php echo ikon('pencil'); ?></a>
                                             <form class="form-hapus" method="post" action="kategori.php" data-nama="<?php echo e($k['nama_kategori']); ?>">
                                                 <?php echo csrf_field(); ?>
                                                 <input type="hidden" name="hapus" value="<?php echo (int) $k['id_kategori']; ?>">
@@ -90,6 +95,7 @@ $edit = array_column($kategori, null, 'id_kategori')[(int) ($_GET['edit'] ?? 0)]
                     </footer>
                 </section>
 
+                <?php if ($panel): ?>
                 <form class="card card--soft stack aside" action="kategori.php" method="post">
                     <?php echo csrf_field(); ?>
                     <?php if ($edit): ?><input type="hidden" name="id_kategori" value="<?php echo (int) $edit['id_kategori']; ?>"><?php endif; ?>
@@ -98,19 +104,20 @@ $edit = array_column($kategori, null, 'id_kategori')[(int) ($_GET['edit'] ?? 0)]
                             <h3><?php echo $edit ? 'Edit Kategori' : 'Tambah Kategori'; ?></h3>
                             <p class="muted small">Pilihan saat menambah produk.</p>
                         </div>
-                        <a class="btn btn--icon" href="<?php echo $edit ? 'kategori.php' : 'produk.php'; ?>" aria-label="Tutup"><?php echo ikon('x'); ?></a>
+                        <a class="btn btn--icon" href="<?php echo e($tutup); ?>" aria-label="Tutup"><?php echo ikon('x'); ?></a>
                     </div>
                     <label class="stack">Nama kategori
-                        <span class="input"><input type="text" id="nama" name="nama" value="<?php echo e($edit['nama_kategori'] ?? ''); ?>" required></span>
+                        <span class="input"><input type="text" id="nama" name="nama" value="<?php echo e($edit['nama_kategori'] ?? ''); ?>" required autofocus></span>
                     </label>
                     <label class="stack">
                         <span>Deskripsi <span class="muted">(opsional)</span></span>
                         <span class="input input--area"><textarea name="deskripsi" rows="3" placeholder="Contoh: kecap, saus, garam, penyedap"><?php echo e($edit['deskripsi'] ?? ''); ?></textarea></span>
                     </label>
                     <div class="row push">
-                        <a class="btn" href="<?php echo $edit ? 'kategori.php' : 'produk.php'; ?>">Batal</a>
+                        <a class="btn" href="<?php echo e($tutup); ?>">Batal</a>
                         <button class="btn btn--primary fill" type="submit"><?php echo ikon('check'); ?><?php echo $edit ? 'Simpan Perubahan' : 'Simpan Kategori'; ?></button>
                     </div>
                 </form>
+                <?php endif; ?>
             </div>
 <?php include __DIR__ . '/../includes/footer.php'; ?>

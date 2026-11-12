@@ -37,7 +37,7 @@ include __DIR__ . '/../includes/header_admin.php';
 
 $barang = ambil_produk();
 $pemasok = ambil_pemasok();
-$sesi_ini = mutasi_terakhir('masuk', 100);
+$hari_ini = mutasi_terakhir('masuk', 100);
 ?>
             <header class="row between">
                 <h1>Catat Barang Masuk</h1>
@@ -61,7 +61,7 @@ $sesi_ini = mutasi_terakhir('masuk', 100);
                             <span class="input"><?php echo ikon('truck'); ?>
                                 <select name="id_pemasok" required>
                                     <?php foreach ($pemasok as $p): ?>
-                                        <option value="<?php echo (int) $p['id_pemasok']; ?>"><?php echo e($p['nama_pemasok']); ?></option>
+                                        <option value="<?php echo (int) $p['id_pemasok']; ?>"<?php echo get_teks('pemasok') === (string) $p['id_pemasok'] ? ' selected' : ''; ?>><?php echo e($p['nama_pemasok']); ?></option>
                                     <?php endforeach; ?>
                                 </select>
                             </span>
@@ -99,7 +99,6 @@ $sesi_ini = mutasi_terakhir('masuk', 100);
                                         </div>
                                     </td>
                                     <td><strong data-hasil><?php echo (int) $p['stok']; ?></strong> <span class="text-primary small" data-selisih>+0</span></td>
-                                    <td><button class="btn btn--icon" type="button" data-hapus-baris aria-label="Hapus baris"><?php echo ikon('trash', 16); ?></button></td>
                                 </tr>
                             <?php endforeach; ?>
                         </tbody>
@@ -109,8 +108,10 @@ $sesi_ini = mutasi_terakhir('masuk', 100);
                     <?php if (!$barang): ?><p class="muted small text-center">Belum ada produk. Tambahkan produk dulu di menu Produk.</p><?php endif; ?>
 
                     <footer class="row between push">
-                        <nav class="row" aria-label="Halaman" data-nav-halaman></nav>
-                        <p class="row muted small"><?php echo ikon('alert', 16); ?>Cek fisik barang dan jumlahnya sebelum disimpan. Kesalahan dikoreksi oleh pemilik lewat Stock Opname.</p>
+                        <div>
+                            <p class="row muted small"><?php echo ikon('alert', 16); ?>Cek fisik barang dan jumlahnya sebelum disimpan.</p>
+                            <p class="muted small">Kesalahan dikoreksi oleh pemilik lewat Stock Opname.</p>
+                        </div>
                         <div class="row">
                             <a class="btn" href="index.php">Batal</a>
                             <button class="btn btn--primary" type="submit"><?php echo ikon('check'); ?>Simpan</button>
@@ -119,20 +120,20 @@ $sesi_ini = mutasi_terakhir('masuk', 100);
                 </form>
 
                 <aside class="card card--soft stack aside">
-                    <h3>Masuk sesi ini</h3>
+                    <h3>Masuk Hari Ini</h3>
                     <div class="stack" data-paginasi="5">
-                    <?php foreach ($sesi_ini as $m): ?>
+                    <?php foreach ($hari_ini as $m): ?>
                         <div class="tile row">
                             <span class="icon icon--dark center"><?php echo ikon('truck', 16); ?></span>
                             <div>
-                                <h4><?php echo e($m['nama_pemasok'] ?? $m['nama_produk']); ?></h4>
-                                <p class="muted small">#<?php echo e($m['no_transaksi']); ?> · <?php echo date('H:i', strtotime($m['tanggal'])); ?></p>
+                                <h4><?php echo e($m['nama_produk']); ?></h4>
+                                <p class="muted small">#<?php echo e($m['no_transaksi']); ?> · <?php echo date('H:i', strtotime($m['tanggal'])); ?><?php echo $m['nama_pemasok'] ? ' · ' . e($m['nama_pemasok']) : ''; ?></p>
                             </div>
-                            <strong class="text-primary small push-left">+<?php echo (int) $m['jumlah']; ?> unit</strong>
+                            <strong class="text-primary small push-left">+<?php echo (int) $m['jumlah']; ?> <?php echo e(strtolower($m['satuan'])); ?></strong>
                         </div>
                     <?php endforeach; ?>
                     </div>
-                    <?php if (!$sesi_ini): ?><p class="muted small">Belum ada penerimaan hari ini.</p><?php endif; ?>
+                    <?php if (!$hari_ini): ?><p class="muted small">Belum ada penerimaan hari ini.</p><?php endif; ?>
                 </aside>
             </div>
 <?php include __DIR__ . '/../includes/footer.php'; ?>

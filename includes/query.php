@@ -44,14 +44,310 @@ function ambil_pemasok(): array
 {
     global $pdo;
     return $pdo->query(
-        'SELECT id_pemasok, nama_pemasok, nama_kontak, no_telp, alamat
-           FROM pemasok
-          ORDER BY nama_pemasok'
+        'SELECT ps.id_pemasok, ps.nama_pemasok, ps.nama_kontak, ps.no_telp, ps.alamat,
+                (SELECT MAX(m.tanggal) FROM mutasi_stok m
+                  WHERE m.jenis = \'masuk\' AND m.id_pemasok = ps.id_pemasok) AS pasokan_terakhir,
+                (SELECT COUNT(DISTINCT m.no_transaksi) FROM mutasi_stok m
+                  WHERE m.jenis = \'masuk\' AND m.id_pemasok = ps.id_pemasok
+                    AND m.tanggal >= date_trunc(\'month\', CURRENT_DATE)) AS transaksi_bulan_ini
+           FROM pemasok ps
+          ORDER BY ps.nama_pemasok'
     )->fetchAll();
 }
 
+// Produk yang dipasok pemasok pada bulan berjalan (akumulasi unit masuk).
+function ambil_produk_pasokan_bulan_ini(int $id_pemasok): array
+{
+    global $pdo;
+    $stmt = $pdo->prepare(
+        'SELECT p.nama_produk, SUM(m.jumlah)::int AS jumlah, p.satuan
+           FROM mutasi_stok m
+           JOIN produk p USING (id_produk)
+          WHERE m.jenis = \'masuk\'
+            AND m.id_pemasok = :id
+            AND m.tanggal >= date_trunc(\'month\', CURRENT_DATE)
+       GROUP BY p.id_produk, p.nama_produk, p.satuan
+       ORDER BY p.nama_produk'
+    );
+    $stmt->execute([':id' => $id_pemasok]);
+    return $stmt->fetchAll();
+}
+
+// Riwayat transaksi pasokan terakhir, dikelompokkan per nomor transaksi.
+function ambil_riwayat_pasokan(int $id_pemasok, int $limit = 5): array
+{
+    global $pdo;
+    $stmt = $pdo->prepare(
+        'SELECT m.no_transaksi, MIN(m.tanggal) AS tanggal,
+                COUNT(*)::int AS jml_produk, SUM(m.jumlah)::int AS total_unit
+           FROM mutasi_stok m
+          WHERE m.jenis = \'masuk\'
+            AND m.id_pemasok = :id
+       GROUP BY m.no_transaksi
+       ORDER BY MIN(m.tanggal) DESC, m.no_transaksi DESC
+          LIMIT :batas'
+    );
+    $stmt->bindValue(':id', $id_pemasok, PDO::PARAM_INT);
+    $stmt->bindValue(':batas', $limit, PDO::PARAM_INT);
+    $stmt->execute();
+    return $stmt->fetchAll();
+}
+
+function ambil_pemasok_id(int $id): ?array
+{
+    global $pdo;
+    $stmt = $pdo->prepare(
+        'SELECT id_pemasok, nama_pemasok, nama_kontak, no_telp, alamat
+           FROM pemasok
+          WHERE id_pemasok = ?'
+    );
+    $stmt->execute([$id]);
+    $hasil = $stmt->fetch();
+    return $hasil ?: null;
+}
+
+// @return int id_pemasok baru
+function tambah_pemasok(string $nama, ?string $kontak, ?string $telp, ?string $alamat): int
+{
+    global $pdo;
+    $stmt = $pdo->prepare(
+        'INSERT INTO pemasok (nama_pemasok, nama_kontak, no_telp, alamat)
+         VALUES (?, ?, ?, ?)
+         RETURNING id_pemasok'
+    );
+    $stmt->execute([$nama, $kontak, $telp, $alamat]);
+    return (int) $stmt->fetchColumn();
+}
+
+function ubah_pemasok(int $id_pemasok, string $nama, ?string $kontak, ?string $telp, ?string $alamat): bool
+{
+    global $pdo;
+    $stmt = $pdo->prepare(
+        'UPDATE pemasok
+            SET nama_pemasok = ?, nama_kontak = ?, no_telp = ?, alamat = ?
+          WHERE id_pemasok = ?'
+    );
+    return $stmt->execute([$nama, $kontak, $telp, $alamat, $id_pemasok]);
+}
+
+function ambil_pengguna(): array
+{
+    global $pdo;
+    return $pdo->query(
+        'SELECT id_user, nama, username, role, sesi_jaga, is_aktif, last_login
+           FROM users
+          ORDER BY role, nama'
+    )->fetchAll();
+}
+
+// ---- Pengguna: tambah/ubah/reset password/toggle status ----
+
+function username_sudah_dipakai(string $username, ?int $abaikan_id = null): bool
+{
+    global $pdo;
+    $stmt = $pdo->prepare(
+        'SELECT 1 FROM users
+          WHERE username = ?
+            AND (?::int IS NULL OR id_user <> ?::int)
+          LIMIT 1'
+    );
+    $stmt->execute([$username, $abaikan_id, $abaikan_id]);
+    return (bool) $stmt->fetch();
+}
+
+function tambah_pengguna(string $nama, string $username, string $password, string $role, ?string $sesi_jaga): bool
+{
+    global $pdo;
+    $stmt = $pdo->prepare(
+        'INSERT INTO users (nama, username, password, role, sesi_jaga, is_aktif)
+         VALUES (?, ?, ?, ?, ?, TRUE)'
+    );
+    return $stmt->execute([
+        $nama, $username,
+        password_hash($password, PASSWORD_DEFAULT),
+        $role, $sesi_jaga,
+    ]);
+}
+
+function ubah_pengguna(int $id_user, string $nama, string $username, ?string $sesi_jaga): bool
+{
+    global $pdo;
+    $stmt = $pdo->prepare(
+        'UPDATE users
+            SET nama = ?, username = ?, sesi_jaga = ?
+          WHERE id_user = ?'
+    );
+    return $stmt->execute([$nama, $username, $sesi_jaga, $id_user]);
+}
+
+function ubah_password_pengguna(int $id_user, string $password): bool
+{
+    global $pdo;
+    $stmt = $pdo->prepare('UPDATE users SET password = ? WHERE id_user = ?');
+    return $stmt->execute([password_hash($password, PASSWORD_DEFAULT), $id_user]);
+}
+
+function toggle_status_pengguna(int $id_user, bool $status): bool
+{
+    global $pdo;
+    $stmt = $pdo->prepare('UPDATE users SET is_aktif = ?::boolean WHERE id_user = ?');
+    $stmt->bindValue(1, $status, PDO::PARAM_BOOL);
+    $stmt->bindValue(2, $id_user, PDO::PARAM_INT);
+    return $stmt->execute();
+}
+
+// ---- Laporan: rekap & riwayat mutasi ----
+// $filter: jenis ('masuk'|'keluar'|'opname'), id_kategori, id_pencatat.
+// Satu-satunya validator tanggal laporan: dipakai view untuk nilai form, dan
+// pengaman bila fungsi di bawah dipanggil langsung (mis. handler unduh CSV).
+function tanggal_laporan(string $tanggal, string $bawaan): string
+{
+    $tanggal = trim($tanggal);
+    $t = DateTime::createFromFormat('!Y-m-d', $tanggal);
+    return $t && $t->format('Y-m-d') === $tanggal ? $tanggal : $bawaan;
+}
+
+function saring_mutasi(array &$syarat, array &$nilai, array $filter): void
+{
+    if (in_array($filter['jenis'] ?? '', ['masuk', 'keluar', 'opname'], true)) {
+        $syarat[] = 'm.jenis = :jenis_mutasi';
+        $nilai[':jenis_mutasi'] = $filter['jenis'];
+    }
+    if ((int) ($filter['id_kategori'] ?? 0) > 0) {
+        $syarat[] = 'pr.id_kategori = :id_kategori';
+        $nilai[':id_kategori'] = (int) $filter['id_kategori'];
+    }
+    if ((int) ($filter['id_pencatat'] ?? 0) > 0) {
+        $syarat[] = 'm.id_user = :id_pencatat';
+        $nilai[':id_pencatat'] = (int) $filter['id_pencatat'];
+    }
+}
+
+// Stok awal = stok_sesudah mutasi terakhir tiap produk sebelum $dari (0 bila
+// belum pernah bergerak); stok akhir = stok_sesudah mutasi terakhir s.d.
+// $sampai. Keduanya posisi stok sungguhan, jadi tidak terpengaruh filter jenis
+// maupun pencatat — hanya kategori yang relevan. Nominal memakai harga
+// beli/jual saat ini karena harga per transaksi tidak disimpan di mutasi_stok.
+function ambil_rekap_mutasi(string $dari, string $sampai, array $filter = []): array
+{
+    global $pdo;
+    // Predikat rentang setengah-terbuka supaya idx_mutasi_tanggal terpakai;
+    // ::date pada kolom memaksa sequential scan.
+    $syarat = ['m.tanggal >= :dari AND m.tanggal < (:sampai::date + 1)'];
+    $nilai = [':dari' => $dari, ':sampai' => $sampai];
+    saring_mutasi($syarat, $nilai, $filter);
+
+    $stmt = $pdo->prepare(
+        "SELECT COUNT(*) AS total_transaksi,
+                COUNT(DISTINCT CASE WHEN m.jenis = 'masuk' THEN m.no_transaksi END) AS total_nota,
+                COALESCE(SUM(CASE WHEN m.jenis = 'masuk' THEN m.jumlah END), 0) AS total_masuk,
+                COALESCE(SUM(CASE WHEN m.jenis = 'keluar' THEN m.jumlah END), 0) AS total_keluar,
+                COALESCE(SUM(CASE WHEN m.jenis = 'opname' THEN m.jumlah END), 0) AS total_penyesuaian,
+                COALESCE(SUM(CASE WHEN m.jenis = 'keluar' AND m.alasan = 'terjual' THEN m.jumlah END), 0) AS terjual,
+                COALESCE(SUM(CASE WHEN m.jenis = 'keluar' AND m.alasan = 'rusak' THEN m.jumlah END), 0) AS rusak,
+                COALESCE(SUM(CASE WHEN m.jenis = 'keluar' AND m.alasan = 'kedaluwarsa' THEN m.jumlah END), 0) AS kedaluwarsa,
+                COALESCE(SUM(CASE WHEN m.jenis = 'masuk' THEN m.jumlah * pr.harga_beli END), 0) AS nilai_nominal_masuk,
+                COALESCE(SUM(CASE WHEN m.jenis = 'keluar' AND m.alasan = 'terjual' THEN m.jumlah * pr.harga_jual END), 0) AS nilai_nominal_keluar,
+                -- Barang rusak/kedaluwarsa hilang tanpa tertukar uang: nilai kerugian.
+                COALESCE(SUM(CASE WHEN m.jenis = 'keluar' AND m.alasan IN ('rusak', 'kedaluwarsa') THEN m.jumlah * pr.harga_beli END), 0) AS nilai_kerugian
+           FROM mutasi_stok m
+           JOIN produk pr USING (id_produk)
+          WHERE " . implode(' AND ', $syarat)
+    );
+    $stmt->execute($nilai);
+    $rekap = $stmt->fetch();
+
+    // Posisi stok (awal & akhir) hanya bergantung pada kategori, bukan jenis
+    // mutasi atau pencatat: filter keduanya sengaja tidak diteruskan.
+    $posisi = fn(string $syaratTanggal) => $pdo->prepare(
+        'SELECT COALESCE(SUM(t.stok_sesudah), 0)
+           FROM (
+                SELECT DISTINCT ON (m.id_produk) m.stok_sesudah
+                  FROM mutasi_stok m
+                  JOIN produk pr USING (id_produk)
+                 WHERE ' . $syaratTanggal
+                  . (isset($nilai[':id_kategori']) ? ' AND pr.id_kategori = :id_kategori' : '') . '
+                 ORDER BY m.id_produk, m.tanggal DESC, m.id_mutasi DESC
+           ) t'
+    );
+    $param = array_intersect_key($nilai, [':dari' => true, ':sampai' => true, ':id_kategori' => true]);
+    $awal = $posisi('m.tanggal < :dari');
+    $awal->execute(array_intersect_key($param, [':dari' => true, ':id_kategori' => true]));
+    $stok_awal = (int) $awal->fetchColumn();
+    $akhir = $posisi('m.tanggal < (:sampai::date + 1)');
+    $akhir->execute(array_intersect_key($param, [':sampai' => true, ':id_kategori' => true]));
+    $stok_akhir = (int) $akhir->fetchColumn();
+
+    return [
+        'total_transaksi' => (int) $rekap['total_transaksi'],
+        // Nota penerimaan saja (BM); kartu "Barang masuk" memakainya.
+        'total_nota' => (int) $rekap['total_nota'],
+        'total_masuk' => (int) $rekap['total_masuk'],
+        'total_keluar' => (int) $rekap['total_keluar'],
+        'total_penyesuaian' => (int) $rekap['total_penyesuaian'],
+        'terjual' => (int) $rekap['terjual'],
+        'rusak' => (int) $rekap['rusak'],
+        'kedaluwarsa' => (int) $rekap['kedaluwarsa'],
+        'nilai_nominal_masuk' => (float) $rekap['nilai_nominal_masuk'],
+        'nilai_nominal_keluar' => (float) $rekap['nilai_nominal_keluar'],
+        'nilai_kerugian' => (float) $rekap['nilai_kerugian'],
+        'stok_awal' => $stok_awal,
+        'stok_akhir' => $stok_akhir,
+    ];
+}
+
+// Detail pergerakan stok untuk tabel laporan dan unduhan CSV.
+function ambil_riwayat_mutasi(string $dari, string $sampai, array $filter = [], int $limit = 100): array
+{
+    global $pdo;
+    $syarat = ['m.tanggal >= :dari AND m.tanggal < (:sampai::date + 1)'];
+    $nilai = [':dari' => $dari, ':sampai' => $sampai];
+    saring_mutasi($syarat, $nilai, $filter);
+
+    $stmt = $pdo->prepare(
+        "SELECT m.tanggal, m.tanggal::date AS tanggal_mutasi,
+                to_char(m.tanggal, 'HH24:MI') AS jam,
+                m.no_transaksi, m.jenis, m.alasan, m.jumlah, m.stok_sebelum,
+                m.stok_sesudah AS stok_setelah, m.keterangan,
+                pr.nama_produk, pr.kode_produk, pr.satuan, k.nama_kategori,
+                u.nama, ps.nama_pemasok
+           FROM mutasi_stok m
+           JOIN produk pr USING (id_produk)
+           JOIN kategori k USING (id_kategori)
+           JOIN users u USING (id_user)
+      LEFT JOIN pemasok ps USING (id_pemasok)
+          WHERE " . implode(' AND ', $syarat) . "
+       ORDER BY m.tanggal DESC, m.id_mutasi DESC
+          LIMIT :batas"
+    );
+    $nilai[':batas'] = max(1, $limit);
+    $stmt->execute($nilai);
+    return $stmt->fetchAll();
+}
+
+// Riwayat stock opname dikelompokkan per nomor SO. Hanya produk yang
+// selisih yang punya baris mutasi, jadi jml_item = item yang disesuaikan.
+function riwayat_opname(int $batas = 10): array
+{
+    global $pdo;
+    $stmt = $pdo->prepare(
+        "SELECT m.no_transaksi, MIN(m.tanggal) AS tanggal, u.nama,
+                COUNT(*) AS jml_item, SUM(m.jumlah) AS total_selisih
+           FROM mutasi_stok m
+           JOIN users u USING (id_user)
+          WHERE m.jenis = 'opname'
+       GROUP BY m.no_transaksi, u.nama
+       ORDER BY MIN(m.tanggal) DESC, m.no_transaksi DESC
+          LIMIT :batas"
+    );
+    $stmt->bindValue(':batas', $batas, PDO::PARAM_INT);
+    $stmt->execute();
+    return $stmt->fetchAll();
+}
+
 // Baris mutasi hari ini (bukan per transaksi) untuk panel samping;
-// pemasok hanya terisi pada mutasi barang masuk.
+// pemasok hanya terisi pada mutasi barang masuk. id_mutasi DESC memecah
+// timestamp kembar dalam satu nota agar urutannya stabil.
 function mutasi_terakhir(string $jenis, int $batas = 5): array
 {
     global $pdo;
@@ -62,8 +358,9 @@ function mutasi_terakhir(string $jenis, int $batas = 5): array
            JOIN produk pr USING (id_produk)
       LEFT JOIN pemasok ps USING (id_pemasok)
           WHERE m.jenis = :jenis
-            AND m.tanggal::date = CURRENT_DATE
-       ORDER BY m.tanggal DESC
+            AND m.tanggal >= CURRENT_DATE
+            AND m.tanggal < CURRENT_DATE + 1
+       ORDER BY m.tanggal DESC, m.id_mutasi DESC
           LIMIT :batas'
     );
     $stmt->bindValue(':jenis', $jenis);

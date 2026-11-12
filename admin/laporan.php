@@ -1,154 +1,218 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
-wajib_peran('pemilik');
 require_once __DIR__ . '/../includes/query.php';
-require_once __DIR__ . '/../includes/laporan.php';
-
-$f = filter_laporan($_GET);
-$rekap = rekap_laporan($f);
-$daftar_kategori = ambil_kategori();
-$daftar_petugas = ambil_petugas();
-
-$total = hitung_riwayat($f);
-$totalPages = max(1, (int) ceil($total / PER_HALAMAN));
-$page = min(max(1, (int) ($_GET['page'] ?? 1)), $totalPages);
-$riwayat = ambil_riwayat($f, PER_HALAMAN, ($page - 1) * PER_HALAMAN);
-
-$query_unduh = http_build_query(array_filter($f, fn($v) => $v !== '' && $v !== 0));
-$periode = date('d-m-Y', strtotime($f['dari'])) . ' s/d ' . date('d-m-Y', strtotime($f['sampai']));
-
+wajib_peran('pemilik');
 $page_title = 'Laporan';
+
+$bulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+$tanggal = fn($d) => date('j', strtotime($d)) . ' ' . $bulan[date('n', strtotime($d)) - 1] . ' ' . date('Y', strtotime($d));
+
+$hari_ini = date('Y-m-d');
+$pilihan_periode = [
+    'hari' => ['Hari ini', $hari_ini, $hari_ini],
+    '7hari' => ['7 hari terakhir', date('Y-m-d', strtotime('-6 days')), $hari_ini],
+    'bulan' => ['Bulan ini', date('Y-m-01'), $hari_ini],
+    'lalu' => ['Bulan lalu', date('Y-m-01', strtotime('first day of last month')), date('Y-m-t', strtotime('last day of last month'))],
+];
+$kustom = [
+    tanggal_laporan(get_teks('dari'), date('Y-m-01')),
+    tanggal_laporan(get_teks('sampai'), $hari_ini),
+];
+sort($kustom);
+$pilihan_periode['kustom'] = ['Pilih tanggal', ...$kustom];
+$rentang = function ($awal, $akhir) use ($bulan) {
+    $bln = fn($d) => $bulan[date('n', strtotime($d)) - 1];
+    if ($awal === $akhir) return date('j', strtotime($akhir)) . ' ' . $bln($akhir);
+    $kiri = date('j', strtotime($awal)) . ($bln($awal) === $bln($akhir) ? '' : ' ' . $bln($awal));
+    return $kiri . '–' . date('j', strtotime($akhir)) . ' ' . $bln($akhir);
+};
+$pilihan_jenis = ['' => 'Semua', 'masuk' => 'Barang masuk', 'keluar' => 'Barang keluar', 'opname' => 'Penyesuaian'];
+
+$periode = isset($pilihan_periode[get_teks('periode')]) ? get_teks('periode') : 'bulan';
+[, $dari, $sampai] = $pilihan_periode[$periode];
+$jenis = isset($pilihan_jenis[get_teks('jenis')]) ? get_teks('jenis') : '';
+$id_kategori = (int) get_teks('kategori');
+$id_pencatat = (int) get_teks('pencatat');
+$saring = ['jenis' => $jenis, 'id_kategori' => $id_kategori, 'id_pencatat' => $id_pencatat];
+
+$label_jenis = [
+    'masuk' => ['Masuk', 'masuk', ''],
+    'keluar' => ['Keluar', 'keluar', 'badge--abu'],
+    'opname' => ['Penyesuaian', 'clipboard-check', 'badge--kuning'],
+];
+
+// Batas unduhan lebih longgar dari tampilan; halaman dibatasi + pagination JS.
+if (get_teks('unduh') === 'csv') {
+    $semua = ambil_riwayat_mutasi($dari, $sampai, $saring, 100000);
+    header('Content-Type: text/csv; charset=UTF-8');
+    header('Content-Disposition: attachment; filename="laporan-mutasi-' . $dari . '-sd-' . $sampai . '.csv"');
+    header('Cache-Control: no-store');
+    $keluar = fopen('php://output', 'w');
+    fwrite($keluar, "\xEF\xBB\xBF");
+    fputcsv($keluar, ['Tanggal', 'Jam', 'No. Transaksi', 'Kode Produk', 'Nama Produk', 'Kategori', 'Jenis', 'Jumlah', 'Satuan', 'Stok Sebelum', 'Stok Setelah', 'Pencatat', 'Keterangan'], escape: '');
+    foreach ($semua as $r) {
+        fputcsv($keluar, [
+            $r['tanggal_mutasi'], $r['jam'], $r['no_transaksi'], $r['kode_produk'], $r['nama_produk'],
+            $r['nama_kategori'], $label_jenis[$r['jenis']][0] ?? $r['jenis'], (int) $r['jumlah'], $r['satuan'],
+            (int) $r['stok_sebelum'], (int) $r['stok_setelah'], $r['nama'],
+            trim(($r['keterangan'] ?? '') . (isset($r['alasan']) && !in_array($r['alasan'], ['stock opname', null], true) ? ' (' . $r['alasan'] . ')' : '')),
+        ], escape: '');
+    }
+    fclose($keluar);
+    exit;
+}
+
+$kategori = ambil_kategori();
+$petugas = ambil_pengguna();
+$rekap = ambil_rekap_mutasi($dari, $sampai, $saring);
+$riwayat = ambil_riwayat_mutasi($dari, $sampai, $saring, 100);
+// Opsi aktif yang tidak ada di daftar master tetap ditampilkan supaya filter
+// tidak ter-reset diam-diam setelah submit.
+$ada_kategori = in_array($id_kategori, array_column($kategori, 'id_kategori'), true);
+$ada_pencatat = in_array($id_pencatat, array_column($petugas, 'id_user'), true);
+$angka = fn($n) => number_format((int) $n, 0, ',', '.');
+$catatan_stok = $jenis !== '' || $id_pencatat > 0 ? ' · semua jenis & pencatat' : '';
+
 include __DIR__ . '/../includes/header_admin.php';
 ?>
             <header class="row between">
-                <div>
-                    <h1>Laporan Persediaan</h1>
-                    <p class="muted small">Periode <?php echo e($periode); ?></p>
-                </div>
-                <div class="row no-print">
-                    <button class="btn" type="button" data-cetak><?php echo ikon('file-text'); ?>Cetak</button>
-                    <a class="btn btn--primary" href="laporan_unduh.php?<?php echo e($query_unduh); ?>"><?php echo ikon('download'); ?>Unduh Laporan</a>
+                <h1>Laporan Persediaan</h1>
+                <div class="row">
+                    <button class="btn" type="button" data-cetak>Cetak</button>
+                    <a class="btn btn--dark" href="<?php echo e(url_query(['unduh' => 'csv'])); ?>"><?php echo ikon('download'); ?>Unduh Laporan</a>
                 </div>
             </header>
 
-            <form class="card card--soft stack no-print" action="laporan.php" method="get">
-                <div class="cols">
-                    <label>Dari tanggal
-                        <span class="input"><?php echo ikon('calendar'); ?><input type="date" name="dari" value="<?php echo e($f['dari']); ?>" required></span>
-                    </label>
-                    <label>Sampai tanggal
-                        <span class="input"><?php echo ikon('calendar'); ?><input type="date" name="sampai" value="<?php echo e($f['sampai']); ?>" required></span>
-                    </label>
-                    <label>Jenis mutasi
-                        <span class="input">
-                            <select name="jenis">
-                                <option value="">Semua jenis</option>
-                                <?php foreach (JENIS_MUTASI as $kunci => $label): ?>
-                                    <option value="<?php echo $kunci; ?>"<?php echo $f['jenis'] === $kunci ? ' selected' : ''; ?>><?php echo $label; ?></option>
+            <form class="cols" action="laporan.php" method="get" data-kirim-otomatis>
+                <div class="stack">
+                    <label>Periode
+                        <span class="input"><?php echo ikon('calendar'); ?>
+                            <select name="periode">
+                                <?php foreach ($pilihan_periode as $kunci => [$label, $awal, $akhir]): ?>
+                                    <option value="<?php echo $kunci; ?>"<?php echo $kunci === $periode ? ' selected' : ''; ?>><?php echo $label . ' (' . $rentang($awal, $akhir) . ')'; ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </span>
                     </label>
-                    <label>Kategori
-                        <span class="input">
-                            <select name="kategori">
-                                <option value="0">Semua kategori</option>
-                                <?php foreach ($daftar_kategori as $k): ?>
-                                    <option value="<?php echo (int) $k['id_kategori']; ?>"<?php echo $f['kategori'] === (int) $k['id_kategori'] ? ' selected' : ''; ?>><?php echo e($k['nama_kategori']); ?></option>
-                                <?php endforeach; ?>
-                            </select>
+                    <?php if ($periode === 'kustom'): ?>
+                        <span class="input input--rentang">
+                            <input type="date" name="dari" value="<?php echo $dari; ?>" max="<?php echo $hari_ini; ?>" aria-label="Dari tanggal" required>
+                            <span>–</span>
+                            <input type="date" name="sampai" value="<?php echo $sampai; ?>" max="<?php echo $hari_ini; ?>" aria-label="Sampai tanggal" required>
+                            <button class="btn btn--icon btn--primary" type="submit" aria-label="Terapkan rentang tanggal"><?php echo ikon('check', 16); ?></button>
                         </span>
-                    </label>
-                    <label>Petugas pencatat
-                        <span class="input">
-                            <select name="petugas">
-                                <option value="0">Semua petugas</option>
-                                <?php foreach ($daftar_petugas as $u): ?>
-                                    <option value="<?php echo (int) $u['id_user']; ?>"<?php echo $f['petugas'] === (int) $u['id_user'] ? ' selected' : ''; ?>><?php echo e($u['nama']); ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                        </span>
-                    </label>
+                    <?php endif; ?>
                 </div>
-                <div class="row">
-                    <button class="btn btn--primary" type="submit"><?php echo ikon('check'); ?>Terapkan</button>
-                    <a class="btn" href="laporan.php">Atur ulang</a>
-                </div>
+                <label>Jenis pergerakan
+                    <span class="input">
+                        <select name="jenis">
+                            <?php foreach ($pilihan_jenis as $kunci => $label): ?>
+                                <option value="<?php echo $kunci; ?>"<?php echo $kunci === $jenis ? ' selected' : ''; ?>><?php echo $label; ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </span>
+                </label>
+                <label>Kategori
+                    <span class="input">
+                        <select name="kategori">
+                            <option value="">Semua kategori</option>
+                            <?php if ($id_kategori > 0 && !$ada_kategori): ?>
+                                <option value="<?php echo $id_kategori; ?>" selected>Kategori tidak dikenal (#<?php echo $id_kategori; ?>)</option>
+                            <?php endif; ?>
+                            <?php foreach ($kategori as $k): ?>
+                                <option value="<?php echo (int) $k['id_kategori']; ?>"<?php echo (int) $k['id_kategori'] === $id_kategori ? ' selected' : ''; ?>><?php echo e($k['nama_kategori']); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </span>
+                </label>
+                <label>Pencatat
+                    <span class="input"><?php echo ikon('user'); ?>
+                        <select name="pencatat">
+                            <option value="">Semua petugas</option>
+                            <?php if ($id_pencatat > 0 && !$ada_pencatat): ?>
+                                <option value="<?php echo $id_pencatat; ?>" selected>Petugas tidak dikenal (#<?php echo $id_pencatat; ?>)</option>
+                            <?php endif; ?>
+                            <?php foreach ($petugas as $u): ?>
+                                <option value="<?php echo (int) $u['id_user']; ?>"<?php echo (int) $u['id_user'] === $id_pencatat ? ' selected' : ''; ?>><?php echo e($u['nama']); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </span>
+                </label>
+                <noscript><button class="btn btn--primary" type="submit">Terapkan</button></noscript>
             </form>
 
             <section class="grid">
-                <article class="card card--soft stack">
-                    <h3>Stok awal</h3>
-                    <div class="row"><span class="display"><?php echo $rekap['stok_awal']; ?></span><span class="muted small">unit</span></div>
-                    <p class="muted small">Sebelum <?php echo e(date('d-m-Y', strtotime($f['dari']))); ?></p>
+                <article class="card card--soft card--ringkas stack">
+                    <p class="muted">Stok awal</p>
+                    <p class="display"><?php echo $angka($rekap['stok_awal']); ?></p>
+                    <p class="muted small">unit per <?php echo $tanggal($dari) . $catatan_stok; ?></p>
                 </article>
-                <article class="card card--soft stack">
-                    <h3>Barang masuk</h3>
-                    <div class="row"><span class="display text-primary">+<?php echo $rekap['masuk_unit']; ?></span><span class="muted small">unit</span></div>
-                    <p class="muted small"><?php echo $rekap['masuk_transaksi']; ?> transaksi</p>
+                <article class="card card--gradient card--ringkas stack">
+                    <p>Barang masuk</p>
+                    <p class="display">+<?php echo $angka($rekap['total_masuk']); ?></p>
+                    <p class="small">dari <?php echo $angka($rekap['total_nota']); ?> transaksi · <?php echo rupiah($rekap['nilai_nominal_masuk']); ?></p>
                 </article>
-                <article class="card card--soft stack">
-                    <h3>Barang keluar</h3>
-                    <div class="row"><span class="display text-danger">-<?php echo $rekap['keluar_unit']; ?></span><span class="muted small">unit</span></div>
-                    <p class="muted small">
-                        Terjual <?php echo $rekap['terjual']; ?> · Rusak <?php echo $rekap['rusak']; ?> · Kedaluwarsa <?php echo $rekap['kedaluwarsa']; ?><?php echo $rekap['keluar_tanpa_alasan'] > 0 ? ' · Tanpa alasan ' . $rekap['keluar_tanpa_alasan'] : ''; ?>
-                    </p>
+                <article class="card card--dark card--ringkas stack">
+                    <p>Barang keluar</p>
+                    <p class="display">−<?php echo $angka($rekap['total_keluar']); ?></p>
+                    <div class="row">
+                        <?php foreach (['terjual' => 'Terjual', 'rusak' => 'Rusak', 'kedaluwarsa' => 'Kedaluwarsa'] as $kunci => $label): ?>
+                            <span class="chip chip--glass small"><?php echo $label; ?> <strong><?php echo $angka($rekap[$kunci]); ?></strong></span>
+                        <?php endforeach; ?>
+                        <?php if ($rekap['total_penyesuaian']): ?>
+                            <span class="chip chip--glass small">Opname <strong><?php echo ($rekap['total_penyesuaian'] > 0 ? '+' : '') . $angka($rekap['total_penyesuaian']); ?></strong></span>
+                        <?php endif; ?>
+                    </div>
+                    <p class="small"><?php echo rupiah($rekap['nilai_nominal_keluar']); ?> nilai jual<?php echo $rekap['nilai_kerugian'] ? ' · ' . rupiah($rekap['nilai_kerugian']) . ' kerugian' : ''; ?></p>
                 </article>
-                <article class="card card--soft stack">
-                    <h3>Stok akhir</h3>
-                    <div class="row"><span class="display"><?php echo $rekap['stok_akhir']; ?></span><span class="muted small">unit</span></div>
-                    <p class="muted small">Sampai <?php echo e(date('d-m-Y', strtotime($f['sampai']))); ?></p>
+                <article class="card card--soft card--ringkas stack">
+                    <p class="muted">Stok akhir</p>
+                    <p class="display"><?php echo $angka($rekap['stok_akhir']); ?></p>
+                    <p class="muted small">unit per <?php echo $tanggal($sampai) . $catatan_stok; ?></p>
                 </article>
             </section>
 
-            <p class="row muted small">
-                <?php echo ikon('clipboard-check', 16); ?>
-                Penyesuaian stock opname: <?php echo format_perubahan($rekap['opname_selisih']); ?> unit (<?php echo $rekap['opname_transaksi']; ?> transaksi).
-                Rumus: stok awal + masuk − keluar ± opname = stok akhir.
-            </p>
-            <?php if ($rekap['selisih'] !== 0): ?>
-                <p class="alert" role="alert">
-                    Angka belum cocok, selisih <?php echo format_perubahan($rekap['selisih']); ?> unit. Biasanya karena stok produk diubah langsung (bukan lewat barang masuk/keluar/opname) atau ada transaksi dengan tanggal mundur.
-                </p>
-            <?php endif; ?>
-
-            <section class="card card--soft stack">
+            <section class="card card--soft stack fill">
                 <div class="row between">
-                    <div>
-                        <h3>Riwayat Mutasi</h3>
-                        <p class="muted small"><?php echo $total; ?> catatan<?php echo ($f['jenis'] !== '' || $f['petugas'] > 0) ? ' (sesuai filter jenis/petugas)' : ''; ?></p>
-                    </div>
+                    <h3>Riwayat Pergerakan Stok</h3>
+                    <p class="muted small"><?php echo count($riwayat) < $rekap['total_transaksi'] ? $angka(count($riwayat)) . ' terbaru dari ' . $angka($rekap['total_transaksi']) . ' catatan · unduh untuk semua' : $angka(count($riwayat)) . ' catatan'; ?></p>
                 </div>
 
-                <div class="scroll">
-                    <table class="table">
-                        <thead>
-                            <tr><th>Waktu</th><th>No. transaksi</th><th>Produk</th><th>Jenis</th><th>Keterangan</th><th>Jumlah</th><th>Stok</th><th>Pencatat</th></tr>
-                        </thead>
-                        <tbody>
-                            <?php if (!$riwayat): ?>
-                                <tr><td colspan="8" class="muted text-center">Tidak ada mutasi pada periode dan filter ini.</td></tr>
-                            <?php endif; ?>
-                            <?php foreach ($riwayat as $m): ?>
-                                <?php $ubah = perubahan_stok($m); ?>
-                                <tr>
-                                    <td><?php echo e(date('d-m-Y H:i', strtotime($m['tanggal']))); ?></td>
-                                    <td><?php echo e($m['no_transaksi']); ?></td>
-                                    <td><?php echo e($m['nama_produk']); ?></td>
-                                    <td><?php echo e(JENIS_MUTASI[$m['jenis']] ?? $m['jenis']); ?></td>
-                                    <td><?php echo e(keterangan_mutasi($m)); ?></td>
-                                    <td><strong class="<?php echo $ubah > 0 ? 'text-primary' : ($ubah < 0 ? 'text-danger' : ''); ?>"><?php echo format_perubahan($ubah); ?></strong> <span class="muted small"><?php echo e($m['satuan']); ?></span></td>
-                                    <td class="muted small"><?php echo (int) $m['stok_sebelum']; ?> → <?php echo (int) $m['stok_sesudah']; ?></td>
-                                    <td><?php echo e($m['petugas']); ?></td>
-                                </tr>
-                            <?php endforeach; ?>
-                        </tbody>
-                    </table>
+                <div class="scroll" data-paginasi="7">
+                <table class="table">
+                    <thead>
+                        <tr><th>Waktu</th><th>No. Transaksi</th><th>Produk</th><th>Jenis</th><th>Keterangan</th><th>Jumlah</th><th>Pencatat</th></tr>
+                    </thead>
+                    <tbody>
+                        <?php if (!$riwayat): ?>
+                            <tr data-baris-kosong>
+                                <td colspan="7" class="muted text-center">Tidak ada pergerakan stok pada filter ini. Coba ubah rentang tanggal, jenis pergerakan, kategori, atau pencatat.</td>
+                            </tr>
+                        <?php endif; ?>
+                        <?php foreach ($riwayat as $r): ?>
+                            <?php [$label, $ikon, $warna] = $label_jenis[$r['jenis']] ?? [$r['jenis'], 'file-text', 'badge--abu']; ?>
+                            <?php $jumlah = $r['jenis'] === 'keluar' ? -(int) $r['jumlah'] : (int) $r['jumlah']; ?>
+                            <?php $ket = trim(($r['keterangan'] ?? '') . (in_array($r['alasan'], ['stock opname', null], true) ? '' : ($r['keterangan'] ? ' · ' : '') . ($r['alasan'] === 'terjual' ? 'Terjual' : ucfirst((string) $r['alasan'])))); ?>
+                            <tr>
+                                <td class="muted"><?php echo date('j', strtotime($r['tanggal'])) . ' ' . $bulan[date('n', strtotime($r['tanggal'])) - 1] . ' · ' . $r['jam']; ?></td>
+                                <td><strong><?php echo e($r['no_transaksi']); ?></strong></td>
+                                <td>
+                                    <h4><?php echo e($r['nama_produk']); ?></h4>
+                                    <p class="muted small"><?php echo e($r['kode_produk'] . ' · ' . $r['nama_kategori'] . ' · stok ' . (int) $r['stok_sebelum'] . '→' . (int) $r['stok_setelah']); ?></p>
+                                </td>
+                                <td><span class="badge <?php echo $warna; ?>"><?php echo ikon($ikon, 14) . $label; ?></span></td>
+                                <td><?php echo e($ket); ?></td>
+                                <td class="<?php echo $jumlah > 0 ? 'text-primary' : ''; ?>"><strong><?php echo ($jumlah > 0 ? '+' : '') . $jumlah . ' ' . e($r['satuan']); ?></strong></td>
+                                <td><?php echo e($r['nama']); ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
                 </div>
 
-                <footer class="row between push no-print">
-                    <p class="muted small">Halaman <?php echo $page; ?> dari <?php echo $totalPages; ?></p>
-                    <?php include __DIR__ . '/../includes/pagination.php'; ?>
+                <footer class="row between push">
+                    <p class="muted small" data-info-halaman="catatan"><?php echo $angka(count($riwayat)); ?> catatan</p>
+                    <nav class="row" aria-label="Halaman" data-nav-halaman></nav>
                 </footer>
             </section>
 <?php include __DIR__ . '/../includes/footer.php'; ?>

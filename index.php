@@ -3,7 +3,7 @@ $page_title = 'Katalog';
 require_once __DIR__ . '/includes/helpers.php';
 require_once __DIR__ . '/includes/query.php';
 
-$kategori = ['Semua', 'Beras & Tepung', 'Minyak', 'Mi Instan', 'Minuman', 'Bumbu', 'Telur & Susu', 'Gula & Kopi', 'Kebutuhan Rumah'];
+$kategori = ['Semua', ...array_column(ambil_kategori(), 'nama_kategori')];
 
 $produk = ambil_produk();
 
@@ -24,6 +24,13 @@ $totalPages = max(1, (int) ceil($totalRows / $perPage));
 $page = min(max(1, (int) ($_GET['page'] ?? 1)), $totalPages);
 $offset = ($page - 1) * $perPage;
 $daftarProduk = array_slice($hasil, $offset, $perPage);
+
+// Infinite scroll: app.js meminta halaman berikutnya dengan ?potongan=1 dan
+// hanya menerima kartu produknya, bukan seluruh halaman.
+if (get_teks('potongan') !== '') {
+    include __DIR__ . '/includes/kartu_produk.php';
+    exit;
+}
 
 include __DIR__ . '/includes/header_public.php';
 ?>
@@ -73,31 +80,13 @@ include __DIR__ . '/includes/header_public.php';
     </p>
 <?php endif; ?>
 
-<section class="grid">
-    <?php foreach ($daftarProduk as $p): ?>
-        <?php [$status, $badge] = status_stok($p['stok'], $p['stok_minimum']); ?>
-        <?php $satuan = strtolower($p['satuan']); ?>
-        <?php $ada_foto = $p['foto'] && is_file(__DIR__ . '/assets/img/produk/' . $p['foto']); ?>
-        <article class="card card--soft stack<?php echo $status === 'Habis' ? ' out' : ''; ?>">
-            <div class="thumb center">
-                <?php if ($ada_foto): ?>
-                    <img src="<?php echo $base; ?>assets/img/produk/<?php echo e($p['foto']); ?>" alt="<?php echo e($p['nama_produk']); ?>" loading="lazy">
-                <?php else: ?>
-                    <?php echo ikon('image', 32); ?>
-                <?php endif; ?>
-            </div>
-            <div>
-                <p class="muted small"><?php echo e($p['nama_kategori']); ?></p>
-                <h3><?php echo e($p['nama_produk']); ?></h3>
-            </div>
-            <p><span class="price"><?php echo rupiah($p['harga_jual']); ?></span> <span class="muted small">/ <?php echo e($satuan); ?></span></p>
-            <div class="row between">
-                <p class="small">Stok <strong><?php echo $p['stok']; ?></strong> <?php echo e($satuan); ?></p>
-                <span class="status <?php echo $badge; ?>"><?php echo $status; ?></span>
-            </div>
-        </article>
-    <?php endforeach; ?>
+<section class="grid" data-katalog>
+    <?php include __DIR__ . '/includes/kartu_produk.php'; ?>
 </section>
 
-<?php include __DIR__ . '/includes/pagination.php'; ?>
+<?php if ($page < $totalPages): ?>
+    <div class="center" data-muat-lagi="<?php echo e(url_query(['page' => $page + 1, 'potongan' => 1])); ?>" data-total="<?php echo $totalPages; ?>">
+        <a class="btn" href="<?php echo e(url_query(['page' => $page + 1])); ?>">Muat lebih banyak</a>
+    </div>
+<?php endif; ?>
 <?php include __DIR__ . '/includes/footer.php'; ?>

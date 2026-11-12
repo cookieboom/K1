@@ -2,6 +2,7 @@ document.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-step]');
     if (!btn) return;
     const input = btn.parentElement.querySelector('input');
+    if (input.value === '') input.value = btn.closest('[data-stok]')?.dataset.stok ?? 0;
     btn.dataset.step === '+' ? input.stepUp() : input.stepDown();
     input.dispatchEvent(new Event('input', { bubbles: true }));
 });
@@ -29,6 +30,102 @@ function hitungMutasi(table) {
     const ringkasan = document.querySelector('[data-ringkasan]');
     if (ringkasan) ringkasan.textContent = rows.length + ' produk · ' + unit + ' unit';
 }
+
+// Baris yang tersaring disembunyikan lewat style.display supaya paginasi()
+// tetap bisa memakai atribut hidden untuk halaman.
+function saringOpname(form) {
+    const kategori = form.querySelector('[data-opname-kategori]')?.value ?? '';
+    const kata = (document.querySelector('[data-opname-cari]')?.value ?? '').trim().toLowerCase();
+    form.querySelectorAll('[data-opname-baris]').forEach((tr) => {
+        const cocok = (!kategori || tr.dataset.kategori === kategori) && tr.cells[0].textContent.toLowerCase().includes(kata);
+        tr.style.display = cocok ? '' : 'none';
+    });
+    const wadah = form.querySelector('[data-paginasi]');
+    if (wadah) paginasi(wadah, 1);
+    hitungOpname(form);
+}
+
+function hitungOpname(form) {
+    let sesuai = 0, selisih = 0, belum = 0, terverifikasi = 0, tampil = 0;
+
+    form.querySelectorAll('[data-opname-baris]').forEach((tr) => {
+        const cocok = tr.style.display !== 'none';
+
+        const ket = tr.querySelector('[data-opname-ket]');
+        if (!cocok) {
+            if (ket) ket.required = false;
+            return;
+        }
+        tampil++;
+
+        const input = tr.querySelector('[data-opname-fisik]');
+        const nilai = (input?.value ?? '').trim();
+        const stok = Number(tr.dataset.stok) || 0;
+        const sel = tr.querySelector('[data-opname-selisih]');
+        const badge = tr.querySelector('[data-opname-status]');
+        sel.classList.remove('text-danger', 'text-primary', 'text-warning', 'muted');
+
+        if (nilai === '' || !/^\d+$/.test(nilai)) {
+            belum++;
+            sel.textContent = '—';
+            sel.classList.add('muted');
+            badge.textContent = 'Belum';
+            badge.className = 'status status_belum';
+            if (ket) ket.required = false;
+            return;
+        }
+
+        const beda = Number(nilai) - stok;
+        terverifikasi++;
+        if (beda === 0) {
+            sesuai++;
+            sel.textContent = '0';
+            badge.textContent = 'Sesuai';
+            badge.className = 'status status_available';
+            if (ket) ket.required = false;
+        } else {
+            selisih++;
+            sel.textContent = (beda > 0 ? '+' : '') + beda;
+            sel.classList.add(beda > 0 ? 'text-primary' : 'text-danger');
+            badge.textContent = 'Selisih';
+            badge.className = 'status status_low';
+            if (ket) ket.required = true;
+        }
+    });
+
+    const isi = (nama, nilai) => {
+        const el = form.querySelector('[data-opname-' + nama + ']');
+        if (el) el.textContent = nilai;
+    };
+    isi('sesuai', sesuai);
+    isi('selisih', selisih);
+    isi('belum', belum);
+    isi('progress', terverifikasi + ' / ' + tampil + ' terverifikasi');
+}
+
+document.querySelectorAll('[data-opname]').forEach((form) => {
+    form.addEventListener('input', (e) => {
+        if (e.target.matches('[data-opname-fisik], [data-opname-ket]')) hitungOpname(form);
+    });
+    form.addEventListener('change', (e) => {
+        if (e.target.matches('[data-opname-kategori]')) saringOpname(form);
+    });
+    document.querySelector('[data-opname-cari]')?.addEventListener('input', () => saringOpname(form));
+    // Catatan wajib yang kosong di halaman lain: pindah ke halamannya dulu
+    // supaya browser bisa menunjukkan isian yang belum diisi.
+    form.addEventListener('invalid', (e) => {
+        const tr = e.target.closest('tr');
+        const wadah = tr?.closest('[data-paginasi]');
+        if (!tr?.hidden || !wadah || form.querySelector(':invalid') !== e.target) return;
+        const urutan = [...wadah.querySelectorAll('[data-opname-baris]')].filter((el) => el.style.display !== 'none').indexOf(tr);
+        paginasi(wadah, Math.floor(urutan / Number(wadah.dataset.paginasi)) + 1);
+        setTimeout(() => e.target.reportValidity());
+    }, true);
+    form.addEventListener('submit', (e) => {
+        if (!confirm('Simpan penyesuaian? Stok sistem akan diubah sesuai stok fisik.')) e.preventDefault();
+    });
+    hitungOpname(form);
+});
 
 function paginasi(wadah, halaman = 1) {
     const per = Number(wadah.dataset.paginasi);
@@ -66,9 +163,14 @@ function paginasi(wadah, halaman = 1) {
         if (btn) paginasi(wadah, Number(btn.dataset.ke));
     };
     nav.hidden = total <= 1;
-    nav.innerHTML = Array.from({ length: total }, (_, i) => {
-        const aktif = i + 1 === halaman;
-        return `<button class="btn btn--icon${aktif ? ' btn--primary' : ''}" type="button" data-ke="${i + 1}"${aktif ? ' aria-current="page"' : ''}>${i + 1}</button>`;
+    // Maksimal 5 tombol (1 … h-1 h h+1 … akhir) supaya muat di layar HP.
+    const nomor = [1, halaman - 1, halaman, halaman + 1, total]
+        .filter((n, i, a) => n >= 1 && n <= total && a.indexOf(n) === i)
+        .sort((a, b) => a - b);
+    nav.innerHTML = nomor.map((n, i) => {
+        const aktif = n === halaman;
+        const celah = i && n - nomor[i - 1] > 1 ? '<span class="muted" aria-hidden="true">…</span>' : '';
+        return `${celah}<button class="btn btn--icon${aktif ? ' btn--primary' : ''}" type="button" data-ke="${n}"${aktif ? ' aria-current="page"' : ''}>${n}</button>`;
     }).join('');
 }
 
@@ -159,3 +261,57 @@ navToggle?.addEventListener('click', () => {
     const terbuka = navToggle.closest('.sidebar').classList.toggle('nav-open');
     navToggle.setAttribute('aria-expanded', terbuka);
 });
+
+// Filter laporan langsung diterapkan saat pilihan berubah; rentang tanggal
+// menunggu tombol ✓ supaya halaman tidak dimuat ulang dua kali.
+document.querySelectorAll('[data-kirim-otomatis]').forEach((form) => {
+    form.addEventListener('change', (e) => {
+        if (e.target.type !== 'date') form.submit();
+    });
+});
+
+document.querySelector('[data-cetak]')?.addEventListener('click', () => window.print());
+
+// Katalog: halaman berikutnya dimuat saat penanda di bawah grid mendekati
+// layar. Tanpa JavaScript, tombol "Muat lebih banyak" tetap jadi tautan biasa.
+const penanda = document.querySelector('[data-muat-lagi]');
+if (penanda) {
+    const grid = document.querySelector('[data-katalog]');
+    const tombol = penanda.querySelector('a');
+    const total = Number(penanda.dataset.total);
+    const url = new URL(penanda.dataset.muatLagi, location.href);
+    let memuat = false;
+
+    const muat = async () => {
+        if (memuat) return;
+        memuat = true;
+        tombol.textContent = 'Memuat...';
+        try {
+            const res = await fetch(url);
+            if (!res.ok) throw new Error(res.status);
+            grid.insertAdjacentHTML('beforeend', await res.text());
+            const berikut = Number(url.searchParams.get('page')) + 1;
+            if (berikut > total) {
+                pengamat.disconnect();
+                penanda.innerHTML = '<p class="muted small">Semua barang sudah ditampilkan.</p>';
+                return;
+            }
+            url.searchParams.set('page', berikut);
+            tombol.textContent = 'Muat lebih banyak';
+            // Amati ulang: di layar tinggi penanda bisa masih terlihat setelah kartu ditambahkan.
+            pengamat.unobserve(penanda);
+            pengamat.observe(penanda);
+        } catch {
+            tombol.textContent = 'Gagal memuat, coba lagi';
+        } finally {
+            memuat = false;
+        }
+    };
+
+    const pengamat = new IntersectionObserver(([entri]) => entri.isIntersecting && muat(), { rootMargin: '600px' });
+    pengamat.observe(penanda);
+    tombol.addEventListener('click', (e) => {
+        e.preventDefault();
+        muat();
+    });
+}
