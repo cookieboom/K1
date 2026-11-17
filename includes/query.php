@@ -13,6 +13,51 @@ function ambil_produk(): array
     )->fetchAll();
 }
 
+// Satu halaman data saja. Total dihitung dulu supaya nomor halaman di luar
+// jangkauan dijepit ke halaman terakhir.
+function ambil_halaman(string $pilih, string $dari, array $nilai, string $urut, int $per, int $hal): array
+{
+    global $pdo;
+    $stmt = $pdo->prepare("SELECT COUNT(*) FROM (SELECT 1 $dari) t");
+    $stmt->execute($nilai);
+    $total = (int) $stmt->fetchColumn();
+    $total_hal = max(1, (int) ceil($total / $per));
+    $hal = min(max(1, $hal), $total_hal);
+    $stmt = $pdo->prepare("SELECT $pilih $dari ORDER BY $urut LIMIT $per OFFSET " . ($hal - 1) * $per);
+    $stmt->execute($nilai);
+    return ['baris' => $stmt->fetchAll(), 'total' => $total, 'hal' => $hal, 'total_hal' => $total_hal, 'per' => $per];
+}
+
+function halaman_produk(string $q, string $kat, int $per, int $hal, string $urut = 'p.nama_produk'): array
+{
+    $syarat = [];
+    $nilai = [];
+    if ($kat !== '') {
+        $syarat[] = 'k.nama_kategori = :kat';
+        $nilai[':kat'] = $kat;
+    }
+    if ($q !== '') {
+        $syarat[] = '(strpos(lower(p.nama_produk), lower(CAST(:q1 AS text))) > 0 OR strpos(lower(p.kode_produk), lower(CAST(:q2 AS text))) > 0)';
+        $nilai[':q1'] = $nilai[':q2'] = $q;
+    }
+    return ambil_halaman(
+        'p.*, k.nama_kategori',
+        'FROM produk p JOIN kategori k USING (id_kategori)' . ($syarat ? ' WHERE ' . implode(' AND ', $syarat) : ''),
+        $nilai, $urut, $per, $hal
+    );
+}
+
+function halaman_kategori(string $q, int $per, int $hal): array
+{
+    return ambil_halaman(
+        'k.id_kategori, k.nama_kategori, k.deskripsi, COUNT(p.id_produk) AS jumlah_produk',
+        'FROM kategori k LEFT JOIN produk p USING (id_kategori)'
+            . ($q !== '' ? ' WHERE strpos(lower(k.nama_kategori), lower(CAST(:q AS text))) > 0' : '')
+            . ' GROUP BY k.id_kategori, k.nama_kategori, k.deskripsi',
+        $q !== '' ? [':q' => $q] : [], 'k.nama_kategori', $per, $hal
+    );
+}
+
 function ambil_produk_id(int $id): ?array
 {
     global $pdo;
@@ -297,7 +342,7 @@ function ambil_rekap_mutasi(string $dari, string $sampai, array $filter = []): a
 }
 
 // Detail pergerakan stok untuk tabel laporan dan unduhan CSV.
-function ambil_riwayat_mutasi(string $dari, string $sampai, array $filter = [], int $limit = 100): array
+function ambil_riwayat_mutasi(string $dari, string $sampai, array $filter = [], int $limit = 100, int $offset = 0): array
 {
     global $pdo;
     $syarat = ['m.tanggal >= :dari AND m.tanggal < (:sampai::date + 1)'];
@@ -318,53 +363,38 @@ function ambil_riwayat_mutasi(string $dari, string $sampai, array $filter = [], 
       LEFT JOIN pemasok ps USING (id_pemasok)
           WHERE " . implode(' AND ', $syarat) . "
        ORDER BY m.tanggal DESC, m.id_mutasi DESC
-          LIMIT :batas"
+          LIMIT :batas OFFSET :mulai"
     );
     $nilai[':batas'] = max(1, $limit);
+    $nilai[':mulai'] = max(0, $offset);
     $stmt->execute($nilai);
     return $stmt->fetchAll();
 }
 
 // Riwayat stock opname dikelompokkan per nomor SO. Hanya produk yang
 // selisih yang punya baris mutasi, jadi jml_item = item yang disesuaikan.
-function riwayat_opname(int $batas = 10): array
+function riwayat_opname(int $per, int $hal): array
 {
-    global $pdo;
-    $stmt = $pdo->prepare(
-        "SELECT m.no_transaksi, MIN(m.tanggal) AS tanggal, u.nama,
-                COUNT(*) AS jml_item, SUM(m.jumlah) AS total_selisih
-           FROM mutasi_stok m
-           JOIN users u USING (id_user)
-          WHERE m.jenis = 'opname'
-       GROUP BY m.no_transaksi, u.nama
-       ORDER BY MIN(m.tanggal) DESC, m.no_transaksi DESC
-          LIMIT :batas"
+    return ambil_halaman(
+        'm.no_transaksi, MIN(m.tanggal) AS tanggal, u.nama, COUNT(*) AS jml_item, SUM(m.jumlah) AS total_selisih',
+        "FROM mutasi_stok m JOIN users u USING (id_user) WHERE m.jenis = 'opname' GROUP BY m.no_transaksi, u.nama",
+        [], 'MIN(m.tanggal) DESC, m.no_transaksi DESC', $per, $hal
     );
-    $stmt->bindValue(':batas', $batas, PDO::PARAM_INT);
-    $stmt->execute();
-    return $stmt->fetchAll();
 }
 
 // Baris mutasi hari ini (bukan per transaksi) untuk panel samping;
 // pemasok hanya terisi pada mutasi barang masuk. id_mutasi DESC memecah
 // timestamp kembar dalam satu nota agar urutannya stabil.
-function mutasi_terakhir(string $jenis, int $batas = 5): array
+function mutasi_terakhir(string $jenis, int $per, int $hal): array
 {
-    global $pdo;
-    $stmt = $pdo->prepare(
-        'SELECT m.no_transaksi, m.tanggal, m.jumlah,
-                pr.nama_produk, pr.satuan, ps.nama_pemasok
-           FROM mutasi_stok m
+    return ambil_halaman(
+        'm.no_transaksi, m.tanggal, m.jumlah, pr.nama_produk, pr.satuan, ps.nama_pemasok',
+        'FROM mutasi_stok m
            JOIN produk pr USING (id_produk)
       LEFT JOIN pemasok ps USING (id_pemasok)
           WHERE m.jenis = :jenis
             AND m.tanggal >= CURRENT_DATE
-            AND m.tanggal < CURRENT_DATE + 1
-       ORDER BY m.tanggal DESC, m.id_mutasi DESC
-          LIMIT :batas'
+            AND m.tanggal < CURRENT_DATE + 1',
+        [':jenis' => $jenis], 'm.tanggal DESC, m.id_mutasi DESC', $per, $hal
     );
-    $stmt->bindValue(':jenis', $jenis);
-    $stmt->bindValue(':batas', $batas, PDO::PARAM_INT);
-    $stmt->execute();
-    return $stmt->fetchAll();
 }

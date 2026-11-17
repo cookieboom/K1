@@ -42,19 +42,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['hapus'])) {
     exit;
 }
 
-$produk = ambil_produk();
 $kategori = ['Semua', ...array_column(ambil_kategori(), 'nama_kategori')];
 
 $keyword = get_teks('q');
 $kat = in_array(get_teks('kategori'), $kategori, true) ? get_teks('kategori') : 'Semua';
 
-$hasil = array_values(array_filter($produk, fn($p) =>
-    ($kat === 'Semua' || $p['nama_kategori'] === $kat)
-    && ($keyword === '' || stripos($p['nama_produk'], $keyword) !== false || stripos($p['kode_produk'], $keyword) !== false)));
-
-// Pagination berjalan di browser (data-paginasi); server mengirim semua hasil terfilter.
-$totalRows = count($hasil);
-$daftarProduk = $hasil;
+$halaman = halaman_produk($keyword, $kat === 'Semua' ? '' : $kat, 5, (int) get_teks('hal'));
+$daftarProduk = $halaman['baris'];
 
 include __DIR__ . '/../includes/header_admin.php';
 ?>
@@ -71,20 +65,20 @@ include __DIR__ . '/../includes/header_admin.php';
                 <form class="row" action="produk.php" method="get">
                     <label class="input">
                         <?php echo ikon('search'); ?>
-                        <input type="search" id="search-input" name="q" value="<?php echo e($keyword); ?>" placeholder="Cari nama atau kode produk..." aria-label="Cari produk">
+                        <input type="search" name="q" value="<?php echo e($keyword); ?>" placeholder="Cari nama atau kode produk..." aria-label="Cari produk">
                     </label>
                     <?php if ($kat !== 'Semua'): ?><input type="hidden" name="kategori" value="<?php echo e($kat); ?>"><?php endif; ?>
                     <button class="btn btn--primary" type="submit">Cari</button>
                 </form>
                 <nav class="row" aria-label="Kategori">
                     <?php foreach ($kategori as $nama): ?>
-                        <a class="chip<?php echo $nama === $kat ? ' active' : ''; ?>" href="<?php echo e(url_query(['kategori' => $nama === 'Semua' ? '' : $nama, 'page' => null])); ?>"<?php echo $nama === $kat ? ' aria-current="page"' : ''; ?>><?php echo e($nama); ?></a>
+                        <a class="chip<?php echo $nama === $kat ? ' active' : ''; ?>" href="<?php echo e(url_query(['kategori' => $nama === 'Semua' ? '' : $nama, 'hal' => null])); ?>"<?php echo $nama === $kat ? ' aria-current="page"' : ''; ?>><?php echo e($nama); ?></a>
                     <?php endforeach; ?>
                 </nav>
             </div>
 
             <section class="card card--soft stack fill">
-                <div class="scroll" data-paginasi="5">
+                <div class="scroll">
                 <table class="table">
                     <thead>
                         <tr>
@@ -139,8 +133,7 @@ include __DIR__ . '/../includes/header_admin.php';
                 </div>
 
                 <footer class="row between push">
-                    <p class="muted small" data-info-halaman="produk"><?php echo $totalRows; ?> produk</p>
-                    <nav class="row" aria-label="Halaman" data-nav-halaman></nav>
+                    <?php echo nav_halaman($halaman, 'produk'); ?>
                 </footer>
             </section>
 <?php include __DIR__ . '/../includes/footer.php'; ?>

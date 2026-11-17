@@ -65,13 +65,23 @@ if (get_teks('unduh') === 'csv') {
 $kategori = ambil_kategori();
 $petugas = ambil_pengguna();
 $rekap = ambil_rekap_mutasi($dari, $sampai, $saring);
-$riwayat = ambil_riwayat_mutasi($dari, $sampai, $saring, 100);
+$per_hal = 7;
+$total_hal = max(1, (int) ceil($rekap['total_transaksi'] / $per_hal));
+$hal = min(max(1, (int) get_teks('hal')), $total_hal);
+$riwayat = ambil_riwayat_mutasi($dari, $sampai, $saring, $per_hal, ($hal - 1) * $per_hal);
+$nomor_hal = array_unique(array_filter([1, $hal - 1, $hal, $hal + 1, $total_hal], fn($n) => $n >= 1 && $n <= $total_hal));
+sort($nomor_hal);
 // Opsi aktif yang tidak ada di daftar master tetap ditampilkan supaya filter
 // tidak ter-reset diam-diam setelah submit.
 $ada_kategori = in_array($id_kategori, array_column($kategori, 'id_kategori'), true);
 $ada_pencatat = in_array($id_pencatat, array_column($petugas, 'id_user'), true);
 $angka = fn($n) => number_format((int) $n, 0, ',', '.');
 $catatan_stok = $jenis !== '' || $id_pencatat > 0 ? ' · semua jenis & pencatat' : '';
+
+if (get_teks('potongan') !== '') {
+    include __DIR__ . '/../includes/riwayat_laporan.php';
+    exit;
+}
 
 include __DIR__ . '/../includes/header_admin.php';
 ?>
@@ -172,47 +182,5 @@ include __DIR__ . '/../includes/header_admin.php';
                 </article>
             </section>
 
-            <section class="card card--soft stack fill">
-                <div class="row between">
-                    <h3>Riwayat Pergerakan Stok</h3>
-                    <p class="muted small"><?php echo count($riwayat) < $rekap['total_transaksi'] ? $angka(count($riwayat)) . ' terbaru dari ' . $angka($rekap['total_transaksi']) . ' catatan · unduh untuk semua' : $angka(count($riwayat)) . ' catatan'; ?></p>
-                </div>
-
-                <div class="scroll" data-paginasi="7">
-                <table class="table">
-                    <thead>
-                        <tr><th>Waktu</th><th>No. Transaksi</th><th>Produk</th><th>Jenis</th><th>Keterangan</th><th>Jumlah</th><th>Pencatat</th></tr>
-                    </thead>
-                    <tbody>
-                        <?php if (!$riwayat): ?>
-                            <tr data-baris-kosong>
-                                <td colspan="7" class="muted text-center">Tidak ada pergerakan stok pada filter ini. Coba ubah rentang tanggal, jenis pergerakan, kategori, atau pencatat.</td>
-                            </tr>
-                        <?php endif; ?>
-                        <?php foreach ($riwayat as $r): ?>
-                            <?php [$label, $ikon, $warna] = $label_jenis[$r['jenis']] ?? [$r['jenis'], 'file-text', 'badge--abu']; ?>
-                            <?php $jumlah = $r['jenis'] === 'keluar' ? -(int) $r['jumlah'] : (int) $r['jumlah']; ?>
-                            <?php $ket = trim(($r['keterangan'] ?? '') . (in_array($r['alasan'], ['stock opname', null], true) ? '' : ($r['keterangan'] ? ' · ' : '') . ($r['alasan'] === 'terjual' ? 'Terjual' : ucfirst((string) $r['alasan'])))); ?>
-                            <tr>
-                                <td class="muted"><?php echo date('j', strtotime($r['tanggal'])) . ' ' . $bulan[date('n', strtotime($r['tanggal'])) - 1] . ' · ' . $r['jam']; ?></td>
-                                <td><strong><?php echo e($r['no_transaksi']); ?></strong></td>
-                                <td>
-                                    <h4><?php echo e($r['nama_produk']); ?></h4>
-                                    <p class="muted small"><?php echo e($r['kode_produk'] . ' · ' . $r['nama_kategori'] . ' · stok ' . (int) $r['stok_sebelum'] . '→' . (int) $r['stok_setelah']); ?></p>
-                                </td>
-                                <td><span class="badge <?php echo $warna; ?>"><?php echo ikon($ikon, 14) . $label; ?></span></td>
-                                <td><?php echo e($ket); ?></td>
-                                <td class="<?php echo $jumlah > 0 ? 'text-primary' : ''; ?>"><strong><?php echo ($jumlah > 0 ? '+' : '') . $jumlah . ' ' . e($r['satuan']); ?></strong></td>
-                                <td><?php echo e($r['nama']); ?></td>
-                            </tr>
-                        <?php endforeach; ?>
-                    </tbody>
-                </table>
-                </div>
-
-                <footer class="row between push">
-                    <p class="muted small" data-info-halaman="catatan"><?php echo $angka(count($riwayat)); ?> catatan</p>
-                    <nav class="row" aria-label="Halaman" data-nav-halaman></nav>
-                </footer>
-            </section>
+<?php include __DIR__ . '/../includes/riwayat_laporan.php'; ?>
 <?php include __DIR__ . '/../includes/footer.php'; ?>

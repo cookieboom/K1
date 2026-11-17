@@ -9,12 +9,8 @@ $kategori = ambil_kategori();
 
 $keyword = get_teks('q');
 
-$hasil = array_values(array_filter($kategori, fn($k) =>
-    $keyword === '' || stripos($k['nama_kategori'], $keyword) !== false));
-
-// Pagination berjalan di browser (data-paginasi); server mengirim semua hasil terfilter.
-$totalRows = count($hasil);
-$daftarKategori = $hasil;
+$halaman = halaman_kategori($keyword, 5, (int) get_teks('hal'));
+$daftarKategori = $halaman['baris'];
 
 $edit = array_column($kategori, null, 'id_kategori')[(int) get_teks('edit')] ?? null;
 $panel = $edit || get_teks('tambah') !== '';
@@ -41,13 +37,13 @@ $tutup = url_query(['tambah' => null, 'edit' => null]);
                         <form class="row" action="kategori.php" method="get">
                             <label class="input">
                                 <?php echo ikon('search'); ?>
-                                <input type="search" id="search-input" name="q" value="<?php echo e($keyword); ?>" placeholder="Cari kategori..." aria-label="Cari kategori">
+                                <input type="search" name="q" value="<?php echo e($keyword); ?>" placeholder="Cari kategori..." aria-label="Cari kategori">
                             </label>
                             <button class="btn btn--primary" type="submit">Cari</button>
                         </form>
                     </div>
 
-                    <div class="scroll" data-paginasi="5">
+                    <div class="scroll">
                     <table class="table">
                         <thead>
                             <tr><th>Kategori</th><th>Jumlah produk</th><th>Aksi</th></tr>
@@ -89,8 +85,7 @@ $tutup = url_query(['tambah' => null, 'edit' => null]);
                     <footer class="row between push">
                         <p class="row muted small"><?php echo ikon('alert', 16); ?>Kategori yang masih dipakai produk tidak bisa dihapus. Pindahkan dulu produknya.</p>
                         <div class="row">
-                            <p class="muted small" data-info-halaman="kategori"><?php echo $totalRows; ?> kategori</p>
-                            <nav class="row" aria-label="Halaman" data-nav-halaman></nav>
+                            <?php echo nav_halaman($halaman, 'kategori'); ?>
                         </div>
                     </footer>
                 </section>

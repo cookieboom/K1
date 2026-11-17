@@ -63,7 +63,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 
 $barang = ambil_produk();
 $kategori = ambil_kategori();
-$riwayat = riwayat_opname();
+$riwayat = riwayat_opname(10, (int) get_teks('hal'));
+if (get_teks('potongan') !== '') {
+    include __DIR__ . '/../includes/riwayat_opname.php';
+    exit;
+}
 
 // Nilai isian dipertahankan saat validasi gagal; status dihitung dari stok
 // sistem saat ini agar tampilan awal tetap benar tanpa JavaScript.
@@ -234,38 +238,5 @@ include __DIR__ . '/../includes/header_admin.php';
                 </section>
             </form>
 
-            <section class="card card--soft stack">
-                <div class="row between">
-                    <div>
-                        <h3>Riwayat Opname</h3>
-                        <p class="muted small">Penyesuaian stok terakhir, dikelompokkan per nomor SO.</p>
-                    </div>
-                    <span class="muted small">10 terakhir</span>
-                </div>
-
-                <div class="scroll">
-                    <table class="table">
-                        <thead>
-                            <tr><th>No. transaksi</th><th>Tanggal</th><th>Petugas</th><th>Item disesuaikan</th><th>Total selisih</th></tr>
-                        </thead>
-                        <tbody>
-                            <?php if (!$riwayat): ?>
-                                <tr data-baris-kosong>
-                                    <td colspan="5" class="muted text-center">Belum ada penyesuaian stock opname.</td>
-                                </tr>
-                            <?php endif; ?>
-                            <?php foreach ($riwayat as $r): ?>
-                                <?php $total = (int) $r['total_selisih']; ?>
-                                <tr>
-                                    <td><strong><?php echo e($r['no_transaksi']); ?></strong></td>
-                                    <td><?php echo date('d/m/Y H:i', strtotime($r['tanggal'])); ?></td>
-                                    <td><?php echo e($r['nama']); ?></td>
-                                    <td><?php echo (int) $r['jml_item']; ?> produk</td>
-                                    <td class="<?php echo $total > 0 ? 'text-primary' : ($total < 0 ? 'text-danger' : ''); ?>"><strong><?php echo $total > 0 ? '+' : ''; ?><?php echo $total; ?></strong></td>
-                                </tr>
-                            <?php endforeach; ?>
-                        </tbody>
-                    </table>
-                </div>
-            </section>
+<?php include __DIR__ . '/../includes/riwayat_opname.php'; ?>
 <?php include __DIR__ . '/../includes/footer.php'; ?>

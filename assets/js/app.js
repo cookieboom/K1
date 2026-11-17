@@ -176,6 +176,23 @@ function paginasi(wadah, halaman = 1) {
 
 document.querySelectorAll('[data-paginasi]').forEach((w) => paginasi(w));
 
+// Panel berhalaman di samping formulir: hanya panelnya yang diambil ulang
+// supaya isian formulir yang belum disimpan tidak hilang.
+document.addEventListener('click', async (e) => {
+    const a = e.target.closest('[data-potongan] nav a');
+    if (!a) return;
+    e.preventDefault();
+    const url = new URL(a.href);
+    url.searchParams.set('potongan', 1);
+    try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(res.status);
+        a.closest('[data-potongan]').outerHTML = await res.text();
+    } catch {
+        location.href = a.href;
+    }
+});
+
 document.addEventListener('input', (e) => {
     const table = e.target.closest('table[data-mutasi]');
     if (table) hitungMutasi(table);

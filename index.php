@@ -5,25 +5,15 @@ require_once __DIR__ . '/includes/query.php';
 
 $kategori = ['Semua', ...array_column(ambil_kategori(), 'nama_kategori')];
 
-$produk = ambil_produk();
-
-$perPage = 8;
 $keyword = get_teks('q');
 $kat = in_array(get_teks('kategori'), $kategori, true) ? get_teks('kategori') : 'Semua';
 
-$hasil = array_values(array_filter($produk, fn($p) =>
-    ($kat === 'Semua' || $p['nama_kategori'] === $kat)
-    && ($keyword === '' || stripos($p['nama_produk'], $keyword) !== false)));
-
-$rankStatus = ['Tersedia' => 0, 'Menipis' => 1, 'Habis' => 2];
-$rank = fn($p) => [$rankStatus[status_stok($p['stok'], $p['stok_minimum'])[0]], $p['nama_produk']];
-usort($hasil, fn($a, $b) => $rank($a) <=> $rank($b));
-
-$totalRows = count($hasil);
-$totalPages = max(1, (int) ceil($totalRows / $perPage));
-$page = min(max(1, (int) ($_GET['page'] ?? 1)), $totalPages);
-$offset = ($page - 1) * $perPage;
-$daftarProduk = array_slice($hasil, $offset, $perPage);
+// Urutan sama dengan status_stok(): Tersedia, Menipis, Habis.
+$halaman = halaman_produk($keyword, $kat === 'Semua' ? '' : $kat, 8, (int) get_teks('page'),
+    'CASE WHEN p.stok <= 0 THEN 2 WHEN p.stok < p.stok_minimum THEN 1 ELSE 0 END, p.nama_produk');
+$daftarProduk = $halaman['baris'];
+$page = $halaman['hal'];
+$totalPages = $halaman['total_hal'];
 
 // Infinite scroll: app.js meminta halaman berikutnya dengan ?potongan=1 dan
 // hanya menerima kartu produknya, bukan seluruh halaman.
