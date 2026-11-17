@@ -994,3 +994,41 @@ main .card--ringkas {
     content-visibility: auto;
     contain-intrinsic-height: auto 360px;
 }
+/* ===== Dialog konfirmasi ===== */
+.modal {
+    width: min(400px, calc(100% - 32px));
+    margin: auto;
+    color: var(--text);
+    text-align: center;
+    background: var(--surface);
+    border: none;
+}
+
+.modal::backdrop {
+    background: rgba(23, 23, 28, 0.45);
+}
+
+.modal__ikon {
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    margin: 0 auto;
+    color: var(--danger);
+    background: var(--danger-bg);
+    border-radius: 50%;
+}
+
+.modal .row > .btn {
+    flex: 1;
+}
+
+.btn--danger {
+    color: #FFFFFF;
+    background: var(--danger);
+    border: none;
+}
+
+.btn--danger:hover {
+    background: #B52F32;
+}

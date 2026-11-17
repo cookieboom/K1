@@ -252,9 +252,19 @@ document.addEventListener('click', (e) => {
     history.replaceState(null, '', url);
 });
 
+const dialogHapus = document.getElementById('dialog-hapus');
+let formHapus = null;
 document.addEventListener('submit', (e) => {
     const form = e.target.closest('.form-hapus');
-    if (form && !confirm('Yakin ingin menghapus "' + form.dataset.nama + '"?')) e.preventDefault();
+    if (!form || !dialogHapus) return;
+    e.preventDefault();
+    formHapus = form;
+    dialogHapus.querySelector('[data-dialog-nama]').textContent = form.dataset.nama;
+    dialogHapus.returnValue = '';
+    dialogHapus.showModal();
+});
+dialogHapus?.addEventListener('close', () => {
+    if (dialogHapus.returnValue === 'hapus') formHapus.submit();
 });
 
 document.querySelectorAll('.drop input[type="file"]').forEach((input) => {

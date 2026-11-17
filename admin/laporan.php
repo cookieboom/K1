@@ -99,7 +99,7 @@ include __DIR__ . '/../includes/header_admin.php';
                         <span class="input"><?php echo ikon('calendar'); ?>
                             <select name="periode">
                                 <?php foreach ($pilihan_periode as $kunci => [$label, $awal, $akhir]): ?>
-                                    <option value="<?php echo $kunci; ?>"<?php echo $kunci === $periode ? ' selected' : ''; ?>><?php echo $label . ' (' . $rentang($awal, $akhir) . ')'; ?></option>
+                                    <option value="<?php echo $kunci; ?>"<?php echo $kunci === $periode ? ' selected' : ''; ?>><?php echo $kunci === 'kustom' ? $label : $label . ' (' . $rentang($awal, $akhir) . ')'; ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </span>
