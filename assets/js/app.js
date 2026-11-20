@@ -278,6 +278,30 @@ dialogHapus?.addEventListener('close', () => {
     if (dialogHapus.returnValue === 'hapus') formHapus.submit();
 });
 
+const dialogReset = document.getElementById('dialog-reset');
+if (dialogReset) {
+    const formEmail = dialogReset.querySelector('[data-reset-email]');
+    const formKode = dialogReset.querySelector('[data-reset-kode]');
+    const langkahKode = (kode) => {
+        formEmail.hidden = kode;
+        formKode.hidden = !kode;
+        (kode ? formKode : formEmail).querySelector('input').focus();
+    };
+    document.getElementById('buka-reset').addEventListener('click', () => {
+        formEmail.reset();
+        formKode.reset();
+        dialogReset.showModal();
+        langkahKode(false);
+    });
+    formEmail.addEventListener('submit', (e) => {
+        if (e.submitter?.value !== 'kirim') return;
+        e.preventDefault();
+        formKode.querySelector('[data-reset-tujuan]').textContent = formEmail.email.value;
+        langkahKode(true);
+    });
+    dialogReset.querySelector('[data-reset-kembali]').addEventListener('click', () => langkahKode(false));
+}
+
 document.querySelectorAll('.drop input[type="file"]').forEach((input) => {
     input.addEventListener('change', () => {
         const drop = input.closest('.drop');

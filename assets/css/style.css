@@ -1021,8 +1021,32 @@ main .card--ringkas {
     border-radius: 50%;
 }
 
+.modal__ikon--primary {
+    color: var(--primary);
+    background: var(--soft);
+}
+
 .modal .row > .btn {
     flex: 1;
+}
+
+.otp {
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: 0.5em;
+    text-align: center;
+}
+
+.link {
+    color: var(--primary);
+    font-weight: 600;
+    background: none;
+    border: none;
+    cursor: pointer;
+}
+
+.link:hover {
+    text-decoration: underline;
 }
 
 .btn--danger {
