@@ -382,6 +382,26 @@ function riwayat_opname(int $per, int $hal): array
     );
 }
 
+// Produk yang disesuaikan pada nomor SO yang sedang tampil, dikelompokkan per nomor.
+function rincian_opname(array $nomor): array
+{
+    global $pdo;
+    if (!$nomor) return [];
+    $stmt = $pdo->prepare(
+        "SELECT m.no_transaksi, pr.nama_produk, pr.kode_produk, pr.satuan,
+                m.stok_sebelum, m.stok_sesudah, m.jumlah, m.keterangan
+           FROM mutasi_stok m
+           JOIN produk pr USING (id_produk)
+          WHERE m.jenis = 'opname'
+            AND m.no_transaksi IN (" . implode(',', array_fill(0, count($nomor), '?')) . ")
+       ORDER BY pr.nama_produk"
+    );
+    $stmt->execute(array_values($nomor));
+    $hasil = [];
+    foreach ($stmt as $r) $hasil[$r['no_transaksi']][] = $r;
+    return $hasil;
+}
+
 // Baris mutasi hari ini (bukan per transaksi) untuk panel samping;
 // pemasok hanya terisi pada mutasi barang masuk. id_mutasi DESC memecah
 // timestamp kembar dalam satu nota agar urutannya stabil.

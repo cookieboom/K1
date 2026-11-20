@@ -193,6 +193,17 @@ document.addEventListener('click', async (e) => {
     }
 });
 
+// Riwayat Opname: klik baris SO untuk membuka/menutup rincian produknya.
+document.addEventListener('click', (e) => {
+    const tr = e.target.closest('.opname-ringkas');
+    if (!tr) return;
+    const tombol = tr.querySelector('.opname-buka');
+    const buka = tombol.getAttribute('aria-expanded') !== 'true';
+    tombol.setAttribute('aria-expanded', buka);
+    tr.classList.toggle('terbuka', buka);
+    document.getElementById(tombol.getAttribute('aria-controls')).hidden = !buka;
+});
+
 document.addEventListener('input', (e) => {
     const table = e.target.closest('table[data-mutasi]');
     if (table) hitungMutasi(table);
