@@ -108,6 +108,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $galat[] = $label . ' harus berupa angka 0 atau lebih.';
         }
     }
+    $beli = str_replace(',', '.', $nilai['harga_beli']);
+    $jual = str_replace(',', '.', $nilai['harga_jual']);
+    if (is_numeric($beli) && is_numeric($jual) && (float) $jual <= (float) $beli) {
+        $galat[] = 'Harga jual harus lebih tinggi daripada harga beli.';
+    }
 
     // Stok awal hanya divalidasi saat menambah; saat mengubah stok dikunci.
     $kolom_stok = $lama === null
