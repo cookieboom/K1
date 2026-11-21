@@ -79,4 +79,14 @@ include __DIR__ . '/includes/header_public.php';
         <a class="btn" href="<?php echo e(url_query(['page' => $page + 1])); ?>">Muat lebih banyak</a>
     </div>
 <?php endif; ?>
+
+<dialog class="card modal modal--gambar" id="dialog-gambar" aria-labelledby="dialog-gambar-judul">
+    <form class="stack" method="dialog">
+        <img src="" alt="" data-gambar-foto>
+        <div class="row between">
+            <h2 id="dialog-gambar-judul" data-gambar-nama></h2>
+            <button class="btn" aria-label="Tutup"><?php echo ikon('x', 20); ?></button>
+        </div>
+    </form>
+</dialog>
 <?php include __DIR__ . '/includes/footer.php'; ?>

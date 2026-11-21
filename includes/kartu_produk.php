@@ -3,13 +3,13 @@
     <?php $satuan = strtolower($p['satuan']); ?>
     <?php $ada_foto = $p['foto'] && is_file(__DIR__ . '/../assets/img/produk/' . $p['foto']); ?>
     <article class="card card--soft stack<?php echo $status === 'Habis' ? ' out' : ''; ?>">
-        <div class="thumb center">
-            <?php if ($ada_foto): ?>
+        <?php if ($ada_foto): ?>
+            <button type="button" class="thumb center" data-perbesar aria-label="Perbesar foto <?php echo e($p['nama_produk']); ?>">
                 <img src="<?php echo $base; ?>assets/img/produk/<?php echo e($p['foto']); ?>" alt="<?php echo e($p['nama_produk']); ?>" loading="lazy">
-            <?php else: ?>
-                <?php echo ikon('image', 32); ?>
-            <?php endif; ?>
-        </div>
+            </button>
+        <?php else: ?>
+            <div class="thumb center"><?php echo ikon('image', 32); ?></div>
+        <?php endif; ?>
         <div>
             <p class="muted small"><?php echo e($p['nama_kategori']); ?></p>
             <h3><?php echo e($p['nama_produk']); ?></h3>

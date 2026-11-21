@@ -278,6 +278,22 @@ dialogHapus?.addEventListener('close', () => {
     if (dialogHapus.returnValue === 'hapus') formHapus.submit();
 });
 
+const dialogGambar = document.getElementById('dialog-gambar');
+if (dialogGambar) {
+    const foto = dialogGambar.querySelector('[data-gambar-foto]');
+    document.addEventListener('click', (e) => {
+        const img = e.target.closest('[data-perbesar]')?.querySelector('img');
+        if (!img) return;
+        foto.src = img.src;
+        foto.alt = img.alt;
+        dialogGambar.querySelector('[data-gambar-nama]').textContent = img.alt;
+        dialogGambar.showModal();
+    });
+    dialogGambar.addEventListener('click', (e) => {
+        if (e.target === dialogGambar) dialogGambar.close();
+    });
+}
+
 const dialogReset = document.getElementById('dialog-reset');
 if (dialogReset) {
     const formEmail = dialogReset.querySelector('[data-reset-email]');
