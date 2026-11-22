@@ -8,8 +8,18 @@ function mulai_sesi(bool $ingat = false): void
         return;
     }
 
+    // "Ingat saya" = 30 hari. Cookie sesi yang sudah ada menandakan sesi
+    // sebelumnya mungkin berasal dari "Ingat saya", jadi durasinya dipertahankan
+    // agar data sesi di server tidak di-garbage-collect lebih cepat dari cookie.
+    $durasi_ingat = 60 * 60 * 24 * 30;
+    $lanjut = $ingat || isset($_COOKIE[session_name()]);
+
+    if ($lanjut) {
+        ini_set('session.gc_maxlifetime', (string) $durasi_ingat);
+    }
+
     session_set_cookie_params([
-        'lifetime' => $ingat ? 60 * 60 * 24 * 30 : 0,
+        'lifetime' => $lanjut ? $durasi_ingat : 0,
         'path' => '/',
         'httponly' => true,
         'samesite' => 'Lax',
@@ -17,4 +27,21 @@ function mulai_sesi(bool $ingat = false): void
     ]);
 
     session_start();
+
+    if ($ingat) {
+        $_SESSION['_ingat_saya'] = true;
+    }
+
+    // Sliding expiration: setiap aktivitas memperbarui masa aktif cookie 30 hari
+    // sejak request terakhir, dan gc_maxlifetime tetap sejajar.
+    if (!empty($_SESSION['_ingat_saya'])) {
+        ini_set('session.gc_maxlifetime', (string) $durasi_ingat);
+        setcookie(session_name(), session_id(), [
+            'expires' => time() + $durasi_ingat,
+            'path' => '/',
+            'httponly' => true,
+            'samesite' => 'Lax',
+            'secure' => !empty($_SERVER['HTTPS']),
+        ]);
+    }
 }
