@@ -85,6 +85,33 @@ function ambil_kategori(): array
     )->fetchAll();
 }
 
+// Data lengkap produk untuk ekspor CSV. Produk tidak berelasi langsung ke
+// pemasok (pemasok hanya lewat mutasi masuk), jadi tidak di-JOIN di sini.
+function ambil_produk_ekspor(string $q = '', string $kat = ''): array
+{
+    global $pdo;
+    $syarat = [];
+    $nilai = [];
+    if ($kat !== '') {
+        $syarat[] = 'k.nama_kategori = :kat';
+        $nilai[':kat'] = $kat;
+    }
+    if ($q !== '') {
+        $syarat[] = '(strpos(lower(p.nama_produk), lower(CAST(:q1 AS text))) > 0 OR strpos(lower(p.kode_produk), lower(CAST(:q2 AS text))) > 0)';
+        $nilai[':q1'] = $nilai[':q2'] = $q;
+    }
+    $stmt = $pdo->prepare(
+        'SELECT p.kode_produk, p.nama_produk, k.nama_kategori, p.satuan,
+                p.harga_beli, p.harga_jual, p.stok, p.stok_minimum
+           FROM produk p
+           JOIN kategori k USING (id_kategori)'
+        . ($syarat ? ' WHERE ' . implode(' AND ', $syarat) : '')
+        . ' ORDER BY p.kode_produk'
+    );
+    $stmt->execute($nilai);
+    return $stmt->fetchAll();
+}
+
 function ambil_pemasok(): array
 {
     global $pdo;

@@ -55,12 +55,33 @@ if ($keyword !== '') {
     $daftarProduk = array_values(array_filter($daftarProduk, fn($p) => mb_stripos($p['nama_produk'], $keyword) !== false || mb_stripos($p['kode_produk'], $keyword) !== false));
 }
 
+// Ekspor CSV data produk: diproses sebelum header dikirim agar file langsung diunduh.
+if (get_teks('ekspor') === 'csv') {
+    $ekspor = ambil_produk_ekspor(get_teks('q'), in_array(get_teks('kategori'), $kategori, true) ? get_teks('kategori') : '');
+    header('Content-Type: text/csv; charset=UTF-8');
+    header('Content-Disposition: attachment; filename="data-produk-' . date('Y-m-d') . '.csv"');
+    header('Cache-Control: no-store');
+    $keluar = fopen('php://output', 'w');
+    fwrite($keluar, "\xEF\xBB\xBF");
+    fputcsv($keluar, ['Kode Produk', 'Nama Produk', 'Kategori', 'Satuan', 'Harga Beli', 'Harga Jual', 'Stok Saat Ini', 'Nilai Total Stok', 'Status Stok'], escape: '');
+    foreach ($ekspor as $p) {
+        [$status] = status_stok($p['stok'], $p['stok_minimum']);
+        fputcsv($keluar, [
+            $p['kode_produk'], $p['nama_produk'], $p['nama_kategori'], $p['satuan'],
+            $p['harga_beli'] + 0, $p['harga_jual'] + 0, (int) $p['stok'],
+            round($p['harga_beli'] * $p['stok'], 2), $status,
+        ], escape: '');
+    }
+    fclose($keluar);
+    exit;
+}
+
 include __DIR__ . '/../includes/header_admin.php';
 ?>
             <header class="row between">
                 <h1>Data Produk</h1>
                 <div class="row">
-                    <a class="btn" href="#"><?php echo ikon('download'); ?>Ekspor</a>
+                    <a class="btn" href="<?php echo e(url_query(['ekspor' => 'csv'])); ?>"><?php echo ikon('download'); ?>Ekspor</a>
                     <a class="btn btn--primary" href="kategori.php">Kelola Kategori</a>
                     <a class="btn btn--primary" href="produk_tambah.php"><?php echo ikon('plus'); ?>Tambah Produk</a>
                 </div>
