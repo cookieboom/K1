@@ -31,11 +31,17 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     exit;
 }
 
+$jenis = 'keluar';
+$hari_ini = mutasi_terakhir($jenis, 5, (int) get_teks('hal'));
+if (get_teks('potongan') !== '') {
+    include __DIR__ . '/../includes/panel_hari_ini.php';
+    exit;
+}
+
 $page_title = 'Barang Keluar';
 include __DIR__ . '/../includes/header_admin.php';
 
 $barang = ambil_produk();
-$hari_ini = mutasi_terakhir('keluar', 100);
 $alasan = ['Terjual', 'Kedaluwarsa', 'Rusak'];
 ?>
             <header class="row between">
@@ -125,21 +131,6 @@ $alasan = ['Terjual', 'Kedaluwarsa', 'Rusak'];
                     </footer>
                 </form>
 
-                <aside class="card card--soft stack aside">
-                    <h3>Keluar Hari Ini</h3>
-                    <div class="stack" data-paginasi="5">
-                    <?php foreach ($hari_ini as $m): ?>
-                        <div class="tile row">
-                            <span class="icon icon--dark center"><?php echo ikon('keluar', 16); ?></span>
-                            <div>
-                                <h4><?php echo e($m['nama_produk']); ?></h4>
-                                <p class="muted small">#<?php echo e($m['no_transaksi']); ?> · <?php echo date('H:i', strtotime($m['tanggal'])); ?></p>
-                            </div>
-                            <strong class="small push-left">-<?php echo (int) $m['jumlah']; ?> <?php echo e(strtolower($m['satuan'])); ?></strong>
-                        </div>
-                    <?php endforeach; ?>
-                    </div>
-                    <?php if (!$hari_ini): ?><p class="muted small">Belum ada barang keluar hari ini.</p><?php endif; ?>
-                </aside>
+                <?php include __DIR__ . '/../includes/panel_hari_ini.php'; ?>
             </div>
 <?php include __DIR__ . '/../includes/footer.php'; ?>

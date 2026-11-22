@@ -1,20 +1,75 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 wajib_peran('pemilik');
+require_once __DIR__ . '/../includes/csrf.php';
 require_once __DIR__ . '/../includes/query.php';
 $page_title = 'Produk';
+
+// Tambah / edit kategori: POST + CSRF, diproses sebelum header agar bisa redirect.
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    csrf_verify();
+
+    if (isset($_POST['hapus'])) {
+        $id_hapus = filter_var($_POST['hapus'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($id_hapus === false) {
+            $_SESSION['flash'] = 'Kategori yang ingin dihapus tidak ditemukan.';
+        } else {
+            try {
+                $stmt = $pdo->prepare('DELETE FROM kategori WHERE id_kategori = ?');
+                $stmt->execute([$id_hapus]);
+                $_SESSION['flash'] = 'Kategori dihapus.';
+                $_SESSION['flash_ok'] = true;
+            } catch (PDOException $e) {
+                // 23503 = foreign key RESTRICT: kategori masih dipakai produk.
+                if ($e->getCode() === '23503') {
+                    $_SESSION['flash'] = 'Kategori tidak bisa dihapus karena masih dipakai produk.';
+                } else {
+                    error_log('Gagal menghapus kategori: ' . $e->getMessage());
+                    $_SESSION['flash'] = 'Kategori gagal dihapus. Coba lagi.';
+                }
+            }
+        }
+    } elseif (isset($_POST['nama'])) {
+        $nama = trim($_POST['nama'] ?? '');
+        $deskripsi = trim($_POST['deskripsi'] ?? '');
+        $id = filter_var($_POST['id_kategori'] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+
+        if ($nama === '' || mb_strlen($nama) > 100) {
+            $_SESSION['flash'] = 'Nama kategori wajib diisi (maks. 100 karakter).';
+        } else {
+            try {
+                if ($id !== false) {
+                    $stmt = $pdo->prepare('UPDATE kategori SET nama_kategori = ?, deskripsi = ? WHERE id_kategori = ?');
+                    $stmt->execute([$nama, $deskripsi, $id]);
+                    $_SESSION['flash'] = 'Kategori ' . $nama . ' diperbarui.';
+                } else {
+                    $stmt = $pdo->prepare('INSERT INTO kategori (nama_kategori, deskripsi) VALUES (?, ?)');
+                    $stmt->execute([$nama, $deskripsi]);
+                    $_SESSION['flash'] = 'Kategori ' . $nama . ' ditambahkan.';
+                }
+                $_SESSION['flash_ok'] = true;
+            } catch (PDOException $e) {
+                // 23505 = UNIQUE: nama kategori sudah dipakai.
+                if ($e->getCode() === '23505') {
+                    $_SESSION['flash'] = 'Nama kategori sudah dipakai.';
+                } else {
+                    error_log('Gagal menyimpan kategori: ' . $e->getMessage());
+                    $_SESSION['flash'] = 'Kategori gagal disimpan. Coba lagi.';
+                }
+            }
+        }
+    }
+
+    header('Location: kategori.php');
+    exit;
+}
 include __DIR__ . '/../includes/header_admin.php';
 
 $kategori = ambil_kategori();
-
 $keyword = get_teks('q');
-
-$hasil = array_values(array_filter($kategori, fn($k) =>
-    $keyword === '' || stripos($k['nama_kategori'], $keyword) !== false));
-
-// Pagination berjalan di browser (data-paginasi); server mengirim semua hasil terfilter.
-$totalRows = count($hasil);
-$daftarKategori = $hasil;
+if ($keyword !== '') {
+    $kategori = array_values(array_filter($kategori, fn($k) => mb_stripos($k['nama_kategori'], $keyword) !== false));
+}
 
 $edit = array_column($kategori, null, 'id_kategori')[(int) get_teks('edit')] ?? null;
 $panel = $edit || get_teks('tambah') !== '';
@@ -41,7 +96,7 @@ $tutup = url_query(['tambah' => null, 'edit' => null]);
                         <form class="row" action="kategori.php" method="get">
                             <label class="input">
                                 <?php echo ikon('search'); ?>
-                                <input type="search" id="search-input" name="q" value="<?php echo e($keyword); ?>" placeholder="Cari kategori..." aria-label="Cari kategori">
+                                <input type="search" id="search-input" value="<?php echo e($keyword); ?>" placeholder="Cari kategori..." aria-label="Cari kategori">
                             </label>
                             <button class="btn btn--primary" type="submit">Cari</button>
                         </form>
@@ -53,12 +108,12 @@ $tutup = url_query(['tambah' => null, 'edit' => null]);
                             <tr><th>Kategori</th><th>Jumlah produk</th><th>Aksi</th></tr>
                         </thead>
                         <tbody>
-                            <?php if (!$daftarKategori): ?>
+                            <?php if (!$kategori): ?>
                                 <tr data-baris-kosong>
                                     <td colspan="3" class="muted text-center">Tidak ada kategori yang cocok.</td>
                                 </tr>
                             <?php endif; ?>
-                            <?php foreach ($daftarKategori as $k): ?>
+                            <?php foreach ($kategori as $k): ?>
                                 <tr>
                                     <td>
                                         <div class="row">
@@ -88,10 +143,7 @@ $tutup = url_query(['tambah' => null, 'edit' => null]);
 
                     <footer class="row between push">
                         <p class="row muted small"><?php echo ikon('alert', 16); ?>Kategori yang masih dipakai produk tidak bisa dihapus. Pindahkan dulu produknya.</p>
-                        <div class="row">
-                            <p class="muted small" data-info-halaman="kategori"><?php echo $totalRows; ?> kategori</p>
-                            <nav class="row" aria-label="Halaman" data-nav-halaman></nav>
-                        </div>
+                        <p class="muted small" data-info-halaman="kategori"></p>
                     </footer>
                 </section>
 

@@ -25,6 +25,22 @@ function url_query(array $ubah)
     return '?' . http_build_query(array_filter(array_merge($_GET, $ubah), fn($v) => $v !== '' && $v !== null));
 }
 
+// Info "Menampilkan a–b dari N" + maks. 5 tombol (1 … h-1 h h+1 … akhir).
+function nav_halaman(array $h, string $label)
+{
+    $awal = ($h['hal'] - 1) * $h['per'];
+    $html = '<p class="muted small">' . ($h['total'] ? 'Menampilkan ' . ($awal + 1) . '–' . ($awal + count($h['baris'])) . ' dari ' . $h['total'] . ' ' : '0 ') . $label . '</p>';
+    if ($h['total_hal'] <= 1) return $html;
+    $nomor = array_values(array_unique(array_filter([1, $h['hal'] - 1, $h['hal'], $h['hal'] + 1, $h['total_hal']], fn($n) => $n >= 1 && $n <= $h['total_hal'])));
+    $html .= '<nav class="row" aria-label="Halaman">';
+    foreach ($nomor as $i => $n) {
+        if ($i && $n - $nomor[$i - 1] > 1) $html .= '<span class="muted" aria-hidden="true">…</span>';
+        $aktif = $n === $h['hal'];
+        $html .= '<a class="btn btn--icon' . ($aktif ? ' btn--primary' : '') . '" href="' . e(url_query(['hal' => $n, 'potongan' => null])) . '"' . ($aktif ? ' aria-current="page"' : '') . '>' . $n . '</a>';
+    }
+    return $html . '</nav>';
+}
+
 function status_stok($stok, $min)
 {
     if ($stok <= 0) return ['Habis', 'status_out', 'text-danger'];

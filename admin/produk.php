@@ -42,26 +42,46 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['hapus'])) {
     exit;
 }
 
-$produk = ambil_produk();
 $kategori = ['Semua', ...array_column(ambil_kategori(), 'nama_kategori')];
 
 $keyword = get_teks('q');
 $kat = in_array(get_teks('kategori'), $kategori, true) ? get_teks('kategori') : 'Semua';
 
-$hasil = array_values(array_filter($produk, fn($p) =>
-    ($kat === 'Semua' || $p['nama_kategori'] === $kat)
-    && ($keyword === '' || stripos($p['nama_produk'], $keyword) !== false || stripos($p['kode_produk'], $keyword) !== false)));
+$daftarProduk = ambil_produk();
+if ($kat !== 'Semua') {
+    $daftarProduk = array_values(array_filter($daftarProduk, fn($p) => $p['nama_kategori'] === $kat));
+}
+if ($keyword !== '') {
+    $daftarProduk = array_values(array_filter($daftarProduk, fn($p) => mb_stripos($p['nama_produk'], $keyword) !== false || mb_stripos($p['kode_produk'], $keyword) !== false));
+}
 
-// Pagination berjalan di browser (data-paginasi); server mengirim semua hasil terfilter.
-$totalRows = count($hasil);
-$daftarProduk = $hasil;
+// Ekspor CSV data produk: diproses sebelum header dikirim agar file langsung diunduh.
+if (get_teks('ekspor') === 'csv') {
+    $ekspor = ambil_produk_ekspor(get_teks('q'), in_array(get_teks('kategori'), $kategori, true) ? get_teks('kategori') : '');
+    header('Content-Type: text/csv; charset=UTF-8');
+    header('Content-Disposition: attachment; filename="data-produk-' . date('Y-m-d') . '.csv"');
+    header('Cache-Control: no-store');
+    $keluar = fopen('php://output', 'w');
+    fwrite($keluar, "\xEF\xBB\xBF");
+    fputcsv($keluar, ['Kode Produk', 'Nama Produk', 'Kategori', 'Satuan', 'Harga Beli', 'Harga Jual', 'Stok Saat Ini', 'Nilai Total Stok', 'Status Stok'], escape: '');
+    foreach ($ekspor as $p) {
+        [$status] = status_stok($p['stok'], $p['stok_minimum']);
+        fputcsv($keluar, [
+            $p['kode_produk'], $p['nama_produk'], $p['nama_kategori'], $p['satuan'],
+            $p['harga_beli'] + 0, $p['harga_jual'] + 0, (int) $p['stok'],
+            round($p['harga_beli'] * $p['stok'], 2), $status,
+        ], escape: '');
+    }
+    fclose($keluar);
+    exit;
+}
 
 include __DIR__ . '/../includes/header_admin.php';
 ?>
             <header class="row between">
                 <h1>Data Produk</h1>
                 <div class="row">
-                    <a class="btn" href="#"><?php echo ikon('download'); ?>Ekspor</a>
+                    <a class="btn" href="<?php echo e(url_query(['ekspor' => 'csv'])); ?>"><?php echo ikon('download'); ?>Ekspor</a>
                     <a class="btn btn--primary" href="kategori.php">Kelola Kategori</a>
                     <a class="btn btn--primary" href="produk_tambah.php"><?php echo ikon('plus'); ?>Tambah Produk</a>
                 </div>
@@ -71,14 +91,14 @@ include __DIR__ . '/../includes/header_admin.php';
                 <form class="row" action="produk.php" method="get">
                     <label class="input">
                         <?php echo ikon('search'); ?>
-                        <input type="search" id="search-input" name="q" value="<?php echo e($keyword); ?>" placeholder="Cari nama atau kode produk..." aria-label="Cari produk">
+                        <input type="search" id="search-input" value="<?php echo e($keyword); ?>" placeholder="Cari nama atau kode produk..." aria-label="Cari produk">
                     </label>
                     <?php if ($kat !== 'Semua'): ?><input type="hidden" name="kategori" value="<?php echo e($kat); ?>"><?php endif; ?>
                     <button class="btn btn--primary" type="submit">Cari</button>
                 </form>
                 <nav class="row" aria-label="Kategori">
                     <?php foreach ($kategori as $nama): ?>
-                        <a class="chip<?php echo $nama === $kat ? ' active' : ''; ?>" href="<?php echo e(url_query(['kategori' => $nama === 'Semua' ? '' : $nama, 'page' => null])); ?>"<?php echo $nama === $kat ? ' aria-current="page"' : ''; ?>><?php echo e($nama); ?></a>
+                        <a class="chip<?php echo $nama === $kat ? ' active' : ''; ?>" href="<?php echo e(url_query(['kategori' => $nama === 'Semua' ? '' : $nama])); ?>"<?php echo $nama === $kat ? ' aria-current="page"' : ''; ?>><?php echo e($nama); ?></a>
                     <?php endforeach; ?>
                 </nav>
             </div>
@@ -139,8 +159,7 @@ include __DIR__ . '/../includes/header_admin.php';
                 </div>
 
                 <footer class="row between push">
-                    <p class="muted small" data-info-halaman="produk"><?php echo $totalRows; ?> produk</p>
-                    <nav class="row" aria-label="Halaman" data-nav-halaman></nav>
+                    <p class="muted small" data-info-halaman="produk"></p>
                 </footer>
             </section>
 <?php include __DIR__ . '/../includes/footer.php'; ?>

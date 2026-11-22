@@ -41,11 +41,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         exit;
     } catch (RuntimeException $e) {
         $_SESSION['flash'] = $e->getMessage();
+        $_SESSION['draf_pemasok'] = array_intersect_key($_POST, array_flip(['nama_pemasok', 'nama_kontak', 'alamat']));
         header('Location: pemasok_tambah.php' . ($id_lama ? '?id=' . $id_lama : ''));
         exit;
     }
 }
-$judul = $lama ? 'Ubah Pemasok' : 'Tambah Pemasok';
+$isi = array_merge($lama ?: [], $_SESSION['draf_pemasok'] ?? []);
+unset($_SESSION['draf_pemasok']);
+$judul = $lama ?'Ubah Pemasok' : 'Tambah Pemasok';
 include __DIR__ . '/../includes/header_admin.php';
 ?>
             <header class="row between">
@@ -67,19 +70,19 @@ include __DIR__ . '/../includes/header_admin.php';
 
                 <div class="cols cols--2">
                     <label>Nama pemasok
-                        <span class="input"><?php echo ikon('truck'); ?><input type="text" name="nama_pemasok" value="<?php echo e($lama['nama_pemasok'] ?? ''); ?>" placeholder="Contoh: CV Sumber Rejeki" maxlength="255" required></span>
+                        <span class="input"><?php echo ikon('truck'); ?><input type="text" name="nama_pemasok" value="<?php echo e($isi['nama_pemasok'] ?? ''); ?>" placeholder="Contoh: CV Sumber Rejeki" maxlength="255" required></span>
                     </label>
                     <label>Nama kontak
-                        <span class="input"><?php echo ikon('user'); ?><input type="text" name="nama_kontak" value="<?php echo e($lama['nama_kontak'] ?? ''); ?>" placeholder="Contoh: Pak Hendra" maxlength="255"></span>
+                        <span class="input"><?php echo ikon('user'); ?><input type="text" name="nama_kontak" value="<?php echo e($isi['nama_kontak'] ?? ''); ?>" placeholder="Contoh: Pak Hendra" maxlength="255"></span>
                     </label>
                     <label>No. telepon
-                        <span class="input"><?php echo ikon('phone'); ?><input type="tel" name="no_telp" value="<?php echo e($lama['no_telp'] ?? ''); ?>" placeholder="Contoh: 0812-3456-7890" maxlength="30"></span>
+                        <span class="input"><?php echo ikon('phone'); ?><input type="tel" name="no_telp" value="<?php echo e($isi['no_telp'] ?? ''); ?>" placeholder="Contoh: 0812-3456-7890" maxlength="30"></span>
                     </label>
                 </div>
 
                 <div class="cols">
                     <label>Alamat
-                        <span class="input input--area"><?php echo ikon('map-pin'); ?><textarea name="alamat" rows="3" maxlength="255" placeholder="Contoh: Jl. Pasar Besar 12, Malang"><?php echo e($lama['alamat'] ?? ''); ?></textarea></span>
+                        <span class="input input--area"><?php echo ikon('map-pin'); ?><textarea name="alamat" rows="3" maxlength="255" placeholder="Contoh: Jl. Pasar Besar 12, Malang"><?php echo e($isi['alamat'] ?? ''); ?></textarea></span>
                     </label>
                 </div>
 

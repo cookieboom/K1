@@ -209,6 +209,7 @@ svg {
 .icon {
     width: 36px;
     height: 36px;
+    flex-shrink: 0;
     color: var(--primary);
     background: #FFFFFF;
     border-radius: 50%;
@@ -398,6 +399,7 @@ input[type="checkbox"] {
 .grid {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
+    align-content: start;
     gap: 18px;
 }
 
@@ -993,4 +995,103 @@ main .card--ringkas {
 [data-katalog] > article {
     content-visibility: auto;
     contain-intrinsic-height: auto 360px;
+}
+/* ===== Dialog konfirmasi ===== */
+.modal {
+    width: min(400px, calc(100% - 32px));
+    margin: auto;
+    color: var(--text);
+    text-align: center;
+    background: var(--surface);
+    border: none;
+}
+
+.modal::backdrop {
+    background: rgba(23, 23, 28, 0.45);
+}
+
+.modal__ikon {
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    margin: 0 auto;
+    color: var(--danger);
+    background: var(--danger-bg);
+    border-radius: 50%;
+}
+
+.modal__ikon--primary {
+    color: var(--primary);
+    background: var(--soft);
+}
+
+.modal .row > .btn {
+    flex: 1;
+}
+
+.otp {
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: 0.5em;
+    text-align: center;
+}
+
+.link {
+    color: var(--primary);
+    font-weight: 600;
+    background: none;
+    border: none;
+    cursor: pointer;
+}
+
+.link:hover {
+    text-decoration: underline;
+}
+
+.btn--danger {
+    color: #FFFFFF;
+    background: var(--danger);
+    border: none;
+}
+
+.btn--danger:hover {
+    background: #B52F32;
+}
+
+/* Riwayat Opname: baris SO bisa dibuka untuk melihat rincian produk */
+.opname-ringkas {
+    cursor: pointer;
+}
+
+.opname-buka {
+    gap: 8px;
+    padding: 0;
+    background: none;
+    border: none;
+    cursor: pointer;
+}
+
+.opname-panah svg {
+    transition: transform 0.2s;
+}
+
+.opname-ringkas.terbuka .opname-panah svg {
+    transform: rotate(90deg);
+}
+
+/* Baris ringkas dan rinciannya menyatu jadi satu kartu */
+.opname-ringkas.terbuka td {
+    box-shadow: 0 8px 0 #FFFFFF;
+}
+
+.opname-ringkas.terbuka td:first-child { border-radius: 16px 0 0 0; }
+.opname-ringkas.terbuka td:last-child { border-radius: 0 16px 0 0; }
+
+.table .opname-rincian td {
+    border-radius: 0 0 16px 16px;
+}
+
+.opname-rincian .tile {
+    background: var(--soft);
 }

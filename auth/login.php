@@ -71,7 +71,10 @@ unset($_SESSION['flash']);
                         <?php echo ikon('lock'); ?>
                         <input type="password" id="password" name="password" placeholder="Masukkan password" autocomplete="current-password" required>
                     </div>
-                    <label class="row"><input type="checkbox" name="ingat" value="1"> Ingat saya</label>
+                    <div class="row between">
+                        <label class="row"><input type="checkbox" name="ingat" value="1"> Ingat saya</label>
+                        <button class="link small" type="button" id="buka-reset">Lupa password?</button>
+                    </div>
                     <button class="btn btn--primary" type="submit">Masuk</button>
                 </form>
 
@@ -84,6 +87,35 @@ unset($_SESSION['flash']);
             </div>
         </section>
     </main>
+    <dialog class="card modal" id="dialog-reset" aria-labelledby="dialog-reset-judul">
+        <form class="stack" method="dialog" data-reset-email>
+            <span class="modal__ikon modal__ikon--primary"><?php echo ikon('lock', 24); ?></span>
+            <h2 id="dialog-reset-judul">Reset password</h2>
+            <p class="muted">Masukkan email akunmu. Kode verifikasi akan dikirim ke email tersebut.</p>
+            <div class="input">
+                <?php echo ikon('user'); ?>
+                <input type="email" name="email" placeholder="nama@email.com" autocomplete="email" aria-label="Email" required>
+            </div>
+            <div class="row">
+                <button class="btn" value="batal" formnovalidate>Batal</button>
+                <button class="btn btn--primary" value="kirim">Kirim kode</button>
+            </div>
+        </form>
+        <form class="stack" method="dialog" data-reset-kode hidden>
+            <span class="modal__ikon modal__ikon--primary"><?php echo ikon('check', 24); ?></span>
+            <h2>Masukkan kode</h2>
+            <p class="muted">Kode 6 digit telah dikirim ke <strong data-reset-tujuan></strong>.</p>
+            <div class="input">
+                <input class="otp" type="text" name="kode" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="••••••" autocomplete="one-time-code" aria-label="Kode verifikasi" required>
+            </div>
+            <div class="row">
+                <button class="btn" type="button" data-reset-kembali>Kembali</button>
+                <button class="btn btn--primary" value="verifikasi">Verifikasi</button>
+            </div>
+            <p class="muted small">Tidak menerima kode? <button class="link" type="button">Kirim ulang</button></p>
+        </form>
+    </dialog>
+    <script src="../assets/js/app.js"></script>
 </body>
 
 </html>

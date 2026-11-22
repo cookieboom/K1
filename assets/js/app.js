@@ -176,6 +176,34 @@ function paginasi(wadah, halaman = 1) {
 
 document.querySelectorAll('[data-paginasi]').forEach((w) => paginasi(w));
 
+// Panel berhalaman di samping formulir: hanya panelnya yang diambil ulang
+// supaya isian formulir yang belum disimpan tidak hilang.
+document.addEventListener('click', async (e) => {
+    const a = e.target.closest('[data-potongan] nav a');
+    if (!a) return;
+    e.preventDefault();
+    const url = new URL(a.href);
+    url.searchParams.set('potongan', 1);
+    try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(res.status);
+        a.closest('[data-potongan]').outerHTML = await res.text();
+    } catch {
+        location.href = a.href;
+    }
+});
+
+// Riwayat Opname: klik baris SO untuk membuka/menutup rincian produknya.
+document.addEventListener('click', (e) => {
+    const tr = e.target.closest('.opname-ringkas');
+    if (!tr) return;
+    const tombol = tr.querySelector('.opname-buka');
+    const buka = tombol.getAttribute('aria-expanded') !== 'true';
+    tombol.setAttribute('aria-expanded', buka);
+    tr.classList.toggle('terbuka', buka);
+    document.getElementById(tombol.getAttribute('aria-controls')).hidden = !buka;
+});
+
 document.addEventListener('input', (e) => {
     const table = e.target.closest('table[data-mutasi]');
     if (table) hitungMutasi(table);
@@ -235,10 +263,60 @@ document.addEventListener('click', (e) => {
     history.replaceState(null, '', url);
 });
 
+const dialogHapus = document.getElementById('dialog-hapus');
+let formHapus = null;
 document.addEventListener('submit', (e) => {
     const form = e.target.closest('.form-hapus');
-    if (form && !confirm('Yakin ingin menghapus "' + form.dataset.nama + '"?')) e.preventDefault();
+    if (!form || !dialogHapus) return;
+    e.preventDefault();
+    formHapus = form;
+    dialogHapus.querySelector('[data-dialog-nama]').textContent = form.dataset.nama;
+    dialogHapus.returnValue = '';
+    dialogHapus.showModal();
 });
+dialogHapus?.addEventListener('close', () => {
+    if (dialogHapus.returnValue === 'hapus') formHapus.submit();
+});
+
+const dialogGambar = document.getElementById('dialog-gambar');
+if (dialogGambar) {
+    const foto = dialogGambar.querySelector('[data-gambar-foto]');
+    document.addEventListener('click', (e) => {
+        const img = e.target.closest('[data-perbesar]')?.querySelector('img');
+        if (!img) return;
+        foto.src = img.src;
+        foto.alt = img.alt;
+        dialogGambar.querySelector('[data-gambar-nama]').textContent = img.alt;
+        dialogGambar.showModal();
+    });
+    dialogGambar.addEventListener('click', (e) => {
+        if (e.target === dialogGambar) dialogGambar.close();
+    });
+}
+
+const dialogReset = document.getElementById('dialog-reset');
+if (dialogReset) {
+    const formEmail = dialogReset.querySelector('[data-reset-email]');
+    const formKode = dialogReset.querySelector('[data-reset-kode]');
+    const langkahKode = (kode) => {
+        formEmail.hidden = kode;
+        formKode.hidden = !kode;
+        (kode ? formKode : formEmail).querySelector('input').focus();
+    };
+    document.getElementById('buka-reset').addEventListener('click', () => {
+        formEmail.reset();
+        formKode.reset();
+        dialogReset.showModal();
+        langkahKode(false);
+    });
+    formEmail.addEventListener('submit', (e) => {
+        if (e.submitter?.value !== 'kirim') return;
+        e.preventDefault();
+        formKode.querySelector('[data-reset-tujuan]').textContent = formEmail.email.value;
+        langkahKode(true);
+    });
+    dialogReset.querySelector('[data-reset-kembali]').addEventListener('click', () => langkahKode(false));
+}
 
 document.querySelectorAll('.drop input[type="file"]').forEach((input) => {
     input.addEventListener('change', () => {
