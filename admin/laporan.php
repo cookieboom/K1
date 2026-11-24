@@ -66,9 +66,14 @@ $kategori = ambil_kategori();
 $petugas = ambil_pengguna();
 $rekap = ambil_rekap_mutasi($dari, $sampai, $saring);
 $per_hal = 7;
-$total_hal = max(1, (int) ceil($rekap['total_transaksi'] / $per_hal));
-$hal = min(max(1, (int) get_teks('hal')), $total_hal);
-$riwayat = ambil_riwayat_mutasi($dari, $sampai, $saring, $per_hal, ($hal - 1) * $per_hal);
+// Mode cetak memuat seluruh baris (paginasi laporan ada di server, bukan JS),
+// supaya hasil print tidak terpotong di halaman yang sedang aktif di layar.
+$cetak = get_teks('semua') !== '';
+$total_hal = $cetak ? 1 : max(1, (int) ceil($rekap['total_transaksi'] / $per_hal));
+$hal = $cetak ? 1 : min(max(1, (int) get_teks('hal')), $total_hal);
+$riwayat = $cetak
+    ? ambil_riwayat_mutasi($dari, $sampai, $saring, 100000)
+    : ambil_riwayat_mutasi($dari, $sampai, $saring, $per_hal, ($hal - 1) * $per_hal);
 $nomor_hal = array_unique(array_filter([1, $hal - 1, $hal, $hal + 1, $total_hal], fn($n) => $n >= 1 && $n <= $total_hal));
 sort($nomor_hal);
 // Opsi aktif yang tidak ada di daftar master tetap ditampilkan supaya filter
@@ -88,7 +93,7 @@ include __DIR__ . '/../includes/header_admin.php';
             <header class="row between">
                 <h1>Laporan Persediaan</h1>
                 <div class="row">
-                    <button class="btn" type="button" data-cetak>Cetak</button>
+                    <a class="btn" href="<?php echo e(url_query(['semua' => 1, 'hal' => null, 'unduh' => null, 'potongan' => null])); ?>" data-cetak>Cetak</a>
                     <a class="btn btn--dark" href="<?php echo e(url_query(['unduh' => 'csv'])); ?>"><?php echo ikon('download'); ?>Unduh Laporan</a>
                 </div>
             </header>

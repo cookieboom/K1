@@ -924,7 +924,14 @@ main footer.row > .row:last-child {
     background: var(--soft-hover);
 }
 
-/* Cetak laporan: hanya konten, semua baris tabel (abaikan paginasi) */
+/* Cetak laporan: hanya konten, semua baris tabel (abaikan paginasi).
+   Sengaja tanpa kata kunci `landscape`/`portrait` agar browser default ke
+   Portrait tetapi tetap menampilkan dropdown Layout di dialog Print. */
+@page {
+    size: A4;
+    margin: 10mm;
+}
+
 @media print {
     body {
         padding: 0;
@@ -934,7 +941,14 @@ main footer.row > .row:last-child {
     .sidebar,
     main > header .row,
     [data-kirim-otomatis],
-    [data-nav-halaman] {
+    [data-nav-halaman],
+    [data-info-halaman] {
+        display: none !important;
+    }
+
+    /* Kontrol paginasi ada di <footer class="push"> tabel: info "Menampilkan
+       a–b" + tombol halaman. Jangan ikut tercetak. */
+    footer.push {
         display: none !important;
     }
 
@@ -943,8 +957,51 @@ main footer.row > .row:last-child {
         padding: 0;
     }
 
+    /* Baris yang disembunyikan paginasi JS (atribut hidden / display:none)
+       tetap dicetak. Server sudah mengirim seluruh baris saat mode cetak. */
+    [data-paginasi] tbody tr,
+    .table tbody tr,
     .table tr[hidden] {
         display: table-row !important;
+    }
+
+    /* Kontainer tabel tidak lagi memotong; alirkan ke halaman kertas berikutnya */
+    .scroll,
+    [data-paginasi] {
+        overflow: visible !important;
+        max-height: none !important;
+    }
+
+    .table {
+        width: 100% !important;
+        table-layout: fixed;
+        border-spacing: 0;
+        font-size: 9px;
+    }
+
+    .table th,
+    .table td {
+        padding: 2px 4px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        word-wrap: break-word;
+    }
+
+    /* Sub-teks di dalam sel (nama + kode produk) tidak menambah tinggi baris */
+    .table td h4,
+    .table td p {
+        margin: 0;
+        font-size: inherit;
+    }
+
+    /* Header kolom berulang di halaman ke-2 dst., baris tidak terbelah */
+    thead {
+        display: table-header-group;
+    }
+
+    tr {
+        break-inside: avoid;
+        page-break-inside: avoid;
     }
 }
 

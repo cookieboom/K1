@@ -431,7 +431,20 @@ document.querySelectorAll('[data-kirim-otomatis]').forEach((form) => {
     });
 });
 
-document.querySelector('[data-cetak]')?.addEventListener('click', () => window.print());
+// Tombol Cetak laporan: URL memuat seluruh baris (`semua=1`, karena paginasi
+// laporan ada di server), lalu dialog cetak dibuka otomatis. Tanpa JS tautan
+// tetap berfungsi (semua baris tampil, cetak manual).
+const tombolCetak = document.querySelector('[data-cetak]');
+if (tombolCetak) {
+    const urlCetak = new URL(location.href);
+    if (urlCetak.searchParams.has('semua')) {
+        urlCetak.searchParams.delete('semua');
+        window.addEventListener('load', () => {
+            history.replaceState(null, '', urlCetak);
+            window.print();
+        });
+    }
+}
 
 // Katalog: halaman berikutnya dimuat saat penanda di bawah grid mendekati
 // layar. Tanpa JavaScript, tombol "Muat lebih banyak" tetap jadi tautan biasa.
