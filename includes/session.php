@@ -14,28 +14,32 @@ function mulai_sesi(bool $ingat = false): void
     $durasi_ingat = 60 * 60 * 24 * 30;
     $lanjut = $ingat || isset($_COOKIE[session_name()]);
 
-    if ($lanjut) {
-        ini_set('session.gc_maxlifetime', (string) $durasi_ingat);
+    // Semua pengaturan session harus sebelum session_start: PHP menolak
+    // ini_set/session_set_cookie_params saat status sudah ACTIVE.
+    if (session_status() === PHP_SESSION_NONE) {
+        if ($lanjut) {
+            ini_set('session.gc_maxlifetime', (string) $durasi_ingat);
+        }
+
+        session_set_cookie_params([
+            'lifetime' => $lanjut ? $durasi_ingat : 0,
+            'path' => '/',
+            'httponly' => true,
+            'samesite' => 'Lax',
+            'secure' => !empty($_SERVER['HTTPS']),
+        ]);
+
+        session_start();
     }
-
-    session_set_cookie_params([
-        'lifetime' => $lanjut ? $durasi_ingat : 0,
-        'path' => '/',
-        'httponly' => true,
-        'samesite' => 'Lax',
-        'secure' => !empty($_SERVER['HTTPS']),
-    ]);
-
-    session_start();
 
     if ($ingat) {
         $_SESSION['_ingat_saya'] = true;
     }
 
     // Sliding expiration: setiap aktivitas memperbarui masa aktif cookie 30 hari
-    // sejak request terakhir, dan gc_maxlifetime tetap sejajar.
+    // sejak request terakhir. gc_maxlifetime tidak diubah di sini karena sesi
+    // sudah aktif.
     if (!empty($_SESSION['_ingat_saya'])) {
-        ini_set('session.gc_maxlifetime', (string) $durasi_ingat);
         setcookie(session_name(), session_id(), [
             'expires' => time() + $durasi_ingat,
             'path' => '/',
