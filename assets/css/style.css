@@ -426,6 +426,13 @@ input[type="checkbox"] {
     border-radius: inherit;
 }
 
+button.thumb {
+    width: 100%;
+    padding: 0;
+    border: 0;
+    cursor: zoom-in;
+}
+
 .out .thumb {
     color: #B5B5BF;
     background: #EDEDF1;
@@ -1028,6 +1035,23 @@ main .card--ringkas {
 
 .modal .row > .btn {
     flex: 1;
+}
+
+.modal--gambar {
+    width: min(720px, calc(100% - 32px));
+    text-align: left;
+}
+
+.modal--gambar img {
+    width: 100%;
+    max-height: 70vh;
+    object-fit: contain;
+    border-radius: 18px;
+}
+
+.modal--gambar .row > .btn {
+    flex: none;
+    padding: 0 14px;
 }
 
 .otp {
