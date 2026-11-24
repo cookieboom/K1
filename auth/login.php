@@ -89,6 +89,7 @@ unset($_SESSION['flash']);
     </main>
     <dialog class="card modal" id="dialog-reset" aria-labelledby="dialog-reset-judul">
         <form class="stack" method="dialog" data-reset-email>
+            <?php echo csrf_field(); ?>
             <span class="modal__ikon modal__ikon--primary"><?php echo ikon('lock', 24); ?></span>
             <h2 id="dialog-reset-judul">Reset password</h2>
             <p class="muted">Masukkan email akunmu. Kode verifikasi akan dikirim ke email tersebut.</p>

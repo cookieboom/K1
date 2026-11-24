@@ -298,23 +298,106 @@ const dialogReset = document.getElementById('dialog-reset');
 if (dialogReset) {
     const formEmail = dialogReset.querySelector('[data-reset-email]');
     const formKode = dialogReset.querySelector('[data-reset-kode]');
+    const csrf = formEmail.querySelector('input[name="csrf_token"]')?.value ?? '';
+    const tujuan = formKode.querySelector('[data-reset-tujuan]');
+    const pesanEmail = document.createElement('p');
+    const pesanKode = document.createElement('p');
+    pesanEmail.className = 'alert';
+    pesanEmail.hidden = true;
+    pesanKode.className = 'alert';
+    pesanKode.hidden = true;
+    formEmail.querySelector('h2').after(pesanEmail);
+    formKode.querySelector('h2').after(pesanKode);
+
+    const kirimUlang = formKode.querySelector('button.link');
+    const tombolVerifikasi = formKode.querySelector('button[value="verifikasi"]');
+    let cooldown = 0;
+    let timer = null;
+
+    const tampilPesan = (el, teks, ok) => {
+        el.textContent = teks;
+        el.hidden = false;
+        el.classList.toggle('alert--ok', ok);
+    };
+    const mulaiCooldown = () => {
+        cooldown = 60;
+        kirimUlang.disabled = true;
+        clearInterval(timer);
+        timer = setInterval(() => {
+            kirimUlang.textContent = `Kirim ulang (${cooldown--}s)`;
+            if (cooldown < 0) {
+                clearInterval(timer);
+                kirimUlang.textContent = 'Kirim ulang';
+                kirimUlang.disabled = false;
+            }
+        }, 1000);
+        kirimUlang.textContent = `Kirim ulang (${cooldown--}s)`;
+    };
+    // Satu permintaan: kirim ulang memakai alamat yang sama, jadi hanya field
+    // email yang dikirim (diisi dari tujuan).
+    const kirimKode = async (kirimBaru) => {
+        const data = new FormData();
+        data.set('csrf_token', csrf);
+        if (kirimBaru) {
+            data.set('ulang', '1');
+            data.set('email', tujuan.textContent);
+        } else {
+            data.set('email', formEmail.email.value);
+        }
+        const res = await fetch('proses_lupa_password.php', { method: 'POST', body: data });
+        const json = await res.json().catch(() => ({ ok: false, message: 'Respons server tidak valid.' }));
+        tampilPesan(pesanEmail, json.message, json.ok);
+        if (json.ok) mulaiCooldown();
+        return json;
+    };
+
     const langkahKode = (kode) => {
         formEmail.hidden = kode;
         formKode.hidden = !kode;
+        pesanEmail.hidden = true;
+        pesanKode.hidden = true;
         (kode ? formKode : formEmail).querySelector('input').focus();
     };
     document.getElementById('buka-reset').addEventListener('click', () => {
         formEmail.reset();
         formKode.reset();
+        tujuan.textContent = '';
         dialogReset.showModal();
         langkahKode(false);
     });
-    formEmail.addEventListener('submit', (e) => {
+
+    formEmail.addEventListener('submit', async (e) => {
         if (e.submitter?.value !== 'kirim') return;
         e.preventDefault();
-        formKode.querySelector('[data-reset-tujuan]').textContent = formEmail.email.value;
-        langkahKode(true);
+        formEmail.querySelector('button[value="kirim"]').disabled = true;
+        try {
+            const json = await kirimKode(false);
+            if (json.ok) {
+                tujuan.textContent = formEmail.email.value;
+                langkahKode(true);
+            }
+        } finally {
+            formEmail.querySelector('button[value="kirim"]').disabled = false;
+        }
     });
+
+    kirimUlang.addEventListener('click', () => !kirimUlang.disabled && kirimKode(true));
+
+    formKode.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const data = new FormData(formKode);
+        data.set('csrf_token', csrf);
+        tombolVerifikasi.disabled = true;
+        try {
+            const res = await fetch('verifikasi_kode.php', { method: 'POST', body: data });
+            const json = await res.json().catch(() => ({ ok: false, message: 'Respons server tidak valid.' }));
+            tampilPesan(pesanKode, json.message, json.ok);
+            if (json.ok && json.redirect) location.href = json.redirect;
+        } finally {
+            tombolVerifikasi.disabled = false;
+        }
+    });
+
     dialogReset.querySelector('[data-reset-kembali]').addEventListener('click', () => langkahKode(false));
 }
 

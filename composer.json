@@ -1,0 +1,12 @@
+{
+    "name": "sembako-a1/inventaris",
+    "description": "Toko Sembako A1 — sistem inventaris",
+    "type": "project",
+    "require": {
+        "php": ">=8.1",
+        "phpmailer/phpmailer": "^6.9"
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

@@ -53,8 +53,9 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 
 ## Tumpukan Teknologi (Tech Stack)
 
-- **PHP 8.1+** native — tanpa framework, tanpa Composer, tanpa *template engine*
+- **PHP 8.1+** native — tanpa framework, tanpa *template engine*; Composer hanya untuk PHPMailer (OTP email)
 - **PostgreSQL 14+** via ekstensi PDO (`pdo_pgsql`)
+- **PHPMailer 6** via Composer — dipakai modul reset password (kode OTP 6 digit)
 - **Vanilla CSS** (satu berkas stylesheet, memanfaatkan CSS *custom properties*) dan **vanilla JS** (tanpa tahapan *build*, tanpa npm)
 - Tipografi Plus Jakarta Sans via Google Fonts
 - 28 ikon SVG bawaan di direktori `assets/component/`
@@ -66,7 +67,7 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 | PHP ≥ 8.1 | Ekstensi `pdo_pgsql` dan `pgsql` aktif |
 | PostgreSQL ≥ 14 | Lokal maupun server, port standar 5432 |
 | Peramban (Browser) | Berjalan baik pada browser Android dan laptop; responsif hingga resolusi lebar minimal 360px |
-| Node.js / Composer | **Tidak diperlukan** |
+| Node.js / Composer | Tidak wajib; **Composer** diperlukan sekali untuk `composer install` (PHPMailer, fitur kode OTP email) |
 
 ## Struktur Direktori
 
@@ -89,8 +90,10 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 │   ├── laporan.php           Laporan persediaan + unduh CSV (`?unduh=csv`)
 │   └── pengguna.php          Kelola pengguna: tambah/ubah/sandi/aktif (khusus pemilik)
 ├── auth/
-│   ├── login.php             Formulir login
+│   ├── login.php             Formulir login + modal reset password (kode OTP)
 │   ├── proses_login.php      Pemroses login (POST, CSRF, password_verify)
+│   ├── proses_lupa_password.php  Kirim kode OTP 6 digit ke email (cooldown 60 detik)
+│   ├── verifikasi_kode.php   Verifikasi kode OTP, aktifkan sesi login (JSON)
 │   └── logout.php            Pembersihan sesi & penghapusan cookie
 ├── includes/
 │   ├── session.php           Inisialisasi sesi (konfigurasi cookie, fitur ingat-saya)
@@ -100,6 +103,9 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 │   ├── auth.php              Pemeriksa login (wajib di-include di awal file admin)
 │   ├── akses.php             Aturan peran: peran_sekarang(), beranda(), wajib_login(), wajib_peran()
 │   ├── csrf.php              Helper token pengaman CSRF
+│   ├── otp.php               Logika kode OTP reset password (konstanta + otp_status, dapat diuji)
+│   ├── mailer.php            Pengiriman email lewat PHPMailer (kirim_kode_verifikasi)
+│   ├── mailer_config.example.php  Contoh konfigurasi SMTP (salin ke mailer_config.local.php)
 │   ├── helpers.php           Fungsi bantuan: $base, e(), get_teks(), url_query(), status_stok(), rupiah(), inisial(), waktu_login(), ikon()
 │   ├── koneksi.php           Koneksi PDO ke PostgreSQL
 │   ├── kartu_produk.php      Potongan kartu produk (dipakai katalog & respons infinite scroll)
@@ -146,7 +152,16 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 
    Salinan saat ini dikonfigurasi ke database `sembako_a1` dengan kredensial lokal pengguna `postgres`. Sesuaikan keempat variabel tersebut jika dijalankan pada komputer lain; kegagalan koneksi akan otomatis mengarahkan ke halaman pesan kesalahan 500 "layanan sedang tidak tersedia" secara terstruktur (bukan menampilkan *stack trace* mentah).
 
-3. **Jalankan web server lokal**
+3. **Pasang dependensi & konfigurasi SMTP** (fitur kode OTP reset password):
+
+   ```bash
+   composer install
+   cp includes/mailer_config.example.php includes/mailer_config.local.php
+   ```
+
+   Isi `includes/mailer_config.local.php`: `host`, `port`, `secure` (`tls`/`ssl`/`''`), `user` (alamat Gmail pengirim), dan `pass` (**App Password** Gmail, bukan password akun). Set `debug => 2` sementara untuk melihat percakapan SMTP di error log. Berkas `.local` diabaikan Git. Selama nilainya masih placeholder, endpoint mengembalikan 500 dengan pesan jelas — bukan gagal diam-diam.
+
+4. **Jalankan web server lokal**
 
    ```bash
    php -S localhost:8000
@@ -154,7 +169,7 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 
    Buka URL <http://localhost:8000> untuk mengakses katalog belanja publik, atau <http://localhost:8000/auth/login.php> untuk login petugas toko. Aplikasi juga dapat dijalankan dalam subfolder lokal — berkas `includes/helpers.php` telah dirancang untuk menentukan variabel jalur dasar (`$base`) secara otomatis.
 
-4. **Data Akun Bawaan (Seed)**
+5. **Data Akun Bawaan (Seed)**
 
    | Username | Password | Peran | Sesi Kerja |
    |---|---|---|---|

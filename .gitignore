@@ -1,5 +1,11 @@
 .DS_Store
 
+# Dependensi Composer (dipasang lewat `composer install`)
+/vendor/
+
+# Kredensial SMTP lokal (jangan di-commit)
+includes/mailer_config.local.php
+
 # Ignore everything inside assets/img/produk, while keeping .gitkeep so the folder stays in Git
 assets/img/produk/*
 !assets/img/produk/.gitkeep
