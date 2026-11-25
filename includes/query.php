@@ -206,7 +206,7 @@ function ambil_pengguna(): array
 {
     global $pdo;
     return $pdo->query(
-        'SELECT id_user, nama, username, role, sesi_jaga, is_aktif, last_login
+        'SELECT id_user, nama, username, email, role, sesi_jaga, is_aktif, last_login
            FROM users
           ORDER BY role, nama'
     )->fetchAll();
@@ -241,15 +241,15 @@ function tambah_pengguna(string $nama, string $username, string $password, strin
     ]);
 }
 
-function ubah_pengguna(int $id_user, string $nama, string $username, ?string $sesi_jaga): bool
+function ubah_pengguna(int $id_user, string $nama, string $username, ?string $sesi_jaga, ?string $email): bool
 {
     global $pdo;
     $stmt = $pdo->prepare(
         'UPDATE users
-            SET nama = ?, username = ?, sesi_jaga = ?
+            SET nama = ?, username = ?, sesi_jaga = ?, email = ?
           WHERE id_user = ?'
     );
-    return $stmt->execute([$nama, $username, $sesi_jaga, $id_user]);
+    return $stmt->execute([$nama, $username, $sesi_jaga, $email, $id_user]);
 }
 
 function ubah_password_pengguna(int $id_user, string $password): bool
