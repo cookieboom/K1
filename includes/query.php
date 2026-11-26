@@ -445,3 +445,74 @@ function mutasi_terakhir(string $jenis, int $per, int $hal): array
         [':jenis' => $jenis], 'm.tanggal DESC, m.id_mutasi DESC', $per, $hal
     );
 }
+
+// Dashboard: masuk/keluar hari ini dan kemarin dalam satu pindaian.
+function ringkasan_harian(): array
+{
+    global $pdo;
+    return $pdo->query(
+        "SELECT COALESCE(SUM(jumlah) FILTER (WHERE jenis = 'masuk' AND tanggal >= CURRENT_DATE), 0) AS masuk_hari_ini,
+                COALESCE(SUM(jumlah) FILTER (WHERE jenis = 'keluar' AND tanggal >= CURRENT_DATE), 0) AS keluar_hari_ini,
+                COALESCE(SUM(jumlah) FILTER (WHERE jenis = 'masuk' AND tanggal < CURRENT_DATE), 0) AS masuk_kemarin,
+                COALESCE(SUM(jumlah) FILTER (WHERE jenis = 'keluar' AND tanggal < CURRENT_DATE), 0) AS keluar_kemarin
+           FROM mutasi_stok
+          WHERE tanggal >= CURRENT_DATE - 1 AND tanggal < CURRENT_DATE + 1"
+    )->fetch();
+}
+
+function nilai_persediaan(): array
+{
+    global $pdo;
+    return $pdo->query(
+        'SELECT COUNT(*) AS jenis, COALESCE(SUM(harga_beli * stok), 0) AS nilai FROM produk'
+    )->fetch();
+}
+
+// Produk habis/menipis (aturan sama dengan status_stok()), yang habis dulu.
+function produk_perlu_restok(int $limit): array
+{
+    global $pdo;
+    $stmt = $pdo->prepare(
+        'SELECT nama_produk, kode_produk, satuan, stok, stok_minimum, COUNT(*) OVER () AS total
+           FROM produk
+          WHERE stok <= 0 OR stok < stok_minimum
+       ORDER BY stok > 0, stok::numeric / GREATEST(stok_minimum, 1), nama_produk
+          LIMIT :batas'
+    );
+    $stmt->execute([':batas' => $limit]);
+    return $stmt->fetchAll();
+}
+
+// Jumlah masuk/keluar per hari, termasuk hari tanpa mutasi (nilai 0).
+function tren_mutasi(int $hari): array
+{
+    global $pdo;
+    $stmt = $pdo->prepare(
+        "SELECT d::date AS tanggal,
+                COALESCE(SUM(m.jumlah) FILTER (WHERE m.jenis = 'masuk'), 0) AS masuk,
+                COALESCE(SUM(m.jumlah) FILTER (WHERE m.jenis = 'keluar'), 0) AS keluar
+           FROM generate_series(CURRENT_DATE - (:hari::int - 1), CURRENT_DATE, interval '1 day') d
+      LEFT JOIN mutasi_stok m ON m.tanggal >= d AND m.tanggal < d + interval '1 day'
+       GROUP BY d
+       ORDER BY d"
+    );
+    $stmt->execute([':hari' => $hari]);
+    return $stmt->fetchAll();
+}
+
+function produk_terlaris_bulan_ini(int $limit): array
+{
+    global $pdo;
+    $stmt = $pdo->prepare(
+        "SELECT pr.nama_produk, pr.satuan, SUM(m.jumlah) AS terjual
+           FROM mutasi_stok m
+           JOIN produk pr USING (id_produk)
+          WHERE m.jenis = 'keluar' AND m.alasan = 'terjual'
+            AND m.tanggal >= date_trunc('month', CURRENT_DATE)
+       GROUP BY pr.id_produk, pr.nama_produk, pr.satuan
+       ORDER BY terjual DESC, pr.nama_produk
+          LIMIT :batas"
+    );
+    $stmt->execute([':batas' => $limit]);
+    return $stmt->fetchAll();
+}

@@ -1176,3 +1176,41 @@ main .card--ringkas {
 .opname-rincian .tile {
     background: var(--soft);
 }
+
+/* Dashboard: grafik batang masuk vs keluar */
+.tren {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 12px;
+    height: 180px;
+}
+
+.tren-hari {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+}
+
+.tren-batang {
+    display: flex;
+    flex: 1;
+    align-items: flex-end;
+    gap: 4px;
+}
+
+.tren-batang span {
+    width: 14px;
+    min-height: 2px;
+    border-radius: 4px 4px 0 0;
+}
+
+.tren-tanda {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+}
+
+.tren-tanda--masuk { background: var(--primary); }
+.tren-tanda--keluar { background: var(--dark); }

@@ -246,6 +246,11 @@ searchInput?.addEventListener('input', () => {
     if (kosong) kosong.hidden = tampil > 0;
 });
 
+// Grafik Dashboard: CSP melarang atribut style inline, jadi tinggi batang diatur di sini.
+document.querySelectorAll('[data-tinggi]').forEach((el) => {
+    el.style.height = el.dataset.tinggi + '%';
+});
+
 searchInput?.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && searchInput.form?.method === 'post') e.preventDefault();
 });
