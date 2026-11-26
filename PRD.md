@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| **Versi** | 1.0 (draf) |
+| **Versi** | 1.1 (pembaruan status implementasi, 26 Nov 2026) |
 | **Jenis Proyek** | PBL (Project Based Learning), Politeknik Negeri Malang, Kelas TI-2E |
 | **Mitra / Klien** | Toko Sembako A1 (kontak: Ilham) |
 | **Durasi** | 16 minggu |
@@ -15,7 +15,7 @@
 | Nama | Peran |
 |---|---|
 | Raja Moreno | Project Manager |
-| Ahmad Sultan Zaky | Back-End Developer |
+| Akhmad Sultan Zaky | Back-End Developer |
 | Tegar Putra Pratama | Front-End Developer |
 | Satria Rizky Ramadhan | UI/UX Designer |
 
@@ -75,6 +75,25 @@ Pemasok hanya menjadi entitas data di dalam sistem, bukan pengguna dengan akses 
 
 Tingkat Prioritas: **P0** = Wajib Ada (*Must have*), **P1** = Sebaiknya Ada (*Should have*).
 
+**Status implementasi per 26 Nov 2026** (berdasarkan kode yang berjalan, bukan rancangan):
+
+| Kelompok | Status | Catatan |
+|---|---|---|
+| 5.1 Autentikasi | ✅ Selesai | Login, peran, CSRF, login lewat kode OTP email (tanpa ubah sandi), `last_login` |
+| 5.2 Dasbor | ⚠️ Sebagian | Kartu harian, nilai persediaan, kerugian, tren 7 hari, terlaris, aktivitas, perlu restok aktif; DASH-4 (donat) & DASH-8 (sesi jaga) belum |
+| 5.3 Produk | ✅ Selesai | Paginasi SQL 5 baris, ekspor CSV; stok awal dibuat 0, bukan input |
+| 5.4 Kategori | ✅ Selesai | Paginasi SQL 5 baris, FK `RESTRICT` |
+| 5.5 Pemasok | ⚠️ Sebagian | Grid/detail/tambah/ubah aktif; hapus pemasok (SUP-4) dan pintasan SUP-5 belum ada |
+| 5.6 Barang Masuk | ⚠️ Sebagian | Paginasi SQL 5 baris + draft `sessionStorage`; ringkasan produk/unit (IN-4) belum dirender |
+| 5.7 Barang Keluar | ✅ Selesai | Paginasi SQL 5 baris + draft `sessionStorage` |
+| 5.8 Stock Opname | ✅ Selesai | Paginasi 10 baris; filter/pencarian lewat GET |
+| 5.9 Cek Harga | ✅ Selesai | Paginasi SQL 5 baris + AJAX partial swap |
+| 5.10 Laporan | ✅ Selesai | Paginasi SQL 7 baris, CSV, cetak semua baris |
+| 5.11 Pengguna | ✅ Selesai | Termasuk email untuk login lewat kode OTP |
+| 5.12 Katalog Publik | ✅ Selesai | Server-side + *infinite scroll* |
+
+Catatan paginasi: 5 baris untuk daftar/transaksi, 8 kartu untuk katalog publik, 10 untuk stock opname, dan 7 untuk riwayat laporan, agar pas di kartu lembut.
+
 ### 5.1 Autentikasi dan Kontrol Akses
 
 | ID | Kebutuhan | Prioritas |
@@ -85,6 +104,7 @@ Tingkat Prioritas: **P0** = Wajib Ada (*Must have*), **P1** = Sebaiknya Ada (*Sh
 | AUTH-4 | Akun yang dinonaktifkan tidak dapat login, namun rekaman data historisnya tetap tersimpan | P0 |
 | AUTH-5 | Halaman login menyertakan tautan kembali ke katalog publik ("Lihat katalog barang") | P0 |
 | AUTH-6 | Kata sandi disimpan dalam bentuk *hash* aman (bukan *plaintext*); panjang minimal 8 karakter | P0 |
+| AUTH-7 | Login alternatif lewat kode OTP 6 digit yang dikirim ke email terdaftar (masa berlaku 10 menit, maks. 5 percobaan, jeda kirim ulang 60 detik); verifikasi berhasil langsung membuat sesi login **tanpa mengubah kata sandi** | P1 |
 
 ### 5.2 Dasbor (Admin)
 
@@ -104,12 +124,12 @@ Tingkat Prioritas: **P0** = Wajib Ada (*Must have*), **P1** = Sebaiknya Ada (*Sh
 | ID | Kebutuhan | Prioritas |
 |---|---|---|
 | PRD-1 | Tabel produk: nama + kode produk, kategori, satuan, harga beli, harga jual, stok, status, dan aksi (ubah/hapus) | P0 |
-| PRD-2 | Pencarian berdasarkan nama atau kode; filter *chip* kategori; paginasi (8 baris per halaman sesuai desain) | P0 |
-| PRD-3 | Tambah produk baru: nama, kode otomatis (`PRD-###`), kategori, satuan, harga beli, harga jual, stok awal, stok minimum, dan foto | P0 |
-| PRD-4 | Kode produk dan stok awal bersifat terkunci (*immutable*) setelah disimpan; koreksi stok wajib lewat fitur Stock Opname | P0 |
-| PRD-5 | Unggah foto: format JPG/PNG, ukuran maksimal 2 MB, rasio 1:1; hanya nama file disimpan di basis data, file fisik disimpan di direktori server | P0 |
+| PRD-2 | Pencarian berdasarkan nama atau kode; filter *chip* kategori; paginasi SQL (`LIMIT/OFFSET`, 5 baris per halaman) dengan pencarian `ILIKE` yang *escape wildcard* | P0 |
+| PRD-3 | Tambah produk baru: nama, kode otomatis (`PRD-###`), kategori, satuan, harga beli, harga jual, stok minimum, dan foto; stok awal dibuat 0 | P0 |
+| PRD-4 | Kode produk terkunci (*immutable*) setelah disimpan; stok awal 0 dan koreksi stok wajib lewat fitur Stock Opname | P0 |
+| PRD-5 | Unggah foto: format JPG/PNG/WEBP, ukuran maksimal 2 MB; foto besar di-*resize* klien (maks 1000px, kualitas 85%, WebP) dengan *fallback* GD di server; hanya nama file disimpan di basis data, file fisik di `assets/img/produk/` | P0 |
 | PRD-6 | Fitur ubah (*edit*) dan hapus (*delete*) data produk | P0 |
-| PRD-7 | Ekspor data produk ("Ekspor") | P1 |
+| PRD-7 | Ekspor data produk ("Ekspor") dalam CSV UTF-8 (BOM), menghormati filter pencarian/kategori | P1 |
 | PRD-8 | Tombol pintas navigasi ke halaman "Kelola Kategori" | P1 |
 
 ### 5.4 Manajemen Kategori (Admin)
@@ -138,7 +158,7 @@ Data awal kategori dari desain: Beras & Tepung, Minyak, Mi Instan, Minuman, Bumb
 |---|---|---|
 | IN-1 | Satu nomor transaksi `BM-####` mewadahi satu pemasok dengan banyak baris produk | P0 |
 | IN-2 | Data *header*: tanggal, pemasok (*dropdown*), pencatat (terisi otomatis, terkunci) | P0 |
-| IN-3 | Pencarian produk per baris; menampilkan stok saat ini, input kuantitas (kontrol `±`), serta estimasi stok baru beserta perubahannya (+N) | P0 |
+| IN-3 | Pencarian produk per baris (SQL, paginasi 5 baris); menampilkan stok saat ini, input kuantitas (kontrol `±`), serta estimasi stok baru beserta perubahannya (+N); isian disimpan sebagai draft `sessionStorage` saat pindah halaman/pencarian | P0 |
 | IN-4 | Baris ringkasan: total varian produk dan total akumulasi unit barang | P1 |
 | IN-5 | Saat disimpan, stok bertambah dan baris `masuk` dicatat ke mutasi stok dengan data stok sebelum/sesudah | P0 |
 | IN-6 | Panel samping menampilkan daftar transaksi penerimaan dalam sesi jaga berjalan | P1 |
@@ -149,7 +169,7 @@ Data awal kategori dari desain: Beras & Tepung, Minyak, Mi Instan, Minuman, Bumb
 | ID | Kebutuhan | Prioritas |
 |---|---|---|
 | OUT-1 | Satu nomor transaksi `BK-####` mewadahi banyak baris produk | P0 |
-| OUT-2 | Data *header*: tanggal, sesi jaga (Pagi/Malam, otomatis), pencatat (terisi otomatis, terkunci) | P0 |
+| OUT-2 | Data *header*: tanggal, sesi jaga (Pagi/Malam, otomatis), pencatat (terisi otomatis, terkunci); isian per baris tersimpan sebagai draft `sessionStorage` | P0 |
 | OUT-3 | Rincian baris: stok saat ini, kuantitas keluar, **alasan** (Terjual / Rusak / Kedaluwarsa), estimasi sisa stok beserta batas minimum | P0 |
 | OUT-4 | Kuantitas keluar tidak boleh melampaui sisa stok; stok tidak boleh bernilai negatif (< 0) | P0 |
 | OUT-5 | Saat disimpan, stok berkurang dan data mutasi `keluar` dicatat sesuai alasan yang dipilih | P0 |
@@ -172,8 +192,8 @@ Data awal kategori dari desain: Beras & Tepung, Minyak, Mi Instan, Minuman, Bumb
 
 | ID | Kebutuhan | Prioritas |
 |---|---|---|
-| CHK-1 | Halaman utama (*landing page*) penjaga; pencarian instan (*live search*) dengan jumlah hasil dan tombol hapus pencarian | P0 |
-| CHK-2 | Tombol *chip* filter kategori | P0 |
+| CHK-1 | Halaman utama (*landing page*) penjaga; pencarian server-side (`?q=`) dengan jumlah hasil, paginasi 5 baris, dan tombol hapus pencarian | P0 |
+| CHK-2 | Tombol *chip* filter kategori (server-side `?kategori=`) | P0 |
 | CHK-3 | Kartu produk: nama produk, harga jual (ukuran besar/menonjol), sisa stok vs stok minimum beserta indikator batang (*progress bar*), status badge | P0 |
 | CHK-4 | Tombol pintas cepat menuju "Catat Barang Keluar" | P1 |
 | CHK-5 | Menu navigasi penjaga terbatas pada: Cek Harga, Barang Masuk, Barang Keluar | P0 |
@@ -184,11 +204,11 @@ Data awal kategori dari desain: Beras & Tepung, Minyak, Mi Instan, Minuman, Bumb
 |---|---|---|
 | RPT-1 | Filter laporan: rentang periode, jenis mutasi, kategori, petugas pencatat | P0 |
 | RPT-2 | Kartu rekapitulasi: stok awal, barang masuk (beserta jumlah transaksi), barang keluar (rincian: terjual / rusak / kedaluwarsa), dan stok akhir | P0 |
-| RPT-3 | Tabel riwayat mutasi: waktu, no. transaksi, nama produk, tipe mutasi, keterangan (alasan / nama pemasok), kuantitas, pencatat; dilengkapi paginasi | P0 |
+| RPT-3 | Tabel riwayat mutasi: waktu, no. transaksi, nama produk, tipe mutasi, keterangan (alasan / nama pemasok), kuantitas, pencatat; dilengkapi paginasi SQL 7 baris | P0 |
 | RPT-4 | Fitur cetak fisik ("Cetak") dan unduh berkas ("Unduh Laporan") | P0 |
 | RPT-5 | Integritas data: Stok Awal + Masuk − Keluar ± Penyesuaian = Stok Akhir | P0 |
 
-> **Catatan implementasi (bukan perubahan kebutuhan):** RPT-1 s.d. RPT-5 sudah terpenuhi di `admin/laporan.php` + `includes/query.php`; RPT-4 memakai CSV sesuai keputusan butir 13.8. Pembacaan teknis (stok awal, nominal) dijelaskan di `DESIGN.md` §9.
+> **Catatan implementasi (bukan perubahan kebutuhan):** RPT-1 s.d. RPT-5 sudah terpenuhi di `admin/laporan.php` + `includes/query.php`; RPT-4 memakai CSV sesuai keputusan butir 13.8, sedangkan paginasi riwayat memakai SQL 7 baris (`?hal=`) dan tombol Cetak memuat semua baris (`?semua=1`). Pembacaan teknis (stok awal, nominal) dijelaskan di `DESIGN.md` §9.
 
 ### 5.11 Manajemen Pengguna (Admin)
 
@@ -232,7 +252,7 @@ Lima entitas utama (merujuk pada ERD proposal, Gambar 6.1).
 
 | Entitas | Atribut Utama |
 |---|---|
-| `USER` | id_user (PK), nama, username, password, role (enum), sesi_jaga (enum), is_aktif (bool), last_login |
+| `USER` | id_user (PK), nama, username, password, email (nullable, migrasi `04_add_email_users.sql`), role (enum), sesi_jaga (enum), is_aktif (bool), last_login |
 | `KATEGORI` | id_kategori (PK), nama_kategori, deskripsi |
 | `PEMASOK` | id_pemasok (PK), nama_pemasok, nama_kontak, no_telp, alamat |
 | `PRODUK` | id_produk (PK), id_kategori (FK), kode_produk, nama_produk, satuan, harga_beli, harga_jual, stok, stok_minimum, foto, created_at |
@@ -243,7 +263,8 @@ Relasi antarentitas: KATEGORI 1—N PRODUK; USER 1—N MUTASI_STOK; PEMASOK 1—
 Catatan teknis implementasi:
 - Eksekusi pembaruan kuantitas stok dan pembuatan baris riwayat mutasi wajib dienkapsulasi dalam satu *DB transaction* tunggal.
 - Simpan hanya nama berkas foto di basis data; berkas fisik gambar disimpan pada direktori penyimpanan server.
-- Buat indeks pada kolom: `produk.kode_produk`, `produk.nama_produk`, `mutasi_stok.no_transaksi`, `mutasi_stok.tanggal`.
+- Buat indeks pada kolom: `produk.kode_produk`, `produk.nama_produk`, `mutasi_stok.no_transaksi`, `mutasi_stok.tanggal`, `mutasi_stok(id_produk, tanggal DESC)` di `sql/01_schema.sql`; FK/filter `produk.id_kategori`, `mutasi_stok.id_user`, `mutasi_stok.id_pemasok`, dan `mutasi_stok(jenis, tanggal)` di `sql/05_add_indexes.sql`.
+- Pagination daftar memakai `COUNT(*)` + `LIMIT/OFFSET` (`ambil_halaman()`), bukan memuat seluruh tabel; pencarian memakai `ILIKE` dengan `ESCAPE '!'` lewat `pola_cari()`.
 
 ## 8. Kebutuhan Non-Fungsional
 
@@ -252,7 +273,9 @@ Catatan teknis implementasi:
 | **Platform** | Aplikasi web responsif; wajib kompatibel di browser ponsel Android dan layar laptop |
 | **Teknologi** | PHP Native, PostgreSQL, Front-End HTML/CSS |
 | **Keamanan** | Hashing kata sandi, autentikasi berbasis sesi aman, validasi hak akses sisi server pada tiap rute tertutup, penggunaan *prepared statements* (pencegahan SQL Injection), *output escaping* (pencegahan XSS), validasi unggah berkas (tipe file, batasan ukuran) |
-| **Kinerja** | Pencarian cepat dan respons tabel stabil untuk katalog ~250+ varian produk; penerapan paginasi data |
+| **Kinerja** | Pencarian cepat dan respons tabel stabil untuk katalog ~250+ varian produk; paginasi SQL `LIMIT/OFFSET` untuk seluruh daftar utama; indeks FK/filter di `sql/05_add_indexes.sql`; pencarian `ILIKE` aman wildcard |
+| **Efisiensi Gambar** | Foto besar dikompresi di perangkat (HTML5 Canvas, maks 1000px, kualitas 85%, WebP) sebelum diunggah; *fallback* GD di server bila klien tidak mendukung; batas unggah 2 MB |
+| **Input & Navigasi Mobile** | Navigasi pagination/pencarian memakai AJAX *partial swap* + *auto-scroll* halus tanpa reload penuh; draft transaksi multi-item disimpan di `sessionStorage` agar isian tidak hilang saat berpindah halaman; target sentuh ≥44px |
 | **Keandalan** | Data tersimpan permanen di basis data (menghilangkan risiko kerusakan buku fisik); konsistensi nilai stok via *DB transactions* |
 | **Kemudahan Penggunaan (Usability)** | Bahasa antarmuka Indonesia yang sederhana dan mudah dipahami; ukuran tombol sentuh ramah jari ponsel; tata letak bilah navigasi seragam di seluruh panel admin |
 | **Ketersediaan** | Sistem dapat diakses daring tanpa kendala setiap saat, termasuk pada jeda pergantian sesi toko di siang hari |
@@ -285,7 +308,9 @@ Desain final merujuk pada berkas `Bukti_UI_UX_revisi4.pdf` (menggantikan rancang
 13. Cek Harga & Stok (halaman kerja penjaga)
 14. Katalog Pembeli (halaman publik)
 
-**Halaman yang Masih Perlu Dirancang:** Ubah Produk, Ubah Pemasok/Kategori, Riwayat Stock Opname, tampilan status kosong (*empty states*) dan status kesalahan (*error states*), serta optimasi tata letak mobile untuk laman admin.
+**Halaman yang Sudah Diimplementasikan di Kode:** Ubah Produk, Ubah Pemasok/Kategori, Riwayat Stock Opname, dashboard analitik, pagination SQL + AJAX, serta smart-resize foto.
+
+**Halaman/Status yang Masih Perlu Disempurnakan:** tampilan status kosong dan kesalahan (*empty/error states*) yang seragam, kop serta ringkasan rekap pada tata letak cetak, diagram donat kondisi stok, dan optimasi aksesibilitas (focus-visible, kontras, `scope="col"`).
 
 ## 10. Kriteria Keberhasilan
 
@@ -331,8 +356,8 @@ Desain final merujuk pada berkas `Bukti_UI_UX_revisi4.pdf` (menggantikan rancang
 
 Perlu diselaraskan dan disepakati sebelum tahap pengembangan lanjut:
 
-1. **Ambang batas status "Menipis":** Apakah formulasinya `stok < minimum` atau `stok <= minimum`? Contoh pada berkas desain (Telur 3 / min 8, Kecap 2 / min 6) belum memperlihatkan batas sama dengan secara tegas.
-2. **Hak akses pelaksanaan Stock Opname:** Proposal mencantumkan hanya Admin, namun pada layar desain Stock Opname terdapat label generik "Petugas". Asumsi sementara: hanya Admin.
+1. ~~**Ambang batas status "Menipis":**~~ — **Diputuskan:** `stok < stok_minimum` (stok sama dengan minimum masih `Tersedia`), sesuai `helpers.php::status_stok()`.
+2. ~~**Hak akses pelaksanaan Stock Opname:**~~ — **Diputuskan:** hanya pemilik (`wajib_peran('pemilik')`).
 3. **Cakupan Dasbor:** Gambar wireframe awal proposal (Gambar 6.3) hanya memuat tiga kartu statistik (Transaksi, Produk, Petugas) dan bilah navigasi terbatas. Desain akhir jauh lebih komprehensif. PRD ini mengacu pada desain UI/UX final; gambar proposal perlu diperbarui atau ditandai sebagai usang.
 4. **Ketidaksesuaian keterangan gambar pada proposal:** Gambar 6.4 bertuliskan "Pencatatan Barang Masuk dan Keluar" padahal menampilkan formulir Tambah Produk; Gambar 6.5 bertuliskan "Katalog Pembeli" namun menampilkan tabel Data Produk milik admin. Perlu perbaikan penamaan atau penyesuaian tangkapan layar.
 5. **Identitas Merek:** Wireframe awal menggunakan nama "Toko Sembako Online", sedangkan UI/UX final menggunakan "Sembako A1". Pastikan penamaan final yang disepakati mitra.
@@ -342,4 +367,4 @@ Perlu diselaraskan dan disepakati sebelum tahap pengembangan lanjut:
 9. **Konversi satuan produk:** Barang yang sama sering kali dibeli dalam satuan karton/dus dan diecer per bungkus/pcs (cth. Aqua dus vs satuan). Pastikan apakah pencatatan sistem cukup menggunakan satu satuan tunggal per barang.
 10. **Alamat dan nomor telepon toko** yang tertera pada katalog saat ini masih merupakan data contoh ("Jl. Contoh Raya No. 1").
 11. **Tampilan foto kosong:** Katalog saat ini menggunakan kotak abu-abu *placeholder*; konfirmasikan apakah tampilan tersebut sudah memadai jika produk belum memiliki foto.
-12. **Validasi sesi kerja:** Apakah penjaga yang terdaftar pada sesi pagi perlu dibatasi akses login-nya saat malam hari, ataukah data sesi kerja tersebut hanya bersifat informasi jadwal?
+12. ~~**Validasi sesi kerja:**~~ — **Diputuskan:** `sesi_jaga` hanya informasi jadwal; tidak memblokir login. Sesi kerja pada transaksi keluar diisi otomatis/manual di formulir, bukan pembatas otorisasi.

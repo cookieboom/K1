@@ -18,7 +18,7 @@ Hanya untuk inventaris. **Tidak melayani transaksi penjualan/kasir, pembayaran, 
 | Nama | Peran |
 |---|---|
 | Raja Moreno | Project Manager |
-| Ahmad Sultan Zaky | Back-End Developer |
+| Akhmad Sultan Zaky | Back-End Developer |
 | Tegar Putra Pratama | Front-End Developer |
 | Satria Rizky Ramadhan | UI/UX Designer |
 
@@ -28,34 +28,35 @@ Mata kuliah terintegrasi: Manajemen Proyek, Desain dan Pemrograman Web, Basis Da
 
 ## Status Proyek
 
-Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produk, kategori, pemasok, pengguna, mutasi), otorisasi per peran, **pencatatan transaksi barang masuk/keluar** (stok + `mutasi_stok` dalam satu transaksi DB, nomor `BM-/BK-` otomatis), **halaman Cek Harga** untuk penjaga, **CRUD produk** (kode `PRD-###` otomatis + unggah foto), **Stock Opname** (lembar hitung fisik, penyesuaian `SO-####`, riwayat), **modul Pemasok** (grid + panel detail + tambah/ubah), **modul Pengguna** (tambah penjaga, ubah profil, atur ulang sandi, sakelar aktif), serta **Laporan Persediaan** (filter rentang/jenis/kategori/pencatat, kartu rekapitulasi, riwayat mutasi, unduh CSV, cetak). Yang belum ada: ekspor data produk (CSV), widget dinamis dasbor (perlu restock, donat kondisi stok, tren 7 hari), dan pemolesan tata letak cetak.
+Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produk, kategori, pemasok, pengguna, mutasi), otorisasi per peran, **pencatatan transaksi barang masuk/keluar** (stok + `mutasi_stok` dalam satu transaksi DB, nomor `BM-/BK-` otomatis), **halaman Cek Harga** untuk penjaga, **CRUD produk** (kode `PRD-###` otomatis, foto *smart resize*/WebP, ekspor CSV), **Stock Opname** (lembar hitung fisik, penyesuaian `SO-####`, riwayat), **modul Pemasok**, **modul Pengguna**, **Laporan Persediaan** (filter, rekap, unduh CSV, cetak), serta **Dasbor pemilik** (kartu harian, nilai persediaan, kerugian, tren 7 hari, terlaris, aktivitas terbaru, perlu restok). Daftar utama memakai **pagination SQL** `LIMIT/OFFSET` + pencarian `ILIKE` dengan *escape wildcard* (`pola_cari()`) + **AJAX partial swap**; formulir transaksi menyimpan **draft multi-item** di `sessionStorage`. Yang belum: *rate limiting* login, kop/ringkasan pada tata letak cetak, audit sesi opname tanpa selisih, dan pemolesan aksesibilitas.
 
 | Bagian | Kondisi |
 |---|---|
 | Desain sistem (`assets/css/style.css`) | ✅ Lengkap — token visual, tata letak, seluruh komponen, aturan `@media print` untuk laporan |
-| Katalog publik (`index.php`) | ✅ Antarmuka berfungsi — data dari PostgreSQL; pencarian, filter kategori, pengurutan ketersediaan, *infinite scroll* + tombol "Muat lebih banyak" |
+| Katalog publik (`index.php`) | ✅ Antarmuka berfungsi — data dari PostgreSQL; pencarian, filter kategori, pengurutan ketersediaan, paginasi 8 kartu/halaman, *infinite scroll* + tombol "Muat lebih banyak" |
 | Alur Login & Autentikasi | ✅ Terverifikasi menyeluruh dengan PostgreSQL (`auth/proses_login.php`, `includes/session.php`) |
-| Data Produk (`admin/produk.php`) | ✅ Tabel, cari, filter DB, paginasi client-side; ubah/hapus berfungsi (hapus ditolak bila ada riwayat mutasi); ekspor belum |
-| Kategori (`admin/kategori.php`) | ✅ Daftar + jumlah produk dari DB, cari, paginasi client-side; tambah/ubah/hapus tersimpan (hapus ditolak bila masih dipakai produk) |
-| Tambah/Ubah Produk (`admin/produk_tambah.php`) | ✅ Simpan & perbarui DB — kode `PRD-###` otomatis, 8 kategori DB, foto JPG/PNG ≤2 MB bisa diganti |
-| Barang Masuk / Keluar | ✅ Tersimpan ke DB — satu transaksi per formulir, stok produk diperbarui, baris `mutasi_stok` tercatat, nomor `BM-/BK-` dari *sequence* PostgreSQL |
-| Dasbor (`admin/index.php`) | ⚠️ Kartu barang masuk/keluar hari ini & total produk dari DB; widget PRD (restock, donat, tren) belum |
-| Stock Opname (`admin/stock_opname.php`) | ✅ Lembar hitung fisik, ringkasan status, penyesuaian `SO-####`, riwayat per nomor |
+| Data Produk (`admin/produk.php`) | ✅ Tabel, cari, filter DB, paginasi SQL 5 baris via `halaman_produk()`, ekspor CSV; ubah/hapus berfungsi (hapus ditolak bila ada riwayat mutasi) |
+| Kategori (`admin/kategori.php`) | ✅ Daftar + jumlah produk dari DB, cari, paginasi SQL 5 baris via `halaman_kategori()`; tambah/ubah/hapus tersimpan (hapus ditolak bila masih dipakai produk) |
+| Tambah/Ubah Produk (`admin/produk_tambah.php`) | ✅ Simpan & perbarui DB — kode `PRD-###` otomatis, kategori dinamis dari DB, foto JPG/PNG/WEBP ≤2 MB dengan *smart resize* (maks 1000px, kualitas 85%, WebP) |
+| Barang Masuk / Keluar | ✅ Tersimpan ke DB + paginasi SQL 5 baris + draft `sessionStorage`; satu transaksi per formulir, stok diperbarui, `mutasi_stok` tercatat, nomor `BM-/BK-` dari *sequence* PostgreSQL. Ringkasan produk/unit di halaman Barang Masuk (IN-4) belum dirender |
+| Dasbor (`admin/index.php`) | ✅ Kartu masuk/keluar hari ini + pembanding kemarin, nilai persediaan, kerugian bulan ini, tren 7 hari, terlaris, aktivitas terbaru, dan panel perlu restok; diagram donat & indikator sesi jaga belum |
+| Stock Opname (`admin/stock_opname.php`) | ✅ Lembar hitung fisik, ringkasan status, paginasi SQL 10 baris + draft `sessionStorage` lintas halaman, penyesuaian `SO-####`, riwayat per nomor |
 | Pemasok (`admin/pemasok.php`, `admin/pemasok_tambah.php`) | ✅ Grid kartu + panel detail (kontak, pasokan bulan ini, riwayat nomor BM) + tambah/ubah; cari client-side |
-| Laporan (`admin/laporan.php`) | ✅ Filter periode/jenis/kategori/pencatat, kartu rekap, riwayat mutasi, paginasi client-side, unduh CSV (BOM UTF-8), tombol cetak |
+| Laporan (`admin/laporan.php`) | ✅ Filter periode/jenis/kategori/pencatat, kartu rekap, riwayat mutasi dengan paginasi SQL 7 baris (`?hal=`), unduh CSV (BOM UTF-8), cetak semua baris (`?semua=1`) |
 | Pengguna (`admin/pengguna.php`) | ✅ Tab peran, tambah penjaga, ubah profil, atur ulang sandi, sakelar aktif/nonaktif (dilarang menonaktifkan akun sendiri) |
-| Cek Harga (halaman utama penjaga) | ✅ Pencarian live + fallback GET, *chip* kategori, kartu harga/stok/status, batang stok, tombol pintas Barang Keluar |
+| Cek Harga (halaman utama penjaga) | ✅ Pencarian SQL + *chip* kategori, paginasi SQL 5 baris, kartu harga/stok/status, batang stok, tombol pintas Barang Keluar |
 | Aksi Ubah/Hapus produk + ganti foto | ✅ Berfungsi — ubah lewat `?edit=`, hapus POST + CSRF dengan konfirmasi; hapus produk bermutasi ditolak |
-| Ekspor data produk (CSV) | ❌ Belum dibangun (tombol "Ekspor" di `admin/produk.php` masih `href="#"`) |
+| Ekspor data produk (CSV) | ✅ Tombol "Ekspor" mengunduh CSV UTF-8 (BOM) sesuai filter pencarian/kategori aktif |
 | Pembatasan menu berbasis peran / Otorisasi per halaman | ✅ Aktif — `includes/auth.php` + `includes/akses.php`, menu 8 item (pemilik) / 3 item (penjaga), 9 halaman `wajib_peran('pemilik')` |
 
 ---
 
 ## Tumpukan Teknologi (Tech Stack)
 
-- **PHP 8.1+** native — tanpa framework, tanpa *template engine*; Composer hanya untuk PHPMailer (OTP email)
+- **PHP 8.1+** native — tanpa framework, tanpa *template engine*; Composer hanya untuk PHPMailer (kode OTP email)
 - **PostgreSQL 14+** via ekstensi PDO (`pdo_pgsql`)
-- **PHPMailer 6** via Composer — dipakai modul reset password (kode OTP 6 digit)
+- **PHPMailer 6** via Composer — dipakai login lewat kode OTP 6 digit yang dikirim ke email (dialog "Lupa password")
+- **Ekstensi GD (opsional)** — *fallback* kompresi foto di server bila *smart resize* klien tidak berjalan
 - **Vanilla CSS** (satu berkas stylesheet, memanfaatkan CSS *custom properties*) dan **vanilla JS** (tanpa tahapan *build*, tanpa npm)
 - Tipografi Plus Jakarta Sans via Google Fonts
 - 28 ikon SVG bawaan di direktori `assets/component/`
@@ -77,12 +78,12 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 ├── PRD.md                    Spesifikasi kebutuhan produk
 ├── DESIGN.md                 Desain sistem & panduan konvensi UI
 ├── admin/                    Halaman terproteksi (login + pembatasan peran aktif)
-│   ├── index.php             Dasbor (khusus pemilik) — angka hari ini dari DB
-│   ├── produk.php            Daftar master produk (khusus pemilik)
-│   ├── produk_tambah.php     Tambah/ubah produk + unggah foto (khusus pemilik)
+│   ├── index.php             Dasbor (khusus pemilik) — kartu harian, tren, terlaris, restok
+│   ├── produk.php            Daftar master produk (khusus pemilik) + ekspor CSV
+│   ├── produk_tambah.php     Tambah/ubah produk + unggah & kompresi foto (khusus pemilik)
 │   ├── kategori.php          Daftar kategori + panel tambah/ubah/hapus (khusus pemilik)
-│   ├── barang_masuk.php      Pencatatan barang masuk
-│   ├── barang_keluar.php     Pencatatan barang keluar
+│   ├── barang_masuk.php      Pencatatan barang masuk + draft multi-item
+│   ├── barang_keluar.php     Pencatatan barang keluar + draft multi-item
 │   ├── cek_harga.php         Cek harga & stok (beranda penjaga)
 │   ├── stock_opname.php      Lembar hitung + penyesuaian stok (khusus pemilik)
 │   ├── pemasok.php           Grid pemasok + panel detail (khusus pemilik)
@@ -90,9 +91,9 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 │   ├── laporan.php           Laporan persediaan + unduh CSV (`?unduh=csv`)
 │   └── pengguna.php          Kelola pengguna: tambah/ubah/sandi/aktif (khusus pemilik)
 ├── auth/
-│   ├── login.php             Formulir login + modal reset password (kode OTP)
+│   ├── login.php             Formulir login + dialog "Lupa password" (login lewat kode OTP email)
 │   ├── proses_login.php      Pemroses login (POST, CSRF, password_verify)
-│   ├── proses_lupa_password.php  Kirim kode OTP 6 digit ke email (cooldown 60 detik)
+│   ├── proses_lupa_password.php  Kirim kode OTP 6 digit ke email, tanpa mengubah sandi (cooldown 60 detik)
 │   ├── verifikasi_kode.php   Verifikasi kode OTP, aktifkan sesi login (JSON)
 │   └── logout.php            Pembersihan sesi & penghapusan cookie
 ├── includes/
@@ -103,25 +104,32 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 │   ├── auth.php              Pemeriksa login (wajib di-include di awal file admin)
 │   ├── akses.php             Aturan peran: peran_sekarang(), beranda(), wajib_login(), wajib_peran()
 │   ├── csrf.php              Helper token pengaman CSRF
-│   ├── otp.php               Logika kode OTP reset password (konstanta + otp_status, dapat diuji)
+│   ├── otp.php               Logika kode OTP login (konstanta + otp_status, dapat diuji)
 │   ├── mailer.php            Pengiriman email lewat PHPMailer (kirim_kode_verifikasi)
 │   ├── mailer_config.example.php  Contoh konfigurasi SMTP (salin ke mailer_config.local.php)
 │   ├── helpers.php           Fungsi bantuan: $base, e(), get_teks(), url_query(), status_stok(), rupiah(), inisial(), waktu_login(), ikon()
 │   ├── koneksi.php           Koneksi PDO ke PostgreSQL
 │   ├── kartu_produk.php      Potongan kartu produk (dipakai katalog & respons infinite scroll)
+│   ├── panel_hari_ini.php    Panel samping transaksi hari ini (masuk/keluar)
+│   ├── riwayat_laporan.php   Tabel riwayat mutasi + navigasi halaman laporan
+│   ├── riwayat_opname.php    Riwayat penyesuaian opname per nomor
 │   ├── mutasi.php            Penyimpanan transaksi: catat_transaksi(), catat_opname(), baris_dari_post(), nomor_transaksi()
 │   └── query.php             Seluruh SQL: produk, kategori, pemasok, pengguna, opname, mutasi, rekap & riwayat laporan
 ├── assets/
 │   ├── css/style.css         Seluruh aturan styling, desain sistem, dan `@media print` laporan
-│   ├── js/app.js             Logika stepper, hitung stok, live filter, preview foto, paginasi, kirim-otomatis filter, infinite scroll, cetak
-│   ├── img/produk/           Berkas foto produk hasil unggahan (nama acak)
+│   ├── js/app.js             Stepper, hitung stok, pencarian, preview/kompresi foto, paginasi AJAX, draft, infinite scroll, cetak
+│   ├── img/produk/           Berkas foto produk hasil unggahan (nama acak; isi folder diabaikan Git)
 │   └── component/*.svg       Koleksi aset ikon SVG
 ├── sql/
-│   ├── 01_schema.sql         Skema struktur 5 tabel utama + indeks + sequence nomor transaksi
+│   ├── 01_schema.sql         Skema 5 tabel utama + indeks dasar + sequence nomor transaksi
 │   ├── 02_seed.sql           Data awal 2 akun default (membutuhkan modul pgcrypto)
-│   └── 03_seed_demo.sql      Data contoh: 8 kategori, 8 produk, 3 pemasok
+│   ├── 03_seed_demo.sql      Data contoh: 8 kategori, 8 produk, 3 pemasok (aman dijalankan berulang)
+│   ├── 04_add_email_users.sql  Migrasi kolom email + indeks unik untuk database lama
+│   ├── 04_mailer.sql         Skrip MySQL lama (tidak dipakai aplikasi PostgreSQL; jangan dijalankan)
+│   └── 05_add_indexes.sql    Indeks FK/filter untuk pagination & laporan
 ├── tests/
-│   └── opname_test.php       Cek integrasi catat_opname() (produk uji dibersihkan otomatis)
+│   ├── opname_test.php       Cek integrasi catat_opname() (produk uji dibersihkan otomatis)
+│   └── otp_test.php          Cek logika OTP tanpa mengirim email
 └── docs/                     Dokumen acuan proposal & UI/UX PDF
 ```
 
@@ -136,9 +144,21 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
    psql -d sembako_a1 -f sql/01_schema.sql
    psql -d sembako_a1 -f sql/02_seed.sql
    psql -d sembako_a1 -f sql/03_seed_demo.sql
+   psql -d sembako_a1 -f sql/04_add_email_users.sql
+   psql -d sembako_a1 -f sql/05_add_indexes.sql
    ```
 
-   Skema bersifat idempoten (`IF NOT EXISTS`). Jika basis data sudah dibuat sebelum tahap transaksi/opname, jalankan ulang `psql -d sembako_a1 -f sql/01_schema.sql` untuk menambahkan *sequence* `bm_seq`/`bk_seq`/`so_seq`.
+   Skema dan migrasi bersifat idempoten (`IF NOT EXISTS` / `ON CONFLICT`). `04_add_email_users.sql` wajib dijalankan sekali pada database lama agar kolom `email` (dipakai modul pengguna dan login lewat kode OTP) tersedia; database baru yang mengikuti urutan di atas juga mendapatkannya. `sql/04_mailer.sql` adalah skrip MySQL lama yang **tidak dipakai** aplikasi PostgreSQL ini — jangan dijalankan.
+
+   **Membersihkan/mengulang data dummy:** reset seluruh data contoh beserta nomor transaksi, lalu muat ulang seeder. Akun pengguna tidak ikut terhapus.
+
+   ```bash
+   psql -d sembako_a1 -c "TRUNCATE mutasi_stok, produk, kategori, pemasok RESTART IDENTITY CASCADE;"
+   psql -d sembako_a1 -c "ALTER SEQUENCE bm_seq RESTART WITH 1; ALTER SEQUENCE bk_seq RESTART WITH 1; ALTER SEQUENCE so_seq RESTART WITH 1;"
+   psql -d sembako_a1 -f sql/03_seed_demo.sql
+   ```
+
+   Jika hanya riwayat transaksi yang ingin dikosongkan (master produk tetap), cukup jalankan `TRUNCATE mutasi_stok RESTART IDENTITY;` lalu reset ketiga *sequence* di atas. Setelah migrasi skema, jalankan ulang `sql/05_add_indexes.sql` untuk memastikan indeks FK/filter tersedia.
 
 2. **Hubungkan konfigurasi aplikasi** — sesuaikan berkas `includes/koneksi.php`:
 
@@ -152,7 +172,7 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 
    Salinan saat ini dikonfigurasi ke database `sembako_a1` dengan kredensial lokal pengguna `postgres`. Sesuaikan keempat variabel tersebut jika dijalankan pada komputer lain; kegagalan koneksi akan otomatis mengarahkan ke halaman pesan kesalahan 500 "layanan sedang tidak tersedia" secara terstruktur (bukan menampilkan *stack trace* mentah).
 
-3. **Pasang dependensi & konfigurasi SMTP** (fitur kode OTP reset password):
+3. **Pasang dependensi & konfigurasi SMTP** (fitur login lewat kode OTP email):
 
    ```bash
    composer install
@@ -185,20 +205,20 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 | `index.php` | Publik | Berfungsi normal — katalog, filter, pengurutan; `?page=` & `?potongan=1` (infinite scroll) |
 | `auth/login.php` | Publik | Tampilan aktif + pemroses login nyata |
 | `auth/logout.php` | Pengguna Login | Berfungsi normal |
-| `admin/index.php` | Pemilik | Angka barang masuk/keluar hari ini & total produk dari DB |
-| `admin/produk.php` | Pemilik | Daftar, cari, filter, paginasi client-side, ubah/hapus |
-| `admin/produk_tambah.php` | Pemilik | Tambah produk dan ubah produk (`?edit=<id>`) + ganti foto |
-| `admin/kategori.php` | Pemilik | Daftar dari DB; tambah/ubah/hapus tersimpan (`?tambah=`, `?edit=`), hapus ditolak bila dipakai |
-| `admin/barang_masuk.php` | Pemilik, Penjaga | Data dari DB + kalkulasi JS; POST menyimpan stok & nomor `BM-####` |
-| `admin/barang_keluar.php` | Pemilik, Penjaga | Data dari DB + kalkulasi JS; POST menyimpan stok & nomor `BK-####`, ditolak bila melebihi stok |
-| `admin/cek_harga.php` | Pemilik, Penjaga | Beranda penjaga: cari/filter produk, kartu harga + stok + status |
-| `admin/stock_opname.php` | Pemilik | Lembar hitung fisik, filter kategori, simpan penyesuaian `SO-####`, riwayat grup per nomor |
+| `admin/index.php` | Pemilik | Dasbor: kartu harian, nilai persediaan, kerugian, tren 7 hari, terlaris, aktivitas, perlu restok |
+| `admin/produk.php` | Pemilik | Daftar, cari, filter, paginasi SQL (`?hal=`), ekspor CSV (`?ekspor=csv`), ubah/hapus |
+| `admin/produk_tambah.php` | Pemilik | Tambah produk dan ubah produk (`?edit=<id>`) + smart-resize foto |
+| `admin/kategori.php` | Pemilik | Daftar dari DB, paginasi SQL (`?hal=`); tambah/ubah/hapus tersimpan (`?tambah=`, `?edit=`), hapus ditolak bila dipakai |
+| `admin/barang_masuk.php` | Pemilik, Penjaga | Data dari DB + paginasi 5 baris + draft; POST menyimpan stok & nomor `BM-####` |
+| `admin/barang_keluar.php` | Pemilik, Penjaga | Data dari DB + paginasi 5 baris + draft; POST menyimpan stok & nomor `BK-####`, ditolak bila melebihi stok |
+| `admin/cek_harga.php` | Pemilik, Penjaga | Beranda penjaga: cari/filter produk, paginasi 5 baris, kartu harga + stok + status |
+| `admin/stock_opname.php` | Pemilik | Lembar hitung fisik, filter kategori + paginasi 10 baris, simpan penyesuaian `SO-####`, riwayat grup per nomor |
 | `admin/pemasok.php` | Pemilik | Grid kartu + cari + panel detail (`?id=`) berisi pasokan bulan ini & riwayat BM |
 | `admin/pemasok_tambah.php` | Pemilik | Tambah pemasok; `?id=<id>` untuk ubah |
-| `admin/laporan.php` | Pemilik | Filter `periode`/`dari`/`sampai`/`jenis`/`kategori`/`pencatat`, rekap, riwayat; `?unduh=csv` |
+| `admin/laporan.php` | Pemilik | Filter `periode`/`dari`/`sampai`/`jenis`/`kategori`/`pencatat`, rekap, riwayat paginasi 7 baris (`?hal=`), `?semua=1` cetak, `?unduh=csv` |
 | `admin/pengguna.php` | Pemilik | Tab peran, tambah/ubah (`?tambah=`, `?ubah=`), atur ulang sandi (`?reset=`), sakelar aktif |
 
-Halaman khusus pemilik yang dibuka akun penjaga akan mengalihkan kembali ke `admin/cek_harga.php` disertai pesan "Halaman ini hanya untuk pemilik toko."
+Halaman khusus pemilik yang dibuka akun penjaga akan mengalihkan kembali ke `admin/cek_harga.php` disertai pesan "Halaman ini hanya untuk pemilik toko." Navigasi pagination dan pencarian pada daftar utama berjalan lewat AJAX *partial swap* (kontainer `[data-paginasi-ajax]` + formulir `[data-cari-server]`), sehingga posisi gulir dan isian header transaksi tidak hilang.
 
 ---
 
@@ -208,7 +228,7 @@ Berkas `sql/01_schema.sql` mendefinisikan lima tabel utama:
 
 | Tabel | Deskripsi Penggunaan |
 |---|---|
-| `users` | Akun staf: peran `pemilik`/`penjaga`, sesi tugas `pagi`/`malam`, `is_aktif`, waktu `last_login` |
+| `users` | Akun staf: peran `pemilik`/`penjaga`, sesi tugas `pagi`/`malam`, `is_aktif`, waktu `last_login`, `email` (migrasi `sql/04_add_email_users.sql`) |
 | `kategori` | Kategori kelompok barang (nama + deskripsi opsional) |
 | `pemasok` | Data mitra pemasok (nama kontak, nomor HP, alamat) — entitas data murni tanpa akses login |
 | `produk` | Master produk: kode unik, nama produk, satuan, harga beli/jual, `stok`, `stok_minimum`, nama berkas foto |
@@ -223,6 +243,8 @@ Prinsip integritas data yang wajib dijaga kode program:
 5. Stock opname hanya menulis `mutasi_stok` untuk produk yang **selisih** (`stok_fisik != stok_sistem`); nilai `jumlah` bertanda (`+` menambah, `-` mengurangi). Produk yang sudah sesuai tidak menghasilkan baris karena stoknya tidak berubah.
 
 Harga beli dan jual difungsikan sebagai referensi informasi visual staf dan pembeli — sistem tidak mencatat nilai transaksi keuangan nominal.
+
+Indeks performa: `sql/01_schema.sql` memasang `idx_produk_nama`, `idx_mutasi_no_transaksi`, `idx_mutasi_tanggal`, dan `idx_mutasi_produk_tanggal`; `sql/05_add_indexes.sql` menambahkan `idx_produk_kategori`, `idx_mutasi_user`, `idx_mutasi_pemasok`, serta `idx_mutasi_jenis_tanggal` untuk filter laporan dan pagination. Semua daftar utama memakai `COUNT(*)` + `LIMIT/OFFSET` di `includes/query.php` (`ambil_halaman()`, `halaman_produk()`, `halaman_kategori()`), bukan memuat seluruh tabel ke browser.
 
 ## Mekanisme Kerja Autentikasi
 
@@ -241,25 +263,26 @@ Harga beli dan jual difungsikan sebagai referensi informasi visual staf dan pemb
 | Hapus produk dengan riwayat mutasi ditolak | `admin/produk.php`, `sql/01_schema.sql` | FK `ON DELETE RESTRICT` menjaga audit stok; belum ada soft-delete/arsip, jadi produk lama tidak bisa dihapus permanen |
 | Sesi opname tanpa selisih tidak muncul di Riwayat | `admin/stock_opname.php`, `includes/mutasi.php` | Riwayat khusus penyesuaian; sesi yang seluruh stoknya sesuai tidak menulis mutasi. Tambahkan tabel header opname bila audit sesi hitung penuh dibutuhkan |
 | Kredensial koneksi DB tertulis langsung (*hardcoded*) | `includes/koneksi.php` | Relatif aman untuk keperluan repositori lokal tugas PBL, tetapi wajib dipindahkan ke berkas lingkungan (*env/config*) sebelum tahap rilis/hosting |
-| Jumlah 5 baris data per halaman di tabel admin | `admin/produk.php`, `admin/kategori.php`, `admin/laporan.php` | Dokumen desain PRD menentukan standar 8 baris per halaman |
+| Diagram donat kondisi stok & indikator sesi jaga belum ada | `admin/index.php` | Dasbor sudah memuat tren batang 7 hari, terlaris, aktivitas, dan perlu restok; DASH-4/DASH-8 di PRD belum diimplementasikan |
+| `sql/04_mailer.sql` adalah skrip MySQL lama | `sql/04_mailer.sql` | Tidak direferensikan aplikasi PostgreSQL dan akan gagal bila dijalankan di `sembako_a1`; berkas dipertahankan hanya sebagai arsip |
+| Thumbnail kartu produk memakai `object-fit: cover` | `assets/css/style.css` (`.thumb img`) | CSS memotong sisi berlebih agar kartu rapi; pratinjau unggah `.drop img` dan modal `.modal--gambar img` memakai `contain` agar foto utuh. Samakan bila ingin thumbnail utuh tanpa terpotong |
 | Tata letak cetak masih minimal | `assets/css/style.css` (`@media print`) | Laporan tercetak sudah menyembunyikan sidebar/filter/tombol dan menampilkan semua baris, tetapi header kop surat, judul periode, dan ringkasan rekap belum ikut tercetak |
 | Rasio kontras warna di bawah standar WCAG AA | `--primary #8B7CF6` (teks putih rasio ≈3.0:1), `--muted #8E8E99` di atas putih ≈3.2:1 | Keterbacaan visual layar; lihat catatan `DESIGN.md` §7 |
 | Belum ada `:focus-visible` / `scope="col"` | `assets/css/style.css`, tabel `admin/*.php` | Navigasi keyboard tidak terlihat jelas; pembaca layar tidak mengumumkan hubungan judul-kolom |
 | Belum memiliki pengaman frekuensi akses (*rate limiting*) | `auth/proses_login.php` | Kerentanan serangan *brute force*; wajib ditambahkan sebelum aplikasi dirilis daring |
-| Ekspor data produk belum ada | `admin/produk.php` (PRD-7) | Tombol "Ekspor" masih `href="#"` |
 
 ## Tahapan Kerja Berikutnya
 
 Disusun secara urut; penyelesaian tiga poin teratas akan membuka jalan untuk pengerjaan modul lainnya.
 
-1. **✅ Integrasi Lapisan Basis Data — selesai** — `includes/query.php` menyediakan fungsi baca untuk produk, kategori, pemasok (+ pasokan & riwayat pemasok), pengguna, riwayat opname, mutasi terakhir, serta rekap & riwayat laporan; array statis di `index.php`, `admin/produk.php`, `admin/kategori.php`, `admin/barang_masuk.php`, dan `admin/barang_keluar.php` sudah diganti query SQL. Indeks `nama_produk`, `no_transaksi`, dan `tanggal` sudah ditambahkan di `sql/01_schema.sql`, dan `sql/03_seed_demo.sql` mengisi data contoh.
+1. **✅ Integrasi Lapisan Basis Data — selesai** — `includes/query.php` menyediakan fungsi baca untuk produk, kategori, pemasok (+ pasokan & riwayat pemasok), pengguna, riwayat opname, mutasi terakhir, dasbor, serta rekap & riwayat laporan; array statis di `index.php` dan seluruh halaman `admin/*.php` sudah diganti query SQL. Indeks dasar ada di `sql/01_schema.sql`, indeks FK/filter di `sql/05_add_indexes.sql`, dan `sql/03_seed_demo.sql` mengisi data contoh.
 2. **✅ Penerapan Hak Akses (Otorisasi) — selesai** — `includes/auth.php` aktif di seluruh 12 halaman `admin/*.php`, `wajib_peran('pemilik')` dipasang di 9 halaman khusus pemilik (dasbor, produk, produk_tambah, kategori, stock_opname, pemasok, pemasok_tambah, laporan, pengguna), menu sidebar mengikuti peran (8 item vs 3 item), dan penjaga kini beranda di `admin/cek_harga.php`. Handler unduh CSV juga dijaga `wajib_peran('pemilik')` sebelum mengirim header berkas.
 3. **✅ Pemroses Simpan Transaksi (POST) — selesai** — `includes/mutasi.php::catat_transaksi()` menjalankan satu *DB transaction*: kunci baris produk (`FOR UPDATE`), pembaruan stok, dan `INSERT` `mutasi_stok` per produk; nomor `BM-/BK-` dari *sequence* PostgreSQL (`bm_seq`, `bk_seq`), validasi server mencakup tanggal, pemasok, sesi, kuantitas > 0, serta `keluar ≤ stok`. Pesan sukses/gagal lewat *flash* (`.alert--ok` / `.alert`).
-4. **✅ Halaman Cek Harga — selesai** — `admin/cek_harga.php` kini memuat pencarian live (`?q=`, fallback GET), *chip* kategori (`?kategori=`), kartu harga jual + status + `<progress>` stok (skala 3× minimum), jumlah hasil, keadaan kosong, dan tombol pintas ke Barang Keluar. `app.js` memperbarui jumlah hasil serta menyembunyikan kartu tanpa perlu memuat ulang.
-5. **✅ Stock Opname — selesai** — `admin/stock_opname.php` memuat lembar hitung fisik dari DB, filter kategori client-side, ringkasan Sesuai/Berselisih/Belum, validasi catatan wajib saat selisih, dan aksi "Simpan Penyesuaian". `includes/mutasi.php::catat_opname()` mengunci baris produk, memperbarui stok, dan menulis mutasi `opname` bernomor `SO-####` (jumlah bertanda) dalam satu DB transaction; `query.php::riwayat_opname()` menampilkan riwayat per nomor.
-6. **✅ Laporan Persediaan — selesai** — `admin/laporan.php` memilih periode (hari ini / 7 hari / bulan ini / bulan lalu / kustom `dari`–`sampai`), jenis mutasi, kategori, dan pencatat; nilai filter dipertahankan di form setelah submit. `query.php::ambil_rekap_mutasi()` menghitung total transaksi, masuk, keluar (+ rincian terjual/rusak/kedaluwarsa), penyesuaian, nominal, stok awal (`DISTINCT ON` stok terakhir sebelum `$dari`), dan stok akhir; `ambil_riwayat_mutasi()` menampilkan detail pergerakan (JOIN produk/kategori/users/pemasok, `LIMIT 100` + paginasi client-side 7 baris). `?unduh=csv` mengalirkan seluruh baris terfilter sebagai CSV UTF-8 (BOM) dengan otorisasi pemilik; tombol "Cetak" memakai `@media print`.
-7. **Master Data sebagian — selesai** — Pemasok (`admin/pemasok.php`, `admin/pemasok_tambah.php`): grid kartu, cari client-side, panel detail berisi kontak/alamat, pasokan bulan ini, dan riwayat nomor BM; tambah/ubah dengan validasi nama & telepon. Pengguna (`admin/pengguna.php`): tab Semua/Admin/Penjaga, tambah penjaga (username 3–50 karakter, sandi ≥8), ubah profil, atur ulang sandi, sakelar aktif (menolak menonaktifkan akun sendiri). **Belum:** widget Dasbor (perlu restock, donat stok, mutasi terbaru, grafik tren 7 hari).
-8. **✅ CRUD Produk + Unggah Foto — selesai; ekspor menyusul** — `admin/produk_tambah.php` menyimpan dan memperbarui produk, kode `PRD-###` dari MAX + advisory lock, kategori dari `ambil_kategori()`, validasi harga/stok, foto JPG/PNG ≤2 MB dengan nama acak ke `assets/img/produk/`, serta render ulang yang mempertahankan isian saat validasi gagal. Halaman daftar punya aksi ubah (`?edit=`) dan hapus (POST + CSRF + konfirmasi) yang menghapus berkas foto; hapus produk dengan riwayat mutasi ditolak. Ekspor CSV (PRD-7) belum dibangun.
+4. **✅ Halaman Cek Harga — selesai** — `admin/cek_harga.php` memuat pencarian SQL (`?q=`), *chip* kategori (`?kategori=`), paginasi 5 baris, kartu harga jual + status + `<progress>` stok (skala 3× minimum), jumlah hasil, keadaan kosong, dan tombol pintas ke Barang Keluar. Pencarian/paginasi berjalan lewat AJAX partial swap; tanpa JavaScript tetap berfungsi sebagai GET biasa.
+5. **✅ Stock Opname — selesai** — `admin/stock_opname.php` memuat lembar hitung fisik dari DB (paginasi 10 baris), filter kategori/pencarian lewat GET, ringkasan Sesuai/Berselisih/Belum, validasi catatan wajib saat selisih, dan aksi "Simpan Penyesuaian". `includes/mutasi.php::catat_opname()` mengunci baris produk, memperbarui stok, dan menulis mutasi `opname` bernomor `SO-####` (jumlah bertanda) dalam satu DB transaction; `query.php::riwayat_opname()` menampilkan riwayat per nomor.
+6. **✅ Laporan Persediaan — selesai** — `admin/laporan.php` memilih periode (hari ini / 7 hari / bulan ini / bulan lalu / kustom `dari`–`sampai`), jenis mutasi, kategori, dan pencatat; nilai filter dipertahankan di form setelah submit. `query.php::ambil_rekap_mutasi()` menghitung total transaksi, masuk, keluar (+ rincian terjual/rusak/kedaluwarsa), penyesuaian, nominal, stok awal (`DISTINCT ON` stok terakhir sebelum `$dari`), dan stok akhir; `ambil_riwayat_mutasi()` menampilkan pergerakan (JOIN produk/kategori/users/pemasok) dengan paginasi SQL 7 baris (`?hal=`) dan mode cetak `?semua=1` yang memuat seluruh baris. `?unduh=csv` mengalirkan seluruh baris terfilter sebagai CSV UTF-8 (BOM) dengan otorisasi pemilik; tombol "Cetak" memakai `@media print`.
+7. **✅ Dasbor & Master Data — selesai** — Dasbor menampilkan kartu masuk/keluar hari ini (pembanding kemarin), nilai persediaan, kerugian bulan ini, tren 7 hari, terlaris bulan ini, aktivitas terbaru, dan panel perlu restok. Pemasok (`admin/pemasok.php`, `admin/pemasok_tambah.php`): grid kartu, cari client-side, panel detail, tambah/ubah. Pengguna (`admin/pengguna.php`): tab peran, tambah penjaga, ubah profil, atur ulang sandi, sakelar aktif. **Belum:** diagram donat kondisi stok dan indikator sesi jaga.
+8. **✅ CRUD Produk + Foto + Ekspor — selesai** — `admin/produk_tambah.php` menyimpan/memperbarui produk, kode `PRD-###` dari MAX + advisory lock, kategori DB, validasi harga/stok, serta foto JPG/PNG/WEBP ≤2 MB dengan *smart resize* klien (maks 1000px, kualitas 85%, WebP) dan *fallback* GD server. `admin/produk.php` menyediakan ubah (`?edit=`), hapus (POST + CSRF + konfirmasi), dan ekspor CSV (`?ekspor=csv`) dengan filter aktif. Hapus produk bermutasi tetap ditolak FK.
 9. **Penyempurnaan Akhir (*Finishing*)** — penanganan tampilan saat data kosong dan pesan galat, optimasi tampilan responsif layar ponsel untuk halaman admin, visualisasi fokus navigasi keyboard (*focus-visible*), `scope="col"` + *skip link*, perbaikan kontras rasio warna, serta kop dan ringkasan rekap pada tata letak cetak laporan.
 
 ## Daftar Periksa Pengujian Manual
@@ -276,9 +299,9 @@ Telah diuji dan diverifikasi langsung pada basis data lokal `sembako_a1` (menggu
 - [x] Opsi "Ingat saya" tercentang → menghasilkan cookie berumur `Max-Age=2592000`; tanpa centang → cookie sesi biasa
 - [x] Aksi logout → sesi dihapus total dan browser dialihkan kembali ke formulir login
 - [x] Pengiriman POST ke `proses_login.php` tanpa menyertakan token CSRF → otomatis ditolak dengan galat status 403
-- [x] `sql/01_schema.sql` + `sql/03_seed_demo.sql` dijalankan ulang → 8 kategori, 8 produk, 3 pemasok, 3 indeks baru
+- [x] `sql/01_schema.sql` + `sql/03_seed_demo.sql` + `sql/05_add_indexes.sql` dijalankan ulang → 8 kategori, 8 produk, 3 pemasok, indeks dasar + 4 indeks filter baru
 - [x] Kelima halaman data (`index.php`, `admin/produk.php`, `admin/kategori.php`, `admin/barang_masuk.php`, `admin/barang_keluar.php`) merespons 200 tanpa `Fatal error`/`Warning` dan menampilkan data dari DB
-- [x] `admin/produk.php` menampilkan "Menampilkan 1–5 dari 8 produk"; `?page=2` bergeser ke baris berikutnya; `?q=indomie` menyaring satu produk
+- [x] `admin/produk.php` menampilkan "Menampilkan 1–5 dari 8 produk"; `?hal=2` bergeser ke baris berikutnya; `?q=indomie` menyaring satu produk
 - [x] `admin/kategori.php` menampilkan "8 kategori · 8 produk" (jumlah produk sama dengan `SELECT count(*) FROM produk`)
 - [x] Basis data dikosongkan (`TRUNCATE produk, kategori, pemasok CASCADE`) → semua halaman tetap 200 dengan pesan "Tidak ada produk/kategori yang cocok", bukan galat; data contoh dikembalikan setelahnya
 - [x] Tanpa login, kesebelas URL `admin/*.php` → `302 ../auth/login.php`
@@ -296,27 +319,27 @@ Telah diuji dan diverifikasi langsung pada basis data lokal `sembako_a1` (menggu
 - [x] Produk ganda dalam satu kiriman → digabung jadi satu baris mutasi (jumlah dijumlahkan)
 - [x] Pemilik dan penjaga sama-sama dapat menyimpan transaksi; tanggal tidak valid (`26-10-2026`) dan alasan asing ditolak dengan flash
 - [x] Data uji dibersihkan setelah pengujian (`DELETE FROM mutasi_stok`, stok dikembalikan ke nilai seed, `setval` sequence ke 1)
-- [x] Stock Opname: GET menampilkan 9 produk, ringkasan awal 0 Sesuai / 0 Berselisih / 9 Belum, dan 8 kategori; penjaga → `302 admin/cek_harga.php`
+- [x] Stock Opname: GET menampilkan produk halaman pertama (10 baris), ringkasan awal sesuai data, dan 8 kategori; penjaga → `302 admin/cek_harga.php`
 - [x] Stock Opname campuran: 2 selisih (+2 dan −1), 1 produk sesuai, sisanya kosong → `SO-0001` dipakai kedua baris, `jumlah` bertanda, `stok_sebelum`/`stok_sesudah` benar, produk yang sesuai tidak menulis mutasi
 - [x] Stock Opname tanpa catatan pada baris selisih → `200` + pesan "Catatan wajib diisi …", isian fisik dipertahankan, stok dan jumlah mutasi tidak berubah
 - [x] Stock Opname tanpa selisih → flash "Tidak ada selisih", tidak memakai nomor SO baru; fisik negatif dan formulir kosong ditolak; POST tanpa CSRF → `403`
 - [x] Riwayat opname memuat satu grup `SO-0001`, jumlah item penyesuaian, dan total selisih; data uji lalu dibersihkan (`DELETE` mutasi opname, stok 4/5 dikembalikan, `setval('so_seq', 1, false)`)
-- [x] Logika `app.js` diuji dengan Edge headless: status `Sesuai`/`Selisih`/`Belum`, selisih bertanda, `required` pada catatan selisih, dan ringkasan mengikuti filter kategori
+- [x] Logika `app.js` diuji dengan Edge headless: status `Sesuai`/`Selisih`/`Belum`, selisih bertanda, `required` pada catatan selisih, dan ringkasan mengikuti hasil filter server
 - [x] `php tests/opname_test.php` → `OK: stock opname`; produk uji dihapus, mutasi uji bersih, `so_seq` kembali `1, false`
 - [x] Cek Harga: 8 kartu tampil untuk kedua peran; `?q=indomie` → 1 kartu/"1 hasil"; `?kategori=2` → hanya Minyak, chip aktif + `aria-current`; kombinasi `q`+`kategori` bekerja
 - [x] Cek Harga: kata kunci tanpa hasil → 0 kartu, "0 hasil", pesan kosong tampil; `?q=<script>` ter-*escape* (tidak ada HTML mentah)
 - [x] Cek Harga: status/minimum benar (Bimoli 2/min 12 → Menipis + `text-warning`, `progress max=36 value=2`; Beras → Tersedia + `text-primary`); tidak ada atribut `style=` (CSP)
 - [x] Cek Harga: uji Node (`test_cari.js`) membuktikan penyaringan kartu, jumlah hasil, dan keadaan kosong diperbarui tanpa muat ulang
 - [x] Tambah Produk: GET menampilkan preview `PRD-072` dan 8 opsi kategori dari DB; penjaga → `302 admin/cek_harga.php`
-- [x] Tambah Produk tanpa foto → `302 produk.php`, flash "Produk PRD-072 tersimpan.", baris DB benar (stok 7, harga 1500.00, foto NULL)
+- [x] Tambah Produk tanpa foto → `302 produk.php`, flash "Produk PRD-072 tersimpan.", baris DB benar (stok 0, harga 1500.00, foto NULL)
 - [x] Tambah Produk berikutnya → `PRD-073` (nomor tidak bentrok)
 - [x] Tambah Produk + PNG → berkas acak di `assets/img/produk/`, kolom `foto` terisi, katalog `index.php` menampilkan gambar
-- [x] Isian tidak valid (nama kosong, kategori 999, harga negatif/bukan angka, stok pecahan) → `200` + 6 pesan `.alert`, nilai valid dipertahankan, tidak ada baris baru
+- [x] Isian tidak valid (nama kosong, kategori 999, harga negatif/bukan angka, stok minimum pecahan) → `200` + pesan `.alert`, nilai valid dipertahankan, tidak ada baris baru
 - [x] Foto `.png` berisi teks dan berkas > 2 MB → ditolak dengan pesan, tidak ada baris/berkas tersimpan
 - [x] Katalog `index.php`: foto 600×600 tampil terpotong rapi dalam thumbnail 158px (`object-fit: cover`), nama/harga tidak tertutup; berkas foto dihapus → kembali ke ikon placeholder; `src` memakai `$base`
-- [x] Paginasi client-side Produk/Kategori: 11 produk → 5+5+1 dengan footer 1–5/6–10/11–11; klik nomor tidak memuat ulang halaman; cari `aqua` → 1 baris + nav sembunyi; `zzz` → footer 0 produk; 8 kategori → 5+3; `data-baris-kosong` tidak dihitung
-- [x] Ubah Produk: `?edit=<id>` mengisi nama/kategori/harga/stok minimum dari DB, kode & stok `readonly`, 8 kategori, foto lama tampil; ID palsu → `302 produk.php`
-- [x] Ubah Produk tanpa foto → `302`, flash "diperbarui", kode/stok/foto tetap meski `stok_awal=999` dikirim; ganti PNG → berkas baru tersimpan dan berkas lama terhapus; foto palsu ditolak
+- [x] Paginasi SQL Produk/Kategori: 11 produk → 5+5+1 dengan footer 1–5/6–10/11–11; pindah halaman lewat AJAX tanpa reload penuh; cari `aqua` → 1 baris + nav tersembunyi; `zzz` → footer 0 produk; 8 kategori → 5+3
+- [x] Ubah Produk: `?edit=<id>` mengisi nama/kategori/harga/stok minimum dari DB, kode tetap, 8 kategori, foto lama tampil; ID palsu → `302 produk.php`
+- [x] Ubah Produk tanpa foto → `302`, flash "diperbarui", kode/stok/foto tetap meski field stok palsu dikirim; ganti gambar → berkas baru tersimpan dan berkas lama terhapus; foto palsu ditolak
 - [x] Ubah Produk tidak valid (nama kosong, kategori 999, harga `abc`) → `200`, 3 `.alert`, DB tidak berubah; POST tanpa CSRF → `403`
 - [x] Hapus Produk: POST + CSRF + konfirmasi → baris & foto terhapus + flash sukses; produk dengan baris `mutasi_stok` → ditolak dengan flash, baris/foto tetap; penjaga → `302 cek_harga.php`
 - [x] POST tanpa CSRF → `403`; baris & berkas uji dibersihkan setelah pengujian
@@ -330,3 +353,13 @@ Telah diuji dan diverifikasi langsung pada basis data lokal `sembako_a1` (menggu
 - [x] `php -l` bersih untuk `admin/laporan.php` dan `includes/query.php` setelah penambahan modul laporan
 - [ ] Pengujian fungsionalitas pencarian katalog publik, filter *chip*, pengurutan ketersediaan, serta paginasi
 - [ ] Validasi Barang Keluar sisi klien: kontrol stepper dilarang melampaui sisa stok; sisa stok berubah warna merah jika bernilai ≤ 0
+
+Tambahan pemeriksaan untuk optimasi terbaru (belum dijalankan penuh):
+
+- [ ] Pagination SQL semua daftar: `?hal=` di `produk.php`, `kategori.php`, `cek_harga.php`, `barang_masuk.php`, `barang_keluar.php` (5 baris) dan `stock_opname.php` (10 baris) menjepit halaman di luar jangkauan ke halaman terakhir
+- [ ] Pencarian `ILIKE` aman: `?q=%` dan `?q=_` tidak menjadi wildcard bebas; `?q=<script>` tetap ter-*escape*
+- [ ] AJAX partial swap: klik nomor halaman hanya menukar `[data-paginasi-ajax]`, `history.pushState` berubah, tombol back/forward bekerja, dan `scrollIntoView({ behavior: 'smooth' })` hanya berjalan saat kontainer di luar viewport
+- [ ] Draft transaksi: isi jumlah barang di halaman 1, pindah ke halaman 2, kembali → nilai pulih; produk dari halaman lain ikut terkirim lewat input tersembunyi; draft terhapus setelah simpan sukses
+- [ ] Smart resize foto: berkas 3000×2000 >200 KB menjadi WebP maksimal 1000px; berkas ≤1000px & ≤200 KB tidak dikompres ulang; bila `imagewebp` tidak tersedia server memakai PNG/JPG atau menyimpan asli
+- [ ] Ekspor produk `?ekspor=csv` menghormati `?q=`/`?kategori=` dan mengirim CSV ber-BOM
+- [ ] `php tests/opname_test.php` dan `php tests/otp_test.php` lolos

@@ -6,6 +6,14 @@
 # Kredensial SMTP lokal (jangan di-commit)
 includes/mailer_config.local.php
 
+# Variabel lingkungan / kredensial (jangan di-commit)
+.env
+.env.local
+
+# Hasil unggah pengguna (folder uploads bila dipakai); .gitkeep tetap dilacak
+uploads/*
+!uploads/.gitkeep
+
 # Ignore everything inside assets/img/produk, while keeping .gitkeep so the folder stays in Git
 assets/img/produk/*
 !assets/img/produk/.gitkeep
