@@ -71,7 +71,6 @@ $nilai = [
     'satuan' => $lama['satuan'] ?? 'Pcs',
     'harga_beli' => $lama ? (string) $lama['harga_beli'] : '',
     'harga_jual' => $lama ? (string) $lama['harga_jual'] : '',
-    'stok_awal' => $lama ? (string) $lama['stok'] : '0',
     'stok_min' => $lama ? (string) $lama['stok_minimum'] : '0',
 ];
 $galat = [];
@@ -83,11 +82,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     foreach (array_keys($nilai) as $kolom) {
         $nilai[$kolom] = is_string($_POST[$kolom] ?? null) ? trim($_POST[$kolom]) : '';
     }
-    // Stok lama tidak ikut dikirim formulir ubah; pakai nilai dari DB.
-    if ($lama !== null) {
-        $nilai['stok_awal'] = (string) $lama['stok'];
-    }
-
     if ($nilai['nama'] === '' || strlen($nilai['nama']) > 255) {
         $galat[] = 'Nama produk wajib diisi (maksimal 255 karakter).';
     }
@@ -114,15 +108,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $galat[] = 'Harga jual harus lebih tinggi daripada harga beli.';
     }
 
-    // Stok awal hanya divalidasi saat menambah; saat mengubah stok dikunci.
-    $kolom_stok = $lama === null
-        ? ['stok_awal' => 'Stok awal', 'stok_min' => 'Stok minimum']
-        : ['stok_min' => 'Stok minimum'];
-    foreach ($kolom_stok as $kolom => $label) {
-        $angka = filter_var($nilai[$kolom], FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
-        if ($angka === false) {
-            $galat[] = $label . ' harus berupa bilangan bulat 0 atau lebih.';
-        }
+    if (filter_var($nilai['stok_min'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]) === false) {
+        $galat[] = 'Stok minimum harus berupa bilangan bulat 0 atau lebih.';
     }
 
     if (!$galat) {
@@ -140,8 +127,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 $stmt = $pdo->prepare(
                     'INSERT INTO produk
                         (id_kategori, kode_produk, nama_produk, satuan, harga_beli, harga_jual, stok, stok_minimum, foto)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                     RETURNING id_produk'
+                     VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)'
                 );
                 $stmt->execute([
                     (int) $id_kategori,
@@ -150,28 +136,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                     $nilai['satuan'],
                     str_replace(',', '.', $nilai['harga_beli']),
                     str_replace(',', '.', $nilai['harga_jual']),
-                    (int) $nilai['stok_awal'],
                     (int) $nilai['stok_min'],
                     $foto_baru,
                 ]);
-                $id_baru = (int) $stmt->fetchColumn();
-
-                // Stok awal ikut dicatat sebagai mutasi supaya laporan dapat
-                // menelusuri asal stok (awal + arus = akhir).
-                if ((int) $nilai['stok_awal'] > 0) {
-                    $pdo->prepare(
-                        "INSERT INTO mutasi_stok
-                            (id_produk, id_user, id_pemasok, no_transaksi, jenis, alasan,
-                             jumlah, stok_sebelum, stok_sesudah, keterangan)
-                         VALUES (?, ?, NULL, ?, 'opname', 'stock opname', ?, 0, ?, 'Stok awal produk baru')"
-                    )->execute([
-                        $id_baru,
-                        (int) $_SESSION['user_id'],
-                        nomor_transaksi('opname'),
-                        (int) $nilai['stok_awal'],
-                        (int) $nilai['stok_awal'],
-                    ]);
-                }
             } else {
                 // Stok dan kode sengaja tidak di-update.
                 $stmt = $pdo->prepare(
@@ -291,14 +258,6 @@ include __DIR__ . '/../includes/header_admin.php';
                         <p class="muted small">Peringatan muncul ketika stok di bawah batas minimum.</p>
                     </div>
                     <div class="cols cols--2">
-                        <label><?php echo $lama ? 'Stok saat ini' : 'Stok awal'; ?>
-                            <?php if ($lama): ?>
-                                <span class="input"><input type="number" value="<?php echo e($nilai['stok_awal']); ?>" readonly></span>
-                                <span class="muted small">Koreksi stok lewat Stock Opname, bukan di sini</span>
-                            <?php else: ?>
-                                <span class="input"><input type="number" name="stok_awal" value="<?php echo e($nilai['stok_awal']); ?>" min="0" required></span>
-                            <?php endif; ?>
-                        </label>
                         <label>Stok minimum
                             <span class="input"><input type="number" name="stok_min" value="<?php echo e($nilai['stok_min']); ?>" min="0" required></span>
                         </label>
@@ -324,7 +283,7 @@ include __DIR__ . '/../includes/header_admin.php';
                 </div>
 
                 <footer class="row between push">
-                    <p class="row muted small"><?php echo ikon('alert', 16); ?><?php echo $lama ? 'Stok tidak dapat diubah dari halaman ini.' : 'Kode dan stok awal tidak bisa diubah setelah disimpan; koreksi stok lewat Stock Opname.'; ?></p>
+                    <p class="row muted small"><?php echo ikon('alert', 16); ?>Stok hanya berubah lewat Barang Masuk dan Barang Keluar.</p>
                     <div class="row push-left">
                         <a class="btn" href="produk.php">Batal</a>
                         <button class="btn btn--primary" type="submit"><?php echo ikon('check'); ?><?php echo $lama ? 'Simpan Perubahan' : 'Simpan Produk'; ?></button>
