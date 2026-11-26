@@ -26,7 +26,7 @@ function url_query(array $ubah)
 }
 
 // Info "Menampilkan a–b dari N" + maks. 5 tombol (1 … h-1 h h+1 … akhir).
-function nav_halaman(array $h, string $label)
+function nav_halaman(array $h, string $label, string $param = 'hal')
 {
     $awal = ($h['hal'] - 1) * $h['per'];
     $html = '<p class="muted small">' . ($h['total'] ? 'Menampilkan ' . ($awal + 1) . '–' . ($awal + count($h['baris'])) . ' dari ' . $h['total'] . ' ' : '0 ') . $label . '</p>';
@@ -36,7 +36,7 @@ function nav_halaman(array $h, string $label)
     foreach ($nomor as $i => $n) {
         if ($i && $n - $nomor[$i - 1] > 1) $html .= '<span class="muted" aria-hidden="true">…</span>';
         $aktif = $n === $h['hal'];
-        $html .= '<a class="btn btn--icon' . ($aktif ? ' btn--primary' : '') . '" href="' . e(url_query(['hal' => $n, 'potongan' => null])) . '"' . ($aktif ? ' aria-current="page"' : '') . '>' . $n . '</a>';
+        $html .= '<a class="btn btn--icon' . ($aktif ? ' btn--primary' : '') . '" href="' . e(url_query([$param => $n, 'potongan' => null])) . '"' . ($aktif ? ' aria-current="page"' : '') . '>' . $n . '</a>';
     }
     return $html . '</nav>';
 }

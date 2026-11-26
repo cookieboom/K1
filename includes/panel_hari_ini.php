@@ -14,7 +14,7 @@
     <?php endforeach; ?>
     </div>
     <?php if ($hari_ini['total']): ?>
-        <footer class="row between push"><?php echo nav_halaman($hari_ini, 'catatan'); ?></footer>
+        <footer class="row between push"><?php echo nav_halaman($hari_ini, 'catatan', 'phal'); ?></footer>
     <?php else: ?>
         <p class="muted small"><?php echo $masuk ? 'Belum ada penerimaan hari ini.' : 'Belum ada barang keluar hari ini.'; ?></p>
     <?php endif; ?>

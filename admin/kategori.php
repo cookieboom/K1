@@ -65,13 +65,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 }
 include __DIR__ . '/../includes/header_admin.php';
 
-$kategori = ambil_kategori();
 $keyword = get_teks('q');
-if ($keyword !== '') {
-    $kategori = array_values(array_filter($kategori, fn($k) => mb_stripos($k['nama_kategori'], $keyword) !== false));
-}
+$halaman = halaman_kategori($keyword, 5, (int) get_teks('hal'));
+$kategori = $halaman['baris'];
 
-$edit = array_column($kategori, null, 'id_kategori')[(int) get_teks('edit')] ?? null;
+$edit = get_teks('edit') !== '' ? ambil_kategori_id((int) get_teks('edit')) : null;
 $panel = $edit || get_teks('tambah') !== '';
 $tutup = url_query(['tambah' => null, 'edit' => null]);
 ?>
@@ -91,18 +89,19 @@ $tutup = url_query(['tambah' => null, 'edit' => null]);
                     <div class="row between">
                         <div>
                             <h3>Daftar Kategori</h3>
-                            <p class="muted small"><?php echo count($kategori); ?> kategori · <?php echo array_sum(array_column($kategori, 'jumlah_produk')); ?> produk</p>
+                            <p class="muted small"><?php echo $halaman['total']; ?> kategori · <?php echo jumlah_produk(); ?> produk</p>
                         </div>
-                        <form class="row" action="kategori.php" method="get">
+                        <form class="row" action="kategori.php" method="get" data-cari-server>
                             <label class="input">
                                 <?php echo ikon('search'); ?>
-                                <input type="search" id="search-input" value="<?php echo e($keyword); ?>" placeholder="Cari kategori..." aria-label="Cari kategori">
+                                <input type="search" id="search-input" name="q" value="<?php echo e($keyword); ?>" placeholder="Cari kategori..." aria-label="Cari kategori">
                             </label>
+                            <input type="hidden" name="hal" value="1">
                             <button class="btn btn--primary" type="submit">Cari</button>
                         </form>
                     </div>
 
-                    <div class="scroll" data-paginasi="5">
+                    <div class="scroll">
                     <table class="table">
                         <thead>
                             <tr><th>Kategori</th><th>Jumlah produk</th><th>Aksi</th></tr>
@@ -141,9 +140,9 @@ $tutup = url_query(['tambah' => null, 'edit' => null]);
                     </table>
                     </div>
 
-                    <footer class="row between push">
+                    <footer class="stack push">
                         <p class="row muted small"><?php echo ikon('alert', 16); ?>Kategori yang masih dipakai produk tidak bisa dihapus. Pindahkan dulu produknya.</p>
-                        <p class="muted small" data-info-halaman="kategori"></p>
+                        <div class="row between"><?php echo nav_halaman($halaman, 'kategori'); ?></div>
                     </footer>
                 </section>
 

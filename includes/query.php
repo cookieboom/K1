@@ -13,6 +13,12 @@ function ambil_produk(): array
     )->fetchAll();
 }
 
+// Escape wildcard ILIKE agar input pengguna dicari apa adanya.
+function pola_cari(string $q): string
+{
+    return '%' . strtr($q, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
+}
+
 // Satu halaman data saja. Total dihitung dulu supaya nomor halaman di luar
 // jangkauan dijepit ke halaman terakhir.
 function ambil_halaman(string $pilih, string $dari, array $nilai, string $urut, int $per, int $hal): array
@@ -28,7 +34,7 @@ function ambil_halaman(string $pilih, string $dari, array $nilai, string $urut, 
     return ['baris' => $stmt->fetchAll(), 'total' => $total, 'hal' => $hal, 'total_hal' => $total_hal, 'per' => $per];
 }
 
-function halaman_produk(string $q, string $kat, int $per, int $hal, string $urut = 'p.nama_produk'): array
+function halaman_produk(string $q, string $kat, int $per, int $hal, string $urut = 'p.nama_produk, p.id_produk', int $id_kategori = 0): array
 {
     $syarat = [];
     $nilai = [];
@@ -36,9 +42,16 @@ function halaman_produk(string $q, string $kat, int $per, int $hal, string $urut
         $syarat[] = 'k.nama_kategori = :kat';
         $nilai[':kat'] = $kat;
     }
+    if ($id_kategori > 0) {
+        $syarat[] = 'p.id_kategori = :id_kategori';
+        $nilai[':id_kategori'] = $id_kategori;
+    }
     if ($q !== '') {
-        $syarat[] = '(strpos(lower(p.nama_produk), lower(CAST(:q1 AS text))) > 0 OR strpos(lower(p.kode_produk), lower(CAST(:q2 AS text))) > 0)';
-        $nilai[':q1'] = $nilai[':q2'] = $q;
+        // PostgreSQL strpos() berbasis 1 dan mengembalikan 0 bila tidak ada,
+        // jadi wildcard eksplisit lebih jelas sekaligus aman dari % dan _.
+        $cari = pola_cari($q);
+        $syarat[] = "(p.nama_produk ILIKE :q1 ESCAPE '!' OR p.kode_produk ILIKE :q2 ESCAPE '!')";
+        $nilai[':q1'] = $nilai[':q2'] = $cari;
     }
     return ambil_halaman(
         'p.*, k.nama_kategori',
@@ -52,9 +65,9 @@ function halaman_kategori(string $q, int $per, int $hal): array
     return ambil_halaman(
         'k.id_kategori, k.nama_kategori, k.deskripsi, COUNT(p.id_produk) AS jumlah_produk',
         'FROM kategori k LEFT JOIN produk p USING (id_kategori)'
-            . ($q !== '' ? ' WHERE strpos(lower(k.nama_kategori), lower(CAST(:q AS text))) > 0' : '')
+            . ($q !== '' ? " WHERE k.nama_kategori ILIKE :q ESCAPE '!'" : '')
             . ' GROUP BY k.id_kategori, k.nama_kategori, k.deskripsi',
-        $q !== '' ? [':q' => $q] : [], 'k.nama_kategori', $per, $hal
+        $q !== '' ? [':q' => pola_cari($q)] : [], 'k.nama_kategori', $per, $hal
     );
 }
 
@@ -85,6 +98,20 @@ function ambil_kategori(): array
     )->fetchAll();
 }
 
+function ambil_kategori_id(int $id): ?array
+{
+    global $pdo;
+    $stmt = $pdo->prepare('SELECT id_kategori, nama_kategori, deskripsi FROM kategori WHERE id_kategori = ?');
+    $stmt->execute([$id]);
+    return $stmt->fetch() ?: null;
+}
+
+function jumlah_produk(): int
+{
+    global $pdo;
+    return (int) $pdo->query('SELECT COUNT(*) FROM produk')->fetchColumn();
+}
+
 // Data lengkap produk untuk ekspor CSV. Produk tidak berelasi langsung ke
 // pemasok (pemasok hanya lewat mutasi masuk), jadi tidak di-JOIN di sini.
 function ambil_produk_ekspor(string $q = '', string $kat = ''): array
@@ -97,8 +124,9 @@ function ambil_produk_ekspor(string $q = '', string $kat = ''): array
         $nilai[':kat'] = $kat;
     }
     if ($q !== '') {
-        $syarat[] = '(strpos(lower(p.nama_produk), lower(CAST(:q1 AS text))) > 0 OR strpos(lower(p.kode_produk), lower(CAST(:q2 AS text))) > 0)';
-        $nilai[':q1'] = $nilai[':q2'] = $q;
+        $cari = pola_cari($q);
+        $syarat[] = "(p.nama_produk ILIKE :q1 ESCAPE '!' OR p.kode_produk ILIKE :q2 ESCAPE '!')";
+        $nilai[':q1'] = $nilai[':q2'] = $cari;
     }
     $stmt = $pdo->prepare(
         'SELECT p.kode_produk, p.nama_produk, k.nama_kategori, p.satuan,

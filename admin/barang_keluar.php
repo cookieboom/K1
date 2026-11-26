@@ -24,6 +24,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 
         $_SESSION['flash'] = "Barang keluar {$hasil['nomor']} tersimpan: {$hasil['produk']} produk · {$hasil['unit']} unit.";
         $_SESSION['flash_ok'] = true;
+        $_SESSION['draft_selesai'] = 'keluar';
     } catch (RuntimeException $e) {
         $_SESSION['flash'] = $e->getMessage();
     }
@@ -32,22 +33,27 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 }
 
 $jenis = 'keluar';
-$hari_ini = mutasi_terakhir($jenis, 5, (int) get_teks('hal'));
+$hari_ini = mutasi_terakhir($jenis, 5, (int) get_teks('phal'));
 if (get_teks('potongan') !== '') {
     include __DIR__ . '/../includes/panel_hari_ini.php';
     exit;
 }
 
 $page_title = 'Barang Keluar';
+$draft_halaman = 'keluar';
 include __DIR__ . '/../includes/header_admin.php';
 
-$barang = ambil_produk();
+$halaman = halaman_produk(get_teks('q'), '', 5, (int) get_teks('hal'));
+$barang = $halaman['baris'];
 $alasan = ['Terjual', 'Kedaluwarsa', 'Rusak'];
 ?>
             <header class="row between">
                 <h1>Catat Barang Keluar</h1>
                 <div class="row">
-                <label class="input"><?php echo ikon('search'); ?><input type="search" id="search-input" placeholder="Cari produk di daftar..." aria-label="Cari produk di daftar"></label>
+                <form class="row" action="barang_keluar.php" method="get" data-cari-server>
+                    <label class="input"><?php echo ikon('search'); ?><input type="search" id="search-input" name="q" value="<?php echo e(get_teks('q')); ?>" placeholder="Cari produk di daftar..." aria-label="Cari produk di daftar"></label>
+                    <input type="hidden" name="hal" value="1">
+                </form>
                 <nav class="row tabs">
                     <a class="chip row" href="barang_masuk.php"><?php echo ikon('masuk', 16); ?>Barang Masuk</a>
                     <a class="chip active row" href="barang_keluar.php" aria-current="page"><?php echo ikon('keluar', 16); ?>Barang Keluar</a>
@@ -56,7 +62,7 @@ $alasan = ['Terjual', 'Kedaluwarsa', 'Rusak'];
             </header>
 
             <div class="split fill">
-                <form class="card card--soft stack" action="" method="post">
+                <form class="card card--soft stack" action="" method="post" data-draft="keluar">
                     <?php echo csrf_field(); ?>
                     <div class="cols">
                         <label>Tanggal
@@ -75,7 +81,8 @@ $alasan = ['Terjual', 'Kedaluwarsa', 'Rusak'];
                         </label>
                     </div>
 
-                    <div class="scroll" data-paginasi="5">
+                    <div class="stack" data-paginasi-ajax id="area-daftar">
+                    <div class="scroll">
                     <table class="table" data-mutasi="keluar">
                         <thead>
                             <tr><th>No</th><th>Produk</th><th>Stok saat ini</th><th>Jumlah keluar</th><th>Alasan</th><th>Sisa</th><th></th></tr>
@@ -83,7 +90,7 @@ $alasan = ['Terjual', 'Kedaluwarsa', 'Rusak'];
                         <tbody>
                             <?php foreach ($barang as $i => $p): ?>
                                 <?php $stok = (int) $p['stok']; ?>
-                                <tr data-stok="<?php echo $stok; ?>">
+                                <tr data-stok="<?php echo $stok; ?>" data-id-produk="<?php echo (int) $p['id_produk']; ?>">
                                     <td class="muted"><?php echo $i + 1; ?></td>
                                     <td>
                                         <div class="row">
@@ -121,6 +128,9 @@ $alasan = ['Terjual', 'Kedaluwarsa', 'Rusak'];
                     </div>
 
                     <?php if (!$barang): ?><p class="muted small text-center">Belum ada produk. Tambahkan produk dulu di menu Produk.</p><?php endif; ?>
+
+                    <div class="row between"><?php echo nav_halaman($halaman, 'produk'); ?></div>
+                    </div>
 
                     <footer class="row between push">
                         <p class="row muted small"><?php echo ikon('alert', 16); ?>Sistem hanya mengurangi stok. Total belanja dan pembayaran tidak dicatat.</p>

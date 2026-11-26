@@ -25,6 +25,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 
         $_SESSION['flash'] = "Barang masuk {$hasil['nomor']} tersimpan: {$hasil['produk']} produk · {$hasil['unit']} unit.";
         $_SESSION['flash_ok'] = true;
+        $_SESSION['draft_selesai'] = 'masuk';
     } catch (RuntimeException $e) {
         $_SESSION['flash'] = $e->getMessage();
     }
@@ -33,22 +34,27 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 }
 
 $jenis = 'masuk';
-$hari_ini = mutasi_terakhir($jenis, 5, (int) get_teks('hal'));
+$hari_ini = mutasi_terakhir($jenis, 5, (int) get_teks('phal'));
 if (get_teks('potongan') !== '') {
     include __DIR__ . '/../includes/panel_hari_ini.php';
     exit;
 }
 
 $page_title = 'Barang Masuk';
+$draft_halaman = 'masuk';
 include __DIR__ . '/../includes/header_admin.php';
 
-$barang = ambil_produk();
+$halaman = halaman_produk(get_teks('q'), '', 5, (int) get_teks('hal'));
+$barang = $halaman['baris'];
 $pemasok = ambil_pemasok();
 ?>
             <header class="row between">
                 <h1>Catat Barang Masuk</h1>
                 <div class="row">
-                <label class="input"><?php echo ikon('search'); ?><input type="search" id="search-input" placeholder="Cari produk di daftar..." aria-label="Cari produk di daftar"></label>
+                <form class="row" action="barang_masuk.php" method="get" data-cari-server>
+                    <label class="input"><?php echo ikon('search'); ?><input type="search" id="search-input" name="q" value="<?php echo e(get_teks('q')); ?>" placeholder="Cari produk di daftar..." aria-label="Cari produk di daftar"></label>
+                    <input type="hidden" name="hal" value="1">
+                </form>
                 <nav class="row tabs">
                     <a class="chip active row" href="barang_masuk.php" aria-current="page"><?php echo ikon('masuk', 16); ?>Barang Masuk</a>
                     <a class="chip row" href="barang_keluar.php"><?php echo ikon('keluar', 16); ?>Barang Keluar</a>
@@ -57,7 +63,7 @@ $pemasok = ambil_pemasok();
             </header>
 
             <div class="split fill">
-                <form class="card card--soft stack" action="" method="post">
+                <form class="card card--soft stack" action="" method="post" data-draft="masuk">
                     <?php echo csrf_field(); ?>
                     <div class="cols">
                         <label>Tanggal
@@ -77,14 +83,15 @@ $pemasok = ambil_pemasok();
                         </label>
                     </div>
 
-                    <div class="scroll" data-paginasi="5">
+                    <div class="stack" data-paginasi-ajax id="area-daftar">
+                    <div class="scroll">
                     <table class="table" data-mutasi="masuk">
                         <thead>
                             <tr><th>No</th><th>Produk</th><th>Stok saat ini</th><th>Jumlah masuk</th><th>Stok baru</th><th></th></tr>
                         </thead>
                         <tbody>
                             <?php foreach ($barang as $i => $p): ?>
-                                <tr data-stok="<?php echo (int) $p['stok']; ?>">
+                                <tr data-stok="<?php echo (int) $p['stok']; ?>" data-id-produk="<?php echo (int) $p['id_produk']; ?>">
                                     <td class="muted"><?php echo $i + 1; ?></td>
                                     <td>
                                         <div class="row">
@@ -112,6 +119,9 @@ $pemasok = ambil_pemasok();
                     </div>
 
                     <?php if (!$barang): ?><p class="muted small text-center">Belum ada produk. Tambahkan produk dulu di menu Produk.</p><?php endif; ?>
+
+                    <div class="row between"><?php echo nav_halaman($halaman, 'produk'); ?></div>
+                    </div>
 
                     <footer class="row between push">
                         <div>

@@ -30,6 +30,11 @@ $nama = $_SESSION['nama'] ?? '';
 $label_peran = ['pemilik' => 'Pemilik Toko', 'penjaga' => 'Penjaga Toko'][peran_sekarang()] ?? 'Petugas';
 $flash = $_SESSION['flash'] ?? null;
 $flash_ok = !empty($_SESSION['flash_ok']);
+$draft_selesai = '';
+if (isset($draft_halaman) && ($_SESSION['draft_selesai'] ?? null) === $draft_halaman) {
+    $draft_selesai = $draft_halaman;
+    unset($_SESSION['draft_selesai']);
+}
 unset($_SESSION['flash'], $_SESSION['flash_ok']);
 $inisial = inisial($nama);
 ?>
@@ -43,7 +48,7 @@ $inisial = inisial($nama);
     <link rel="stylesheet" href="<?php echo $base; ?>assets/css/style.css">
 </head>
 
-<body>
+<body data-user="<?php echo (int) ($_SESSION['user_id'] ?? 0); ?>"<?php echo $draft_selesai !== '' ? ' data-draft-selesai="' . e($draft_selesai) . '"' : ''; ?>>
     <div class="shell shell--admin split">
         <aside class="sidebar stack between">
             <div class="stack">

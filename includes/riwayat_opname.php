@@ -54,5 +54,5 @@
                     </table>
                 </div>
 
-                <footer class="row between push"><?php echo nav_halaman($riwayat, 'opname'); ?></footer>
+                <footer class="row between push"><?php echo nav_halaman($riwayat, 'opname', 'rhal'); ?></footer>
             </section>

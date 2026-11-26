@@ -52,6 +52,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                     $_SESSION['flash'] = "Stock opname {$hasil['nomor']} tersimpan: {$hasil['produk']} produk disesuaikan, total selisih {$tanda}{$hasil['selisih']}.";
                 }
                 $_SESSION['flash_ok'] = true;
+                $_SESSION['draft_selesai'] = 'opname';
                 header('Location: stock_opname.php');
                 exit;
             } catch (RuntimeException $e) {
@@ -61,9 +62,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     }
 }
 
-$barang = ambil_produk();
+$q = get_teks('q');
+$kategori_aktif = get_teks('kategori');
+$halaman = halaman_produk($q, $kategori_aktif, 10, (int) get_teks('hal'));
+$barang = $halaman['baris'];
 $kategori = ambil_kategori();
-$riwayat = riwayat_opname(10, (int) get_teks('hal'));
+$total_produk = jumlah_produk();
+$riwayat = riwayat_opname(10, (int) get_teks('rhal'));
 if (get_teks('potongan') !== '') {
     include __DIR__ . '/../includes/riwayat_opname.php';
     exit;
@@ -101,7 +106,10 @@ foreach ($barang as $p) {
         'selisih' => $selisih,
     ];
 }
+// Fallback tanpa JavaScript: sisa produk di halaman lain dianggap belum dihitung.
+$ringkas['belum'] = max(0, $total_produk - $ringkas['terverifikasi']);
 
+$draft_halaman = 'opname';
 include __DIR__ . '/../includes/header_admin.php';
 ?>
             <header class="row between">
@@ -110,8 +118,11 @@ include __DIR__ . '/../includes/header_admin.php';
                     <h1>Stock Opname</h1>
                 </div>
                 <div class="row">
-                    <p class="muted small"><?php echo count($barang); ?> produk · <?php echo count($kategori); ?> kategori</p>
-                    <label class="input"><?php echo ikon('search'); ?><input type="search" placeholder="Cari nama atau kode produk..." aria-label="Cari produk" data-opname-cari></label>
+                    <p class="muted small" data-ajax-refresh="jumlah-produk"><?php echo $halaman['total']; ?> produk · <?php echo count($kategori); ?> kategori</p>
+                    <form class="row" id="filter-opname" action="stock_opname.php" method="get" data-cari-server>
+                        <label class="input"><?php echo ikon('search'); ?><input type="search" id="search-input" name="q" value="<?php echo e($q); ?>" placeholder="Cari nama atau kode produk..." aria-label="Cari produk"></label>
+                        <input type="hidden" name="hal" value="1">
+                    </form>
                 </div>
             </header>
 
@@ -119,7 +130,7 @@ include __DIR__ . '/../includes/header_admin.php';
                 <p class="alert" role="alert"><?php echo e($galat); ?></p>
             <?php endif; ?>
 
-            <form class="stack" action="stock_opname.php" method="post" data-opname>
+            <form class="stack" action="stock_opname.php" method="post" data-opname data-draft="opname" data-total-produk="<?php echo $total_produk; ?>">
                 <?php echo csrf_field(); ?>
 
                 <section class="card card--soft stack">
@@ -129,10 +140,10 @@ include __DIR__ . '/../includes/header_admin.php';
                         </label>
                         <label>Target kategori
                             <span class="input"><?php echo ikon('tag'); ?>
-                                <select data-opname-kategori>
+                                <select data-opname-kategori name="kategori" form="filter-opname">
                                     <option value="">Semua kategori</option>
                                     <?php foreach ($kategori as $k): ?>
-                                        <option value="<?php echo e($k['nama_kategori']); ?>"><?php echo e($k['nama_kategori']); ?></option>
+                                        <option value="<?php echo e($k['nama_kategori']); ?>"<?php echo $kategori_aktif === $k['nama_kategori'] ? ' selected' : ''; ?>><?php echo e($k['nama_kategori']); ?></option>
                                     <?php endforeach; ?>
                                 </select>
                             </span>
@@ -168,7 +179,8 @@ include __DIR__ . '/../includes/header_admin.php';
 
                     <p class="muted small">Filter kategori dan pencarian hanya menyaring tampilan; semua isian stok fisik yang tidak kosong tetap disimpan, termasuk di halaman lain.</p>
 
-                    <div class="scroll" data-paginasi="10">
+                    <div class="stack" data-paginasi-ajax id="area-daftar">
+                    <div class="scroll">
                         <table class="table">
                             <thead>
                                 <tr>
@@ -201,7 +213,7 @@ include __DIR__ . '/../includes/header_admin.php';
                                         $teksSelisih = ($selisih > 0 ? '+' : '') . $selisih;
                                     }
                                     ?>
-                                    <tr data-opname-baris data-stok="<?php echo (int) $p['stok']; ?>" data-kategori="<?php echo e($p['nama_kategori']); ?>">
+                                    <tr data-opname-baris data-stok="<?php echo (int) $p['stok']; ?>" data-kategori="<?php echo e($p['nama_kategori']); ?>" data-id-produk="<?php echo $id; ?>">
                                         <td>
                                             <div class="row">
                                                 <span class="icon icon--soft center"><?php echo ikon('box'); ?></span>
@@ -231,8 +243,11 @@ include __DIR__ . '/../includes/header_admin.php';
                         </table>
                     </div>
 
+                    <div class="row between"><?php echo nav_halaman($halaman, 'produk'); ?></div>
+                    </div>
+
                     <footer class="row between push">
-                        <p class="row muted small"><?php echo ikon('alert', 16); ?><span data-opname-progress><?php echo $ringkas['terverifikasi']; ?> / <?php echo count($barang); ?> terverifikasi</span> · Catatan wajib diisi bila ada selisih.</p>
+                        <p class="row muted small"><?php echo ikon('alert', 16); ?><span data-opname-progress><?php echo $ringkas['terverifikasi']; ?> / <?php echo $total_produk; ?> terverifikasi</span> · Catatan wajib diisi bila ada selisih.</p>
                         <button class="btn btn--primary" type="submit"><?php echo ikon('check'); ?>Simpan Penyesuaian</button>
                     </footer>
                 </section>
