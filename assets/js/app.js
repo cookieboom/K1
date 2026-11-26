@@ -431,20 +431,28 @@ document.querySelectorAll('[data-kirim-otomatis]').forEach((form) => {
     });
 });
 
-// Tombol Cetak laporan: URL memuat seluruh baris (`semua=1`, karena paginasi
-// laporan ada di server), lalu dialog cetak dibuka otomatis. Tanpa JS tautan
-// tetap berfungsi (semua baris tampil, cetak manual).
-const tombolCetak = document.querySelector('[data-cetak]');
-if (tombolCetak) {
-    const urlCetak = new URL(location.href);
-    if (urlCetak.searchParams.has('semua')) {
-        urlCetak.searchParams.delete('semua');
-        window.addEventListener('load', () => {
-            history.replaceState(null, '', urlCetak);
-            window.print();
-        });
+// Tombol Cetak laporan: tabel penuh (`semua=1`) diambil lalu ditukar sementara
+// dengan tabel berhalaman, dan dikembalikan setelah dialog cetak ditutup.
+// Tanpa JS tautan tetap membuka semua baris untuk dicetak manual.
+document.querySelector('[data-cetak]')?.addEventListener('click', async (e) => {
+    e.preventDefault();
+    const tombol = e.currentTarget;
+    const url = new URL(tombol.href);
+    url.searchParams.set('potongan', 1);
+    try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(res.status);
+        const wadah = document.createElement('div');
+        wadah.innerHTML = await res.text();
+        const penuh = wadah.firstElementChild;
+        const berhalaman = document.querySelector('[data-potongan]');
+        berhalaman.replaceWith(penuh);
+        window.addEventListener('afterprint', () => penuh.replaceWith(berhalaman), { once: true });
+        window.print();
+    } catch {
+        location.href = tombol.href;
     }
-}
+});
 
 // Katalog: halaman berikutnya dimuat saat penanda di bawah grid mendekati
 // layar. Tanpa JavaScript, tombol "Muat lebih banyak" tetap jadi tautan biasa.
