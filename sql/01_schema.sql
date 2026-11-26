@@ -1,3 +1,4 @@
+-- Skema lengkap: 5 tabel, kolom email, seluruh index, dan sequence nomor transaksi.
 -- createdb sembako_a1
 -- psql -d sembako_a1 -f sql/01_schema.sql
 
@@ -6,11 +7,15 @@ CREATE TABLE IF NOT EXISTS users (
     nama VARCHAR(255) NOT NULL,
     username VARCHAR(50) NOT NULL UNIQUE,
     password VARCHAR(255) NOT NULL,
+    email VARCHAR(255),
     role VARCHAR(20) NOT NULL DEFAULT 'penjaga' CHECK (role IN ('pemilik', 'penjaga')),
     sesi_jaga VARCHAR(10) CHECK (sesi_jaga IN ('pagi', 'malam')),
     is_aktif BOOLEAN NOT NULL DEFAULT TRUE,
     last_login TIMESTAMP
 );
+
+-- Database lama: CREATE TABLE IF NOT EXISTS tidak menambah kolom baru.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email VARCHAR(255);
 
 CREATE TABLE IF NOT EXISTS kategori (
     id_kategori SERIAL PRIMARY KEY,
@@ -59,12 +64,17 @@ CREATE TABLE IF NOT EXISTS mutasi_stok (
     keterangan VARCHAR(255)
 );
 
--- Pencarian produk dan filter riwayat mutasi.
+-- Pencarian produk, filter kategori/riwayat, dan email unik untuk login OTP.
 CREATE INDEX IF NOT EXISTS idx_produk_nama ON produk (nama_produk);
+CREATE INDEX IF NOT EXISTS idx_produk_kategori ON produk (id_kategori);
 CREATE INDEX IF NOT EXISTS idx_mutasi_no_transaksi ON mutasi_stok (no_transaksi);
 CREATE INDEX IF NOT EXISTS idx_mutasi_tanggal ON mutasi_stok (tanggal);
+CREATE INDEX IF NOT EXISTS idx_mutasi_user ON mutasi_stok (id_user);
+CREATE INDEX IF NOT EXISTS idx_mutasi_pemasok ON mutasi_stok (id_pemasok);
+CREATE INDEX IF NOT EXISTS idx_mutasi_jenis_tanggal ON mutasi_stok (jenis, tanggal);
 -- Posisi stok per produk (stok awal/akhir laporan): DISTINCT ON (id_produk) ORDER BY tanggal DESC.
 CREATE INDEX IF NOT EXISTS idx_mutasi_produk_tanggal ON mutasi_stok (id_produk, tanggal DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_unique ON users (LOWER(email)) WHERE email IS NOT NULL;
 
 -- Nomor transaksi berurutan: BM-0001 (barang masuk), BK-0001 (barang keluar),
 -- SO-0001 (stock opname). Gagal transaksi tetap memajukan sequence; celah

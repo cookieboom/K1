@@ -252,7 +252,7 @@ Lima entitas utama (merujuk pada ERD proposal, Gambar 6.1).
 
 | Entitas | Atribut Utama |
 |---|---|
-| `USER` | id_user (PK), nama, username, password, email (nullable, migrasi `04_add_email_users.sql`), role (enum), sesi_jaga (enum), is_aktif (bool), last_login |
+| `USER` | id_user (PK), nama, username, password, email (nullable, `sql/01_schema.sql`), role (enum), sesi_jaga (enum), is_aktif (bool), last_login |
 | `KATEGORI` | id_kategori (PK), nama_kategori, deskripsi |
 | `PEMASOK` | id_pemasok (PK), nama_pemasok, nama_kontak, no_telp, alamat |
 | `PRODUK` | id_produk (PK), id_kategori (FK), kode_produk, nama_produk, satuan, harga_beli, harga_jual, stok, stok_minimum, foto, created_at |
@@ -263,7 +263,7 @@ Relasi antarentitas: KATEGORI 1—N PRODUK; USER 1—N MUTASI_STOK; PEMASOK 1—
 Catatan teknis implementasi:
 - Eksekusi pembaruan kuantitas stok dan pembuatan baris riwayat mutasi wajib dienkapsulasi dalam satu *DB transaction* tunggal.
 - Simpan hanya nama berkas foto di basis data; berkas fisik gambar disimpan pada direktori penyimpanan server.
-- Buat indeks pada kolom: `produk.kode_produk`, `produk.nama_produk`, `mutasi_stok.no_transaksi`, `mutasi_stok.tanggal`, `mutasi_stok(id_produk, tanggal DESC)` di `sql/01_schema.sql`; FK/filter `produk.id_kategori`, `mutasi_stok.id_user`, `mutasi_stok.id_pemasok`, dan `mutasi_stok(jenis, tanggal)` di `sql/05_add_indexes.sql`.
+- Buat indeks pada kolom: `produk.kode_produk` (UNIQUE), `produk.nama_produk`, `produk.id_kategori`, `mutasi_stok.no_transaksi`, `mutasi_stok.tanggal`, `mutasi_stok.id_user`, `mutasi_stok.id_pemasok`, `mutasi_stok(jenis, tanggal)`, `mutasi_stok(id_produk, tanggal DESC)`, serta `users(LOWER(email))` (UNIQUE parsial) — seluruhnya di `sql/01_schema.sql`.
 - Pagination daftar memakai `COUNT(*)` + `LIMIT/OFFSET` (`ambil_halaman()`), bukan memuat seluruh tabel; pencarian memakai `ILIKE` dengan `ESCAPE '!'` lewat `pola_cari()`.
 
 ## 8. Kebutuhan Non-Fungsional
@@ -273,7 +273,7 @@ Catatan teknis implementasi:
 | **Platform** | Aplikasi web responsif; wajib kompatibel di browser ponsel Android dan layar laptop |
 | **Teknologi** | PHP Native, PostgreSQL, Front-End HTML/CSS |
 | **Keamanan** | Hashing kata sandi, autentikasi berbasis sesi aman, validasi hak akses sisi server pada tiap rute tertutup, penggunaan *prepared statements* (pencegahan SQL Injection), *output escaping* (pencegahan XSS), validasi unggah berkas (tipe file, batasan ukuran) |
-| **Kinerja** | Pencarian cepat dan respons tabel stabil untuk katalog ~250+ varian produk; paginasi SQL `LIMIT/OFFSET` untuk seluruh daftar utama; indeks FK/filter di `sql/05_add_indexes.sql`; pencarian `ILIKE` aman wildcard |
+| **Kinerja** | Pencarian cepat dan respons tabel stabil untuk katalog ~250+ varian produk; paginasi SQL `LIMIT/OFFSET` untuk seluruh daftar utama; indeks FK/filter di `sql/01_schema.sql`; pencarian `ILIKE` aman wildcard |
 | **Efisiensi Gambar** | Foto besar dikompresi di perangkat (HTML5 Canvas, maks 1000px, kualitas 85%, WebP) sebelum diunggah; *fallback* GD di server bila klien tidak mendukung; batas unggah 2 MB |
 | **Input & Navigasi Mobile** | Navigasi pagination/pencarian memakai AJAX *partial swap* + *auto-scroll* halus tanpa reload penuh; draft transaksi multi-item disimpan di `sessionStorage` agar isian tidak hilang saat berpindah halaman; target sentuh ≥44px |
 | **Keandalan** | Data tersimpan permanen di basis data (menghilangkan risiko kerusakan buku fisik); konsistensi nilai stok via *DB transactions* |

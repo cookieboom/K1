@@ -121,12 +121,9 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 │   ├── img/produk/           Berkas foto produk hasil unggahan (nama acak; isi folder diabaikan Git)
 │   └── component/*.svg       Koleksi aset ikon SVG
 ├── sql/
-│   ├── 01_schema.sql         Skema 5 tabel utama + indeks dasar + sequence nomor transaksi
-│   ├── 02_seed.sql           Data awal 2 akun default (membutuhkan modul pgcrypto)
-│   ├── 03_seed_demo.sql      Data contoh: 8 kategori, 8 produk, 3 pemasok (aman dijalankan berulang)
-│   ├── 04_add_email_users.sql  Migrasi kolom email + indeks unik untuk database lama
-│   ├── 04_mailer.sql         Skrip MySQL lama (tidak dipakai aplikasi PostgreSQL; jangan dijalankan)
-│   └── 05_add_indexes.sql    Indeks FK/filter untuk pagination & laporan
+│   ├── 01_schema.sql         Skema 5 tabel + kolom email + seluruh index + sequence nomor transaksi
+│   ├── 02_seed.sql           Ekstensi pgcrypto + 2 akun default (pemilik & penjaga)
+│   └── 03_seed_demo.sql      Data contoh: 8 kategori, 8 produk, 3 pemasok (aman dijalankan berulang)
 ├── tests/
 │   ├── opname_test.php       Cek integrasi catat_opname() (produk uji dibersihkan otomatis)
 │   └── otp_test.php          Cek logika OTP tanpa mengirim email
@@ -144,11 +141,9 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
    psql -d sembako_a1 -f sql/01_schema.sql
    psql -d sembako_a1 -f sql/02_seed.sql
    psql -d sembako_a1 -f sql/03_seed_demo.sql
-   psql -d sembako_a1 -f sql/04_add_email_users.sql
-   psql -d sembako_a1 -f sql/05_add_indexes.sql
    ```
 
-   Skema dan migrasi bersifat idempoten (`IF NOT EXISTS` / `ON CONFLICT`). `04_add_email_users.sql` wajib dijalankan sekali pada database lama agar kolom `email` (dipakai modul pengguna dan login lewat kode OTP) tersedia; database baru yang mengikuti urutan di atas juga mendapatkannya. `sql/04_mailer.sql` adalah skrip MySQL lama yang **tidak dipakai** aplikasi PostgreSQL ini — jangan dijalankan.
+   Skema dan seeder bersifat idempoten (`IF NOT EXISTS` / `ON CONFLICT`). `01_schema.sql` juga menambahkan kolom `email` dan seluruh index lewat `ALTER TABLE`/`CREATE INDEX IF NOT EXISTS`, jadi aman dijalankan ulang pada database lama.
 
    **Membersihkan/mengulang data dummy:** reset seluruh data contoh beserta nomor transaksi, lalu muat ulang seeder. Akun pengguna tidak ikut terhapus.
 
@@ -158,7 +153,7 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
    psql -d sembako_a1 -f sql/03_seed_demo.sql
    ```
 
-   Jika hanya riwayat transaksi yang ingin dikosongkan (master produk tetap), cukup jalankan `TRUNCATE mutasi_stok RESTART IDENTITY;` lalu reset ketiga *sequence* di atas. Setelah migrasi skema, jalankan ulang `sql/05_add_indexes.sql` untuk memastikan indeks FK/filter tersedia.
+   Jika hanya riwayat transaksi yang ingin dikosongkan (master produk tetap), cukup jalankan `TRUNCATE mutasi_stok RESTART IDENTITY;` lalu reset ketiga *sequence* di atas. Setelah mengubah skema, jalankan ulang `sql/01_schema.sql` untuk memastikan kolom dan index tersedia.
 
 2. **Hubungkan konfigurasi aplikasi** — sesuaikan berkas `includes/koneksi.php`:
 
@@ -228,7 +223,7 @@ Berkas `sql/01_schema.sql` mendefinisikan lima tabel utama:
 
 | Tabel | Deskripsi Penggunaan |
 |---|---|
-| `users` | Akun staf: peran `pemilik`/`penjaga`, sesi tugas `pagi`/`malam`, `is_aktif`, waktu `last_login`, `email` (migrasi `sql/04_add_email_users.sql`) |
+| `users` | Akun staf: peran `pemilik`/`penjaga`, sesi tugas `pagi`/`malam`, `is_aktif`, waktu `last_login`, `email` (kolom nullable di `sql/01_schema.sql`) |
 | `kategori` | Kategori kelompok barang (nama + deskripsi opsional) |
 | `pemasok` | Data mitra pemasok (nama kontak, nomor HP, alamat) — entitas data murni tanpa akses login |
 | `produk` | Master produk: kode unik, nama produk, satuan, harga beli/jual, `stok`, `stok_minimum`, nama berkas foto |
@@ -244,7 +239,7 @@ Prinsip integritas data yang wajib dijaga kode program:
 
 Harga beli dan jual difungsikan sebagai referensi informasi visual staf dan pembeli — sistem tidak mencatat nilai transaksi keuangan nominal.
 
-Indeks performa: `sql/01_schema.sql` memasang `idx_produk_nama`, `idx_mutasi_no_transaksi`, `idx_mutasi_tanggal`, dan `idx_mutasi_produk_tanggal`; `sql/05_add_indexes.sql` menambahkan `idx_produk_kategori`, `idx_mutasi_user`, `idx_mutasi_pemasok`, serta `idx_mutasi_jenis_tanggal` untuk filter laporan dan pagination. Semua daftar utama memakai `COUNT(*)` + `LIMIT/OFFSET` di `includes/query.php` (`ambil_halaman()`, `halaman_produk()`, `halaman_kategori()`), bukan memuat seluruh tabel ke browser.
+Indeks performa: `sql/01_schema.sql` memasang `idx_produk_nama`, `idx_produk_kategori`, `idx_mutasi_no_transaksi`, `idx_mutasi_tanggal`, `idx_mutasi_user`, `idx_mutasi_pemasok`, `idx_mutasi_jenis_tanggal`, `idx_mutasi_produk_tanggal`, serta `idx_users_email_unique` untuk filter laporan dan pagination. Semua daftar utama memakai `COUNT(*)` + `LIMIT/OFFSET` di `includes/query.php` (`ambil_halaman()`, `halaman_produk()`, `halaman_kategori()`), bukan memuat seluruh tabel ke browser.
 
 ## Mekanisme Kerja Autentikasi
 
@@ -264,7 +259,6 @@ Indeks performa: `sql/01_schema.sql` memasang `idx_produk_nama`, `idx_mutasi_no_
 | Sesi opname tanpa selisih tidak muncul di Riwayat | `admin/stock_opname.php`, `includes/mutasi.php` | Riwayat khusus penyesuaian; sesi yang seluruh stoknya sesuai tidak menulis mutasi. Tambahkan tabel header opname bila audit sesi hitung penuh dibutuhkan |
 | Kredensial koneksi DB tertulis langsung (*hardcoded*) | `includes/koneksi.php` | Relatif aman untuk keperluan repositori lokal tugas PBL, tetapi wajib dipindahkan ke berkas lingkungan (*env/config*) sebelum tahap rilis/hosting |
 | Diagram donat kondisi stok & indikator sesi jaga belum ada | `admin/index.php` | Dasbor sudah memuat tren batang 7 hari, terlaris, aktivitas, dan perlu restok; DASH-4/DASH-8 di PRD belum diimplementasikan |
-| `sql/04_mailer.sql` adalah skrip MySQL lama | `sql/04_mailer.sql` | Tidak direferensikan aplikasi PostgreSQL dan akan gagal bila dijalankan di `sembako_a1`; berkas dipertahankan hanya sebagai arsip |
 | Thumbnail kartu produk memakai `object-fit: cover` | `assets/css/style.css` (`.thumb img`) | CSS memotong sisi berlebih agar kartu rapi; pratinjau unggah `.drop img` dan modal `.modal--gambar img` memakai `contain` agar foto utuh. Samakan bila ingin thumbnail utuh tanpa terpotong |
 | Tata letak cetak masih minimal | `assets/css/style.css` (`@media print`) | Laporan tercetak sudah menyembunyikan sidebar/filter/tombol dan menampilkan semua baris, tetapi header kop surat, judul periode, dan ringkasan rekap belum ikut tercetak |
 | Rasio kontras warna di bawah standar WCAG AA | `--primary #8B7CF6` (teks putih rasio ≈3.0:1), `--muted #8E8E99` di atas putih ≈3.2:1 | Keterbacaan visual layar; lihat catatan `DESIGN.md` §7 |
@@ -275,7 +269,7 @@ Indeks performa: `sql/01_schema.sql` memasang `idx_produk_nama`, `idx_mutasi_no_
 
 Disusun secara urut; penyelesaian tiga poin teratas akan membuka jalan untuk pengerjaan modul lainnya.
 
-1. **✅ Integrasi Lapisan Basis Data — selesai** — `includes/query.php` menyediakan fungsi baca untuk produk, kategori, pemasok (+ pasokan & riwayat pemasok), pengguna, riwayat opname, mutasi terakhir, dasbor, serta rekap & riwayat laporan; array statis di `index.php` dan seluruh halaman `admin/*.php` sudah diganti query SQL. Indeks dasar ada di `sql/01_schema.sql`, indeks FK/filter di `sql/05_add_indexes.sql`, dan `sql/03_seed_demo.sql` mengisi data contoh.
+1. **✅ Integrasi Lapisan Basis Data — selesai** — `includes/query.php` menyediakan fungsi baca untuk produk, kategori, pemasok (+ pasokan & riwayat pemasok), pengguna, riwayat opname, mutasi terakhir, dasbor, serta rekap & riwayat laporan; array statis di `index.php` dan seluruh halaman `admin/*.php` sudah diganti query SQL. Indeks dasar dan indeks FK/filter ada di `sql/01_schema.sql`, dan `sql/03_seed_demo.sql` mengisi data contoh.
 2. **✅ Penerapan Hak Akses (Otorisasi) — selesai** — `includes/auth.php` aktif di seluruh 12 halaman `admin/*.php`, `wajib_peran('pemilik')` dipasang di 9 halaman khusus pemilik (dasbor, produk, produk_tambah, kategori, stock_opname, pemasok, pemasok_tambah, laporan, pengguna), menu sidebar mengikuti peran (8 item vs 3 item), dan penjaga kini beranda di `admin/cek_harga.php`. Handler unduh CSV juga dijaga `wajib_peran('pemilik')` sebelum mengirim header berkas.
 3. **✅ Pemroses Simpan Transaksi (POST) — selesai** — `includes/mutasi.php::catat_transaksi()` menjalankan satu *DB transaction*: kunci baris produk (`FOR UPDATE`), pembaruan stok, dan `INSERT` `mutasi_stok` per produk; nomor `BM-/BK-` dari *sequence* PostgreSQL (`bm_seq`, `bk_seq`), validasi server mencakup tanggal, pemasok, sesi, kuantitas > 0, serta `keluar ≤ stok`. Pesan sukses/gagal lewat *flash* (`.alert--ok` / `.alert`).
 4. **✅ Halaman Cek Harga — selesai** — `admin/cek_harga.php` memuat pencarian SQL (`?q=`), *chip* kategori (`?kategori=`), paginasi 5 baris, kartu harga jual + status + `<progress>` stok (skala 3× minimum), jumlah hasil, keadaan kosong, dan tombol pintas ke Barang Keluar. Pencarian/paginasi berjalan lewat AJAX partial swap; tanpa JavaScript tetap berfungsi sebagai GET biasa.
@@ -299,7 +293,7 @@ Telah diuji dan diverifikasi langsung pada basis data lokal `sembako_a1` (menggu
 - [x] Opsi "Ingat saya" tercentang → menghasilkan cookie berumur `Max-Age=2592000`; tanpa centang → cookie sesi biasa
 - [x] Aksi logout → sesi dihapus total dan browser dialihkan kembali ke formulir login
 - [x] Pengiriman POST ke `proses_login.php` tanpa menyertakan token CSRF → otomatis ditolak dengan galat status 403
-- [x] `sql/01_schema.sql` + `sql/03_seed_demo.sql` + `sql/05_add_indexes.sql` dijalankan ulang → 8 kategori, 8 produk, 3 pemasok, indeks dasar + 4 indeks filter baru
+- [x] `sql/01_schema.sql` + `sql/03_seed_demo.sql` dijalankan ulang → 8 kategori, 8 produk, 3 pemasok, kolom email, dan seluruh indeks (dasar + filter) tersedia
 - [x] Kelima halaman data (`index.php`, `admin/produk.php`, `admin/kategori.php`, `admin/barang_masuk.php`, `admin/barang_keluar.php`) merespons 200 tanpa `Fatal error`/`Warning` dan menampilkan data dari DB
 - [x] `admin/produk.php` menampilkan "Menampilkan 1–5 dari 8 produk"; `?hal=2` bergeser ke baris berikutnya; `?q=indomie` menyaring satu produk
 - [x] `admin/kategori.php` menampilkan "8 kategori · 8 produk" (jumlah produk sama dengan `SELECT count(*) FROM produk`)
