@@ -406,18 +406,111 @@ if (dialogReset) {
     dialogReset.querySelector('[data-reset-kembali]').addEventListener('click', () => langkahKode(false));
 }
 
+// Foto produk: perkecil di perangkat sebelum diunggah supaya foto kamera HP
+// (3-8 MB) tetap lolos batas 2 MB dan hemat kuota. Foto yang sudah kecil
+// (<=1000px dan <=200 KB) dibiarkan apa adanya tanpa kompresi ulang.
+const SISI_MAKS = 1000;
+const AMBANG_KECIL = 200 * 1024;
+const BATAS_UNGGAH = 2 * 1024 * 1024;
+
+const muatGambar = (url) => new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('gambar tidak terbaca'));
+    img.src = url;
+});
+
+const keBlob = (kanvas, jenis) => new Promise((resolve) => kanvas.toBlob(resolve, jenis, 0.85));
+
+async function perkecilFoto(file) {
+    const url = URL.createObjectURL(file);
+    try {
+        const img = await muatGambar(url);
+        const lebar = img.naturalWidth;
+        const tinggi = img.naturalHeight;
+        if (lebar <= SISI_MAKS && tinggi <= SISI_MAKS && file.size <= AMBANG_KECIL) return file;
+
+        const skala = Math.min(1, SISI_MAKS / Math.max(lebar, tinggi));
+        const kanvas = document.createElement('canvas');
+        kanvas.width = Math.round(lebar * skala);
+        kanvas.height = Math.round(tinggi * skala);
+        kanvas.getContext('2d').drawImage(img, 0, 0, kanvas.width, kanvas.height);
+
+        const blob = (await keBlob(kanvas, 'image/webp')) || (await keBlob(kanvas, 'image/jpeg'));
+        if (!blob) return file;
+        const ekstensi = { 'image/webp': '.webp', 'image/png': '.png' }[blob.type] ?? '.jpg';
+        return new File([blob], file.name.replace(/\.[^.]+$/, '') + ekstensi, { type: blob.type });
+    } finally {
+        URL.revokeObjectURL(url);
+    }
+}
+
 document.querySelectorAll('.drop input[type="file"]').forEach((input) => {
-    input.addEventListener('change', () => {
-        const drop = input.closest('.drop');
-        const img = drop.querySelector('[data-preview]');
-        const file = input.files[0];
-        const terlaluBesar = file && file.size > 2 * 1024 * 1024;
-        if (terlaluBesar) input.value = '';
-        img.hidden = !file || terlaluBesar;
-        if (!img.hidden) img.src = URL.createObjectURL(file);
+    const drop = input.closest('.drop');
+    const img = drop.querySelector('[data-preview]');
+    const info = drop.querySelector('[data-info-file]');
+    let versi = 0;
+    let menunggu = false;
+    let proses = Promise.resolve();
+
+    const tampil = (file) => {
+        if (img.dataset.url) URL.revokeObjectURL(img.dataset.url);
+        if (file) {
+            img.dataset.url = URL.createObjectURL(file);
+            img.src = img.dataset.url;
+        }
+        img.hidden = !file;
         drop.querySelector('[data-ikon-unggah]').hidden = !img.hidden;
-        drop.querySelector('[data-info-file]').textContent = !file ? 'Klik untuk memilih foto'
-            : terlaluBesar ? 'Ukuran foto lebih dari 2 MB, pilih foto lain.' : file.name;
+        info.textContent = file ? file.name : 'Klik untuk memilih foto';
+    };
+
+    input.addEventListener('change', () => {
+        const asli = input.files[0];
+        if (!asli) {
+            tampil(null);
+            return;
+        }
+        const v = ++versi;
+        menunggu = true;
+        info.textContent = 'Menyiapkan foto...';
+        proses = perkecilFoto(asli).then((hasil) => {
+            if (v !== versi) return;
+            if (hasil !== asli) {
+                try {
+                    const data = new DataTransfer();
+                    data.items.add(hasil);
+                    input.files = data.files;
+                } catch {
+                    // Peramban lama: biarkan berkas asli, server yang mengompres.
+                }
+            }
+            const file = input.files[0];
+            // Batas 2 MB diperiksa setelah resize, bukan saat memilih berkas.
+            if (file.size > BATAS_UNGGAH) {
+                input.value = '';
+                tampil(null);
+                info.textContent = 'Foto masih lebih dari 2 MB, pilih foto lain.';
+                return;
+            }
+            tampil(file);
+            info.textContent = file.name + ' · ' + Math.round(file.size / 1024) + ' KB';
+        }).catch(() => {
+            if (v !== versi) return;
+            input.value = '';
+            tampil(null);
+            info.textContent = 'Foto tidak dapat dibaca, pilih foto lain.';
+        }).finally(() => {
+            if (v === versi) menunggu = false;
+        });
+    });
+
+    // Klik Simpan saat resize belum selesai: tunda kirim sampai selesai.
+    input.form?.addEventListener('submit', (e) => {
+        if (!menunggu) return;
+        e.preventDefault();
+        proses.then(() => {
+            if (input.files[0] && input.files[0].size <= BATAS_UNGGAH) input.form.submit();
+        });
     });
 });
 

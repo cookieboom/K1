@@ -19,6 +19,51 @@ function kode_produk_berikut(): string
     return sprintf('PRD-%03d', $urut);
 }
 
+// Cadangan server: perkecil foto besar yang lolos tanpa kompresi dari client.
+// Mengembalikan nama berkas hasil kompresi, atau null kalau GD tidak tersedia/gagal.
+function kompres_gambar(string $tmp, string $folder, int $lebar, int $tinggi, string $mime): ?string
+{
+    if (!extension_loaded('gd')) {
+        return null;
+    }
+    $muat = ['image/jpeg' => 'imagecreatefromjpeg', 'image/png' => 'imagecreatefrompng', 'image/webp' => 'imagecreatefromwebp'][$mime] ?? null;
+    if ($muat === null || !function_exists($muat)) {
+        return null;
+    }
+    $sumber = @$muat($tmp);
+    if (!$sumber) {
+        return null;
+    }
+
+    $skala = min(1, 1000 / max($lebar, $tinggi));
+    $w = max(1, (int) round($lebar * $skala));
+    $h = max(1, (int) round($tinggi * $skala));
+    $hasil = imagecreatetruecolor($w, $h);
+    imagealphablending($hasil, false);
+    imagesavealpha($hasil, true);
+    imagefill($hasil, 0, 0, imagecolorallocatealpha($hasil, 255, 255, 255, 127));
+    imagecopyresampled($hasil, $sumber, 0, 0, 0, 0, $w, $h, $lebar, $tinggi);
+    imagedestroy($sumber);
+
+    // WebP menjaga transparansi sekaligus jauh lebih kecil dari PNG.
+    $webp = function_exists('imagewebp');
+    $ekstensi = $webp ? 'webp' : ($mime === 'image/png' ? 'png' : 'jpg');
+    $nama = bin2hex(random_bytes(8)) . '.' . $ekstensi;
+    $tujuan = $folder . '/' . $nama;
+    $ok = match ($ekstensi) {
+        'webp' => imagewebp($hasil, $tujuan, 85),
+        'png' => imagepng($hasil, $tujuan, 8),
+        default => imagejpeg($hasil, $tujuan, 85),
+    };
+    imagedestroy($hasil);
+    if (!$ok) {
+        @unlink($tujuan);
+        return null;
+    }
+
+    return $nama;
+}
+
 // Validasi + simpan berkas foto; mengembalikan nama berkas atau null.
 // Ekstensi ditentukan dari isi gambar, bukan dari nama kiriman pengguna.
 function simpan_foto(array $berkas): ?string
@@ -38,14 +83,23 @@ function simpan_foto(array $berkas): ?string
     }
 
     $info = @getimagesize($berkas['tmp_name']);
-    $ekstensi = ['image/jpeg' => 'jpg', 'image/png' => 'png'][$info['mime'] ?? ''] ?? null;
+    $ekstensi = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'][$info['mime'] ?? ''] ?? null;
     if ($ekstensi === null) {
-        throw new RuntimeException('Foto harus berformat JPG atau PNG.');
+        throw new RuntimeException('Foto harus berformat JPG, PNG, atau WEBP.');
     }
 
     $folder = __DIR__ . '/../assets/img/produk';
     if (!is_dir($folder) && !mkdir($folder, 0775, true) && !is_dir($folder)) {
         throw new RuntimeException('Folder foto tidak dapat dibuat.');
+    }
+
+    // Sama dengan aturan client: >1000px atau >200 KB dikompres ulang.
+    if ($info[0] > 1000 || $info[1] > 1000 || ($berkas['size'] ?? 0) > 200 * 1024) {
+        $nama = kompres_gambar($berkas['tmp_name'], $folder, $info[0], $info[1], $info['mime']);
+        if ($nama !== null) {
+            return $nama;
+        }
+        // GD tidak tersedia: simpan apa adanya.
     }
 
     $nama = bin2hex(random_bytes(8)) . '.' . $ekstensi;
@@ -272,12 +326,13 @@ include __DIR__ . '/../includes/header_admin.php';
                     <label class="tile drop center">
                         <img alt="Preview foto produk"<?php echo $ada_foto_lama ? ' src="' . e($base . 'assets/img/produk/' . $foto_lama) . '"' : ' hidden'; ?> data-preview>
                         <span class="text-primary" data-ikon-unggah<?php echo $ada_foto_lama ? ' hidden' : ''; ?>><?php echo ikon('upload', 24); ?></span>
-                        <span data-info-file><?php echo $ada_foto_lama ? 'Foto saat ini · pilih berkas untuk mengganti' : 'Klik untuk memilih foto<br><span class="muted small">JPG atau PNG, maks. 2 MB</span>'; ?></span>
-                        <input type="file" name="foto" accept="image/jpeg,image/png">
+                        <span data-info-file><?php echo $ada_foto_lama ? 'Foto saat ini · pilih berkas untuk mengganti' : 'Klik untuk memilih foto<br><span class="muted small">JPG, PNG, atau WEBP · foto besar otomatis diperkecil</span>'; ?></span>
+                        <input type="file" name="foto" accept="image/jpeg,image/png,image/webp">
                     </label>
                     <ul class="muted small">
                         <li>• Gunakan foto kemasan asli dengan latar polos.</li>
                         <li>• Rasio 1:1 agar rapi di kartu katalog.</li>
+                        <li>• Maks. 2 MB setelah diperkecil otomatis.</li>
                     </ul>
                 </section>
                 </div>
