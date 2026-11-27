@@ -3,6 +3,24 @@ require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/csrf.php';
 require_once __DIR__ . '/../includes/query.php';
 wajib_peran('pemilik');
+
+// Hapus pemasok: POST + CSRF, diproses sebelum header dikirim agar bisa
+// redirect PRG. Validasi (ada/tidak, riwayat pasokan) ada di hapus_pemasok().
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    csrf_verify();
+
+    $id_hapus = (int) ($_POST['hapus'] ?? 0);
+    [$berhasil, $pesan] = hapus_pemasok($id_hapus);
+
+    $_SESSION['flash'] = $pesan;
+    if ($berhasil) {
+        $_SESSION['flash_ok'] = true;
+    }
+
+    header('Location: pemasok.php');
+    exit;
+}
+
 $page_title = 'Pemasok';
 include __DIR__ . '/../includes/header_admin.php';
 

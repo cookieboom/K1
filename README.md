@@ -41,7 +41,7 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 | Barang Masuk / Keluar | ✅ Tersimpan ke DB + paginasi SQL 5 baris + draft `sessionStorage`; satu transaksi per formulir, stok diperbarui, `mutasi_stok` tercatat, nomor `BM-/BK-` dari *sequence* PostgreSQL. Barang masuk menerima tanggal kedaluwarsa per baris (batch berbeda tanggal = baris mutasi terpisah); barang keluar dan opname minus memotong `sisa_batch` secara FEFO. Ringkasan produk/unit di halaman Barang Masuk (IN-4) belum dirender |
 | Dasbor (`admin/index.php`) | ✅ Kartu masuk/keluar hari ini + pembanding kemarin, nilai persediaan, kerugian bulan ini, tren 7 hari, terlaris, aktivitas terbaru, panel perlu restok, dan panel "Perlu perhatian kedaluwarsa" (badge Expired/Hampir Expired + sisa unit batch); diagram donat & indikator sesi jaga belum |
 | Stock Opname (`admin/stock_opname.php`) | ✅ Lembar hitung fisik, ringkasan status, paginasi SQL 10 baris + draft `sessionStorage` lintas halaman, penyesuaian `SO-####`, riwayat per nomor, indikator `N unit expired` pada produk yang masih menyimpan batch kedaluwarsa |
-| Pemasok (`admin/pemasok.php`, `admin/pemasok_tambah.php`) | ✅ Grid kartu + panel detail (kontak, pasokan bulan ini, riwayat nomor BM) + tambah/ubah; cari client-side |
+| Pemasok (`admin/pemasok.php`, `admin/pemasok_tambah.php`) | ✅ Grid kartu + panel detail (kontak, pasokan bulan ini, riwayat nomor BM) + tambah/ubah; cari client-side; hapus POST + CSRF (pemasok tanpa riwayat pasokan terhapus, yang ber-riwayat ditolak) |
 | Laporan (`admin/laporan.php`) | ✅ Filter periode/jenis/kategori/pencatat, kartu rekap, riwayat mutasi dengan paginasi SQL 7 baris (`?hal=`), unduh CSV (BOM UTF-8), cetak semua baris (`?semua=1`) |
 | Pengguna (`admin/pengguna.php`) | ✅ Tab peran, tambah penjaga, ubah profil, atur ulang sandi, sakelar aktif/nonaktif (dilarang menonaktifkan akun sendiri) |
 | Cek Harga (halaman utama penjaga) | ✅ Pencarian SQL + *chip* kategori, paginasi SQL 5 baris, kartu harga/stok/status, batang stok, tombol pintas Barang Keluar |
@@ -127,6 +127,7 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 ├── tests/
 │   ├── opname_test.php       Cek integrasi catat_opname() (produk uji dibersihkan otomatis)
 │   ├── expired_fefo_test.php Cek integrasi batch kedaluwarsa: 2 batch, pemotongan FEFO, pantauan expired
+│   ├── pemasok_hapus_test.php Cek hapus_pemasok(): tanpa riwayat terhapus, ber-riwayat ditolak
 │   └── otp_test.php          Cek logika OTP tanpa mengirim email
 └── docs/                     Dokumen acuan proposal & UI/UX PDF
 ```
@@ -209,7 +210,7 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 | `admin/barang_keluar.php` | Pemilik, Penjaga | Data dari DB + paginasi 5 baris + draft; POST menyimpan stok & nomor `BK-####`, ditolak bila melebihi stok |
 | `admin/cek_harga.php` | Pemilik, Penjaga | Beranda penjaga: cari/filter produk, paginasi 5 baris, kartu harga + stok + status |
 | `admin/stock_opname.php` | Pemilik | Lembar hitung fisik, filter kategori + paginasi 10 baris, simpan penyesuaian `SO-####`, riwayat grup per nomor |
-| `admin/pemasok.php` | Pemilik | Grid kartu + cari + panel detail (`?id=`) berisi pasokan bulan ini & riwayat BM |
+| `admin/pemasok.php` | Pemilik | Grid kartu + cari + panel detail (`?id=`) berisi pasokan bulan ini & riwayat BM; hapus via POST + CSRF (ditolak bila ber-riwayat pasokan) |
 | `admin/pemasok_tambah.php` | Pemilik | Tambah pemasok; `?id=<id>` untuk ubah |
 | `admin/laporan.php` | Pemilik | Filter `periode`/`dari`/`sampai`/`jenis`/`kategori`/`pencatat`, rekap, riwayat paginasi 7 baris (`?hal=`), `?semua=1` cetak, `?unduh=csv` |
 | `admin/pengguna.php` | Pemilik | Tab peran, tambah/ubah (`?tambah=`, `?ubah=`), atur ulang sandi (`?reset=`), sakelar aktif |
@@ -323,8 +324,9 @@ Telah diuji dan diverifikasi langsung pada basis data lokal `sembako_a1` (menggu
 - [x] Logika `app.js` diuji dengan Edge headless: status `Sesuai`/`Selisih`/`Belum`, selisih bertanda, `required` pada catatan selisih, dan ringkasan mengikuti hasil filter server
 - [x] `php tests/opname_test.php` → `OK: stock opname`; produk uji dihapus, mutasi uji bersih, `so_seq` kembali `1, false`
 - [x] `php tests/expired_fefo_test.php` → `OK: batch expired FEFO`; dua batch beda tanggal, pemotongan FEFO, dan pantauan expired terverifikasi, data uji dibersihkan
+- [x] `php tests/pemasok_hapus_test.php` → `OK: hapus pemasok`; pemasok tanpa riwayat terhapus, pemasok ber-riwayat mutasi ditolak dengan pesan ramah, data uji dibersihkan
 - [x] Seed `BM-SEED`: 4 batch contoh tersisip untuk 4 produk pertama Stock Opname; Dasbor menampilkan badge Expired/Hampir Expired dan Stock Opname menampilkan indikator unit expired
-- [x] `php -l` bersih untuk `includes/mutasi.php`, `includes/query.php`, `admin/index.php`, `admin/stock_opname.php`, dan `tests/expired_fefo_test.php`
+- [x] `php -l` bersih untuk `includes/mutasi.php`, `includes/query.php`, `admin/index.php`, `admin/stock_opname.php`, `admin/pemasok.php`, `tests/expired_fefo_test.php`, dan `tests/pemasok_hapus_test.php`
 - [x] Cek Harga: 8 kartu tampil untuk kedua peran; `?q=indomie` → 1 kartu/"1 hasil"; `?kategori=2` → hanya Minyak, chip aktif + `aria-current`; kombinasi `q`+`kategori` bekerja
 - [x] Cek Harga: kata kunci tanpa hasil → 0 kartu, "0 hasil", pesan kosong tampil; `?q=<script>` ter-*escape* (tidak ada HTML mentah)
 - [x] Cek Harga: status/minimum benar (Bimoli 2/min 12 → Menipis + `text-warning`, `progress max=36 value=2`; Beras → Tersedia + `text-primary`); tidak ada atribut `style=` (CSP)

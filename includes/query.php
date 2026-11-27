@@ -230,6 +230,39 @@ function ubah_pemasok(int $id_pemasok, string $nama, ?string $kontak, ?string $t
     return $stmt->execute([$nama, $kontak, $telp, $alamat, $id_pemasok]);
 }
 
+// Hapus pemasok hanya bila belum punya riwayat pasokan. FK mutasi_stok.id_pemasok
+// adalah ON DELETE SET NULL, jadi riwayat harus dicek manual agar jejak
+// pemasok tidak hilang dari laporan.
+// @return array{0: bool, 1: string} [berhasil, pesan flash]
+function hapus_pemasok(int $id): array
+{
+    global $pdo;
+
+    $stmt = $pdo->prepare('SELECT nama_pemasok FROM pemasok WHERE id_pemasok = ?');
+    $stmt->execute([$id]);
+    $nama = $stmt->fetchColumn();
+    if ($nama === false) {
+        return [false, 'Pemasok tidak ditemukan.'];
+    }
+
+    $stmt = $pdo->prepare('SELECT 1 FROM mutasi_stok WHERE id_pemasok = ? LIMIT 1');
+    $stmt->execute([$id]);
+    if ($stmt->fetchColumn()) {
+        return [false, 'Pemasok ' . $nama . ' tidak bisa dihapus karena memiliki riwayat pasokan.'];
+    }
+
+    try {
+        $pdo->prepare('DELETE FROM pemasok WHERE id_pemasok = ?')->execute([$id]);
+        return [true, 'Pemasok ' . $nama . ' dihapus.'];
+    } catch (PDOException $e) {
+        // 23503 = foreign key: masih dirujuk data lain. Jangan bocorkan SQLSTATE.
+        error_log('Gagal menghapus pemasok: ' . $e->getMessage());
+        return [false, $e->getCode() === '23503'
+            ? 'Pemasok tidak bisa dihapus karena masih terkait data lain.'
+            : 'Pemasok gagal dihapus. Coba lagi.'];
+    }
+}
+
 function ambil_pengguna(): array
 {
     global $pdo;

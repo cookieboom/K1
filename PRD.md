@@ -83,7 +83,7 @@ Tingkat Prioritas: **P0** = Wajib Ada (*Must have*), **P1** = Sebaiknya Ada (*Sh
 | 5.2 Dasbor | ⚠️ Sebagian | Kartu harian, nilai persediaan, kerugian, tren 7 hari, terlaris, aktivitas, perlu restok, dan panel "Perlu perhatian kedaluwarsa" aktif; DASH-4 (donat) & DASH-8 (sesi jaga) belum |
 | 5.3 Produk | ✅ Selesai | Paginasi SQL 5 baris, ekspor CSV; stok awal dibuat 0, bukan input |
 | 5.4 Kategori | ✅ Selesai | Paginasi SQL 5 baris, FK `RESTRICT` |
-| 5.5 Pemasok | ⚠️ Sebagian | Grid/detail/tambah/ubah aktif; hapus pemasok (SUP-4) dan pintasan SUP-5 belum ada |
+| 5.5 Pemasok | ✅ Selesai | Grid/detail/tambah/ubah; hapus POST + CSRF (tanpa riwayat pasokan terhapus, ber-riwayat ditolak); pintasan "Catat Masuk" ada di panel detail |
 | 5.6 Barang Masuk | ⚠️ Sebagian | Paginasi SQL 5 baris + draft `sessionStorage`; tanggal kedaluwarsa per batch tersimpan dan ikut draft; ringkasan produk/unit (IN-4) belum dirender |
 | 5.7 Barang Keluar | ✅ Selesai | Paginasi SQL 5 baris + draft `sessionStorage`; pengurangan stok memotong batch secara FEFO |
 | 5.8 Stock Opname | ✅ Selesai | Paginasi 10 baris; filter/pencarian lewat GET; indikator batch expired aktif dan opname minus memotong batch FEFO |
@@ -150,7 +150,7 @@ Data awal kategori dari desain: Beras & Tepung, Minyak, Mi Instan, Minuman, Bumb
 | SUP-1 | Tampilan *grid card* pemasok: nama, kontak personel, nomor telepon, jenis kategori pasokan, tanggal kirim terakhir, jumlah transaksi bulan ini; fitur pencarian | P0 |
 | SUP-2 | Panel detail: nama kontak, telepon, alamat, pasokan produk bulan ini, riwayat pasokan (nomor BM, tanggal, ragam produk, total unit) | P0 |
 | SUP-3 | Tambah / ubah data pemasok (nama badan/toko, nama kontak, no. telepon, alamat) | P0 |
-| SUP-4 | Pemasok yang memiliki riwayat transaksi barang masuk tidak dapat dihapus | P0 |
+| SUP-4 | Hapus pemasok lewat tombol di panel detail (POST + CSRF + konfirmasi); ditolak di server dengan pesan ramah bila pemasok masih memiliki riwayat transaksi barang masuk, karena `mutasi_stok.id_pemasok` ber-FK `ON DELETE SET NULL` dan penghapusan akan menghapus jejak pasokan | P0 |
 | SUP-5 | Pintasan "Catat Masuk" langsung dari panel detail pemasok | P1 |
 
 ### 5.6 Barang Masuk (Admin, Penjaga)
