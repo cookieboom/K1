@@ -4,19 +4,19 @@
 :root {
     --font: 'Plus Jakarta Sans', sans-serif;
     --text: #17171C;
-    --muted: #8E8E99;
+    --muted: #6B6B76;
     --bg: #E4E2EF;
     --surface: #FFFFFF;
     --soft: #F5F5F8;
     --soft-hover: #EBEBF0;
     --dark: #1D1D23;
     --dark-hover: #34343D;
-    --primary: #8B7CF6;
-    --primary-hover: #6F5EF0;
+    --primary: #6550E3;
+    --primary-hover: #5440CC;
     --gradient: linear-gradient(135deg, #A99CFA 0%, #6B59EE 100%);
-    --success: #1E8A4C;
+    --success: #17703D;
     --success-bg: #E5F6EC;
-    --warning: #C27400;
+    --warning: #9A5C00;
     --warning-bg: #FFF2DE;
     --danger: #D0383B;
     --danger-bg: #FDE9E9;
@@ -182,6 +182,10 @@ svg {
 .card--dark {
     color: #FFFFFF;
     background: var(--dark);
+}
+
+.card--dark .muted {
+    color: #B5B5BF;
 }
 
 .card--soft {
@@ -901,7 +905,7 @@ main footer.row > .row:last-child {
 }
 
 .nonaktif .avatar {
-    background: var(--soft-hover);
+    background: var(--soft);
 }
 
 /* Halaman Pemasok */
