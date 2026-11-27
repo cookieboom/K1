@@ -319,8 +319,8 @@ svg {
 }
 
 input[type="checkbox"] {
-    width: 18px;
-    height: 18px;
+    width: 24px;
+    height: 24px;
     accent-color: var(--primary);
 }
 
@@ -492,6 +492,19 @@ button.thumb {
     margin-left: auto;
 }
 
+/* Target sentuh minimal 24×24px (WCAG 2.5.8) untuk tautan/tombol teks kecil */
+.logout,
+.link,
+a.small,
+p.small > a,
+.kartu-tautan h4 a,
+.opname-buka {
+    display: inline-flex;
+    align-items: center;
+    min-width: 24px;
+    min-height: 24px;
+}
+
 /* ===== Komponen admin ===== */
 .push {
     margin-top: auto;
@@ -610,6 +623,7 @@ select.status {
 
 .stepper input {
     width: 36px;
+    height: 24px;
     font-weight: 600;
     text-align: center;
     background: none;
@@ -867,8 +881,8 @@ main footer.row > .row:last-child {
 }
 
 .switch {
-    width: 36px;
-    height: 20px;
+    width: 44px;
+    height: 24px;
     padding: 2px;
     background: var(--soft-hover);
     border: none;
@@ -879,8 +893,8 @@ main footer.row > .row:last-child {
 .switch::after {
     content: "";
     display: block;
-    width: 16px;
-    height: 16px;
+    width: 20px;
+    height: 20px;
     background: #FFFFFF;
     border-radius: 50%;
     transition: transform 0.15s;
@@ -891,7 +905,7 @@ main footer.row > .row:last-child {
 }
 
 .switch[aria-pressed="true"]::after {
-    transform: translateX(16px);
+    transform: translateX(20px);
 }
 
 .switch:disabled {
@@ -1036,7 +1050,7 @@ main .card--ringkas {
 
 .card--ringkas .chip {
     padding: 2px 8px;
-    font-size: 11px;
+    font-size: 12px;
     white-space: nowrap;
 }
 
