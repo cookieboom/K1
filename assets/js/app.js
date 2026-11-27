@@ -27,6 +27,7 @@ const isiDraf = (form, tr) => form.dataset.draft === 'opname'
     : {
         jumlah: tr.querySelector('input[name="jumlah[]"]')?.value ?? '0',
         alasan: tr.querySelector('select[name="alasan[]"]')?.value ?? '',
+        kedaluwarsa: tr.querySelector('input[name="kedaluwarsa[]"]')?.value ?? '',
     };
 const drafBerisi = (d, opname) => opname
     ? d.stok_fisik !== '' || String(d.keterangan).trim() !== ''
@@ -63,6 +64,8 @@ function pulihkanDraf(form) {
             const alasan = tr.querySelector('select[name="alasan[]"]');
             if (jumlah) jumlah.value = d.jumlah ?? '0';
             if (alasan && d.alasan) alasan.value = d.alasan;
+            const kedaluwarsa = tr.querySelector('input[name="kedaluwarsa[]"]');
+            if (kedaluwarsa) kedaluwarsa.value = d.kedaluwarsa ?? '';
         }
     });
     simpanDraf(kunci, data);
@@ -96,6 +99,7 @@ function kirimDraf(form) {
             tambah('id_produk[]', id);
             tambah('jumlah[]', d.jumlah ?? '0');
             if (d.alasan) tambah('alasan[]', d.alasan);
+            if (form.dataset.draft === 'masuk') tambah('kedaluwarsa[]', d.kedaluwarsa ?? '');
         }
     });
     if (wadah.childElementCount) form.append(wadah);

@@ -87,7 +87,7 @@ $pemasok = ambil_pemasok();
                     <div class="scroll">
                     <table class="table" data-mutasi="masuk">
                         <thead>
-                            <tr><th>No</th><th>Produk</th><th>Stok saat ini</th><th>Jumlah masuk</th><th>Stok baru</th><th></th></tr>
+                            <tr><th>No</th><th>Produk</th><th>Stok saat ini</th><th>Jumlah masuk</th><th>Kedaluwarsa <span class="muted small">(opsional)</span></th><th>Stok baru</th><th></th></tr>
                         </thead>
                         <tbody>
                             <?php foreach ($barang as $i => $p): ?>
@@ -111,6 +111,7 @@ $pemasok = ambil_pemasok();
                                             <button class="btn btn--icon btn--primary" type="button" data-step="+" aria-label="Tambah">+</button>
                                         </div>
                                     </td>
+                                    <td><span class="input"><input type="date" name="kedaluwarsa[]" min="<?php echo date('Y-m-d'); ?>" aria-label="Tanggal kedaluwarsa (opsional)"></span></td>
                                     <td><strong data-hasil><?php echo (int) $p['stok']; ?></strong> <span class="text-primary small" data-selisih>+0</span></td>
                                 </tr>
                             <?php endforeach; ?>
