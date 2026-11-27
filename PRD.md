@@ -277,7 +277,7 @@ Catatan teknis implementasi:
 |---|---|
 | **Platform** | Aplikasi web responsif; wajib kompatibel di browser ponsel Android dan layar laptop |
 | **Teknologi** | PHP Native, PostgreSQL, Front-End HTML/CSS |
-| **Keamanan** | Hashing kata sandi, autentikasi berbasis sesi aman, validasi hak akses sisi server pada tiap rute tertutup, penggunaan *prepared statements* (pencegahan SQL Injection), *output escaping* (pencegahan XSS), validasi unggah berkas (tipe file, batasan ukuran) |
+| **Keamanan** | Hashing kata sandi, autentikasi berbasis sesi aman, pemeriksaan ulang status akun (`is_aktif`) pada setiap request, validasi hak akses sisi server pada tiap rute tertutup, penggunaan *prepared statements* (pencegahan SQL Injection), *output escaping* (pencegahan XSS), validasi unggah berkas (tipe file, batasan ukuran) |
 | **Kinerja** | Pencarian cepat dan respons tabel stabil untuk katalog ~250+ varian produk; paginasi SQL `LIMIT/OFFSET` untuk seluruh daftar utama; indeks FK/filter di `sql/01_schema.sql`; pencarian `ILIKE` aman wildcard |
 | **Efisiensi Gambar** | Foto besar dikompresi di perangkat (HTML5 Canvas, maks 1000px, kualitas 85%, WebP) sebelum diunggah; *fallback* GD di server bila klien tidak mendukung; batas unggah 2 MB |
 | **Input & Navigasi Mobile** | Navigasi pagination/pencarian memakai AJAX *partial swap* + *auto-scroll* halus tanpa reload penuh; draft transaksi multi-item disimpan di `sessionStorage` agar isian tidak hilang saat berpindah halaman; target sentuh ≥44px |
@@ -286,14 +286,16 @@ Catatan teknis implementasi:
 | **Ketersediaan** | Sistem dapat diakses daring tanpa kendala setiap saat, termasuk pada jeda pergantian sesi toko di siang hari |
 | **Lokalisasi** | Antarmuka berbahasa Indonesia; format mata uang `Rp72.000`; format tanggal lokal seperti "Senin, 13 Okt 2026" |
 
-### 8.1 Validasi Input & Penanganan Galat Basis Data
+### 8.1 Validasi Input, Keamanan Sesi & Penanganan Galat
 
-Menutup temuan audit `BM-05` dan `PRD-14`:
+Menutup temuan audit `BM-05`, `PRD-14`, dan `USR-07`:
 
 - **Tanggal kalender wajib valid di server.** Seluruh transaksi mutasi — Barang Masuk, Barang Keluar, dan Stock Opname — memvalidasi tanggal dengan `DateTime::createFromFormat('!Y-m-d', $tanggal)` + pembandingan `$dt->format('Y-m-d') === $tanggal` sebelum query dijalankan; `includes/mutasi.php::catat_transaksi()` mengulang validasi ini sebagai lapisan pertahanan kedua. Tanggal mustahil seperti `2026-13-45` atau `2026-02-30` ditolak dengan pesan "Tanggal tidak valid." dan tidak pernah sampai ke PostgreSQL sebagai `SQLSTATE[22008]`.
 - **Nilai integer dibatasi sesuai tipe kolom.** Input `stok_minimum` pada form tambah/ubah produk hanya menerima rentang `0`–`2.147.483.647` (`FILTER_VALIDATE_INT` dengan `min_range`/`max_range`). Nilai `99999999999` ditolak sebagai kesalahan validasi sebelum `INSERT`/`UPDATE`, bukan `SQLSTATE[22003]`.
 - **Detail `PDOException` tidak ditampilkan ke pengguna.** Handler admin dan `includes/mutasi.php` memakai pola `$e instanceof RuntimeException && !$e instanceof PDOException`; pesan `SQLSTATE` lengkap hanya ditulis ke `error_log()` server, sedangkan antarmuka menampilkan pesan umum "Terjadi kesalahan pada basis data. Silakan periksa kembali data yang dimasukkan."
 - **Bukti regresi:** `tests/validasi_error_db_test.php` memverifikasi penolakan dua tanggal mustahil, `stok_minimum` di luar rentang, dan simulasi `PDOException` pada mutasi, memastikan tidak ada teks `SQLSTATE` yang tampil.
+- **Status akun diperiksa pada setiap request (menutup `USR-07`).** Setelah login/verifikasi OTP, penonaktifan akun oleh pemilik harus langsung berlaku. `includes/auth.php` menjalankan `SELECT is_aktif, role AS peran FROM users WHERE id_user = ?` pada setiap request admin; bila baris tidak ditemukan atau `is_aktif` tidak lagi aktif, sesi dan cookie dihapus (`session_destroy()`), sebuah sesi baru singkat menyimpan flash "Akun Anda telah dinonaktifkan. Hubungi pemilik toko.", lalu pengguna dialihkan ke halaman login. Perubahan peran ikut disinkronkan ke sesi. Permintaan potongan/AJAX (`?potongan=1`, `X-Requested-With`, atau `Accept: application/json`) dibalas **401 JSON** `{error, redirect}`, bukan potongan HTML login.
+- **Bukti regresi sesi:** `tests/sesi_nonaktif_test.php` membuat akun penjaga sementara, membuktikan sesi aktif lolos, menonaktifkan akun di DB, lalu memverifikasi request berikutnya terputus (`302` ke login, `user_id` hilang, sesi lama mati) dan jalur AJAX menerima `401` JSON tanpa HTML login; data uji dihapus di akhir.
 
 ## 9. Arah Desain Antarmuka (UI/UX)
 

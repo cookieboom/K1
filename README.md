@@ -129,6 +129,7 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 │   ├── expired_fefo_test.php Cek integrasi batch kedaluwarsa: 2 batch, pemotongan FEFO, pantauan expired
 │   ├── pemasok_hapus_test.php Cek hapus_pemasok(): tanpa riwayat terhapus, ber-riwayat ditolak
 │   ├── validasi_error_db_test.php Cek penolakan tanggal mustahil, stok_minimum overflow, dan penyaringan PDOException
+│   ├── sesi_nonaktif_test.php Cek akun dinonaktifkan langsung diputus pada request berikutnya (termasuk AJAX)
 │   └── otp_test.php          Cek logika OTP tanpa mengirim email
 └── docs/                     Dokumen acuan proposal & UI/UX PDF
 ```
@@ -245,14 +246,15 @@ Harga beli dan jual difungsikan sebagai referensi informasi visual staf dan pemb
 
 Indeks performa: `sql/01_schema.sql` memasang `idx_mutasi_no_transaksi`, `idx_mutasi_tanggal`, `idx_mutasi_pemasok`, `idx_mutasi_jenis_tanggal`, `idx_mutasi_produk_tanggal` (covering: `INCLUDE (stok_sesudah)` untuk stok awal/akhir laporan), `idx_users_email_unique`, serta **`idx_mutasi_expired_aktif`** — indeks parsial `(id_produk, tanggal_expired ASC, id_mutasi ASC)` dengan predikat `jenis = 'masuk' AND tanggal_expired IS NOT NULL AND sisa_batch > 0` untuk pencarian batch aktif yang mendekati/melewati kedaluwarsa. Indeks `idx_produk_nama`, `idx_produk_kategori`, dan `idx_mutasi_user` sengaja tidak dipasang karena planner selalu memilih `Seq Scan`/`idx_mutasi_tanggal`. Semua daftar utama memakai `COUNT(*)` + `LIMIT/OFFSET` di `includes/query.php` (`ambil_halaman()`, `halaman_produk()`, `halaman_kategori()`), bukan memuat seluruh tabel ke browser.
 
-## Validasi Input & Penanganan Galat Basis Data
+## Validasi Input, Keamanan Sesi & Penanganan Galat Basis Data
 
-Menutup temuan audit `BM-05` dan `PRD-14`:
+Menutup temuan audit `BM-05`, `PRD-14`, dan `USR-07`:
 
 - **Tanggal kalender divalidasi ketat sebelum menyentuh DB** — `admin/barang_masuk.php`, `admin/barang_keluar.php`, dan `includes/mutasi.php::catat_transaksi()` (lapisan kedua) memakai `DateTime::createFromFormat('!Y-m-d', $tanggal)` lalu membandingkan `$dt->format('Y-m-d') === $tanggal`. Nilai mustahil seperti `2026-13-45` atau `2026-02-30` ditolak dengan `RuntimeException('Tanggal tidak valid.')`, bukan diteruskan ke PostgreSQL. Pola yang sama sudah dipakai `catat_opname()`.
 - **Rentang kolom `INTEGER` dibatasi di validasi** — `stok_minimum` pada `admin/produk_tambah.php` (termasuk mode ubah `?edit=`) divalidasi `FILTER_VALIDATE_INT` dengan `min_range => 0, max_range => 2147483647`; nilai `99999999999` ditolak dengan pesan ramah sebelum `INSERT`/`UPDATE`, sehingga tidak memicu `SQLSTATE[22003]`. `harga_beli`/`harga_jual` bertipe `NUMERIC(12,2)` dan sudah dibatasi `< 1e10`.
 - **`PDOException` disaring dari `RuntimeException`** — seluruh handler admin dan `includes/mutasi.php` memakai `$e instanceof RuntimeException && !$e instanceof PDOException`. Detail `SQLSTATE` hanya dicatat ke `error_log()`; pengguna menerima pesan umum `'Terjadi kesalahan pada basis data. Silakan periksa kembali data yang dimasukkan.'` yang tidak pernah menampilkan teks mentah database.
 - **Regresi otomatis** — `tests/validasi_error_db_test.php` menguji tanggal mustahil melalui handler nyata dan `catat_transaksi()`, `stok_minimum = 99999999999` melalui `admin/produk_tambah.php`, serta `PDOException` overflow INTEGER nyata yang harus di-*rollback* dan diganti pesan umum tanpa `SQLSTATE`.
+- **Status akun diperiksa ulang setiap request (audit `USR-07`)** — setelah `wajib_login()`, `includes/auth.php` menjalankan `SELECT is_aktif, role AS peran FROM users WHERE id_user = ?`. Akun yang dinonaktifkan/dihapus langsung diputus: `$_SESSION = []`, cookie sesi dihapus, `session_destroy()`, lalu sesi baru singkat hanya menyimpan flash `'Akun Anda telah dinonaktifkan. Hubungi pemilik toko.'` dan redirect ke `auth/login.php`. Peran ikut disinkronkan bila berubah. Request `?potongan=1`/AJAX menerima **401 JSON** `{error, redirect}` — bukan potongan HTML login — sehingga `app.js` melakukan navigasi penuh.
 
 ## Mekanisme Kerja Autentikasi
 
@@ -337,6 +339,8 @@ Telah diuji dan diverifikasi langsung pada basis data lokal `sembako_a1` (menggu
 - [x] `php tests/pemasok_hapus_test.php` → `OK: hapus pemasok`; pemasok tanpa riwayat terhapus, pemasok ber-riwayat mutasi ditolak dengan pesan ramah, data uji dibersihkan
 - [x] `php tests/validasi_error_db_test.php` → `OK: validasi tanggal, stok minimum, dan penyaringan PDOException`; tanggal `2026-13-45`/`2026-02-30` ditolak "Tanggal tidak valid.", `stok_min=99999999999` ditolak tanpa `SQLSTATE`, dan overflow INTEGER nyata di-*rollback* dengan pesan umum
 - [x] Audit `BM-05`/`PRD-14` tertutup: input tanggal mustahil dan `stok_minimum` di luar `0`–`2.147.483.647` ditolak di antarmuka dengan pesan ramah; detail `SQLSTATE` hanya muncul di `error_log()` server
+- [x] `php tests/sesi_nonaktif_test.php` → `OK: sesi akun nonaktif diputus`; sesi penjaga aktif lolos dan peran tersinkron, setelah `is_aktif=false` request berikutnya `302` ke login tanpa `user_id`, sesi lama tidak dapat dipakai, dan request AJAX/potongan menerima `401` JSON tanpa HTML login
+- [x] `php -l includes/auth.php` bersih setelah penambahan verifikasi status akun per request
 - [x] `php -l` bersih untuk `includes/mutasi.php`, `admin/barang_masuk.php`, `admin/barang_keluar.php`, `admin/produk_tambah.php`, `admin/stock_opname.php`, `admin/pemasok_tambah.php`, `admin/pengguna.php`, dan `tests/validasi_error_db_test.php`
 - [x] Seed `BM-SEED`: 4 batch contoh tersisip untuk 4 produk pertama Stock Opname; Dasbor menampilkan badge Expired/Hampir Expired dan Stock Opname menampilkan indikator unit expired
 - [x] `php -l` bersih untuk `includes/mutasi.php`, `includes/query.php`, `admin/index.php`, `admin/stock_opname.php`, `admin/pemasok.php`, `tests/expired_fefo_test.php`, dan `tests/pemasok_hapus_test.php`
