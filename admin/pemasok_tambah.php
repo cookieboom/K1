@@ -78,11 +78,8 @@ include __DIR__ . '/../includes/header_admin.php';
                     <label>No. telepon
                         <span class="input"><?php echo ikon('phone'); ?><input type="tel" name="no_telp" value="<?php echo e($isi['no_telp'] ?? ''); ?>" placeholder="Contoh: 0812-3456-7890" maxlength="30"></span>
                     </label>
-                </div>
-
-                <div class="cols">
                     <label>Alamat
-                        <span class="input input--area"><?php echo ikon('map-pin'); ?><textarea name="alamat" rows="3" maxlength="255" placeholder="Contoh: Jl. Pasar Besar 12, Malang"><?php echo e($isi['alamat'] ?? ''); ?></textarea></span>
+                        <span class="input"><?php echo ikon('map-pin'); ?><input type="text" name="alamat" value="<?php echo e($isi['alamat'] ?? ''); ?>" placeholder="Contoh: Jl. Pasar Besar 12, Malang" maxlength="255"></span>
                     </label>
                 </div>
 

@@ -221,8 +221,19 @@ document.querySelectorAll('[data-opname]').forEach((form) => {
         if (!tujuan) return;
         typeof tujuan.requestSubmit === 'function' ? tujuan.requestSubmit() : tujuan.submit();
     });
+    const dialog = document.getElementById('dialog-opname');
+    let disetujui = false;
     form.addEventListener('submit', (e) => {
-        if (!confirm('Simpan penyesuaian? Stok sistem akan diubah sesuai stok fisik.')) e.preventDefault();
+        if (disetujui || !dialog) return;
+        e.preventDefault();
+        dialog.returnValue = '';
+        dialog.showModal();
+    });
+    dialog?.addEventListener('close', () => {
+        if (dialog.returnValue !== 'simpan') return;
+        disetujui = true;
+        form.requestSubmit();
+        disetujui = false;
     });
     hitungOpname(form);
 });

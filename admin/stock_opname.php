@@ -253,5 +253,17 @@ include __DIR__ . '/../includes/header_admin.php';
                 </section>
             </form>
 
+            <dialog class="card modal" id="dialog-opname" aria-labelledby="dialog-opname-judul">
+                <form class="stack" method="dialog">
+                    <span class="modal__ikon modal__ikon--primary"><?php echo ikon('clipboard-check', 24); ?></span>
+                    <h2 id="dialog-opname-judul">Simpan penyesuaian?</h2>
+                    <p class="muted">Stok sistem akan diubah sesuai stok fisik.</p>
+                    <div class="row">
+                        <button class="btn" value="batal" autofocus>Batal</button>
+                        <button class="btn btn--primary" value="simpan">Simpan Opname</button>
+                    </div>
+                </form>
+            </dialog>
+
 <?php include __DIR__ . '/../includes/riwayat_opname.php'; ?>
 <?php include __DIR__ . '/../includes/footer.php'; ?>
