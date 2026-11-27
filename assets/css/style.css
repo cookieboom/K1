@@ -1232,3 +1232,69 @@ main .card--ringkas {
 
 .tren-tanda--masuk { background: var(--primary); }
 .tren-tanda--keluar { background: var(--dark); }
+
+/* HP & tablet: baris form Barang Masuk/Keluar & Stock Opname jadi kartu supaya
+   stepper jumlah terjangkau tanpa menggeser tabel */
+@media (max-width: 1100px) {
+    .table--kartu,
+    .table--kartu tbody,
+    .table--kartu td {
+        display: block;
+    }
+
+    .table--kartu thead,
+    .table--kartu[data-mutasi] td:first-child {
+        display: none;
+    }
+
+    .table--kartu tr {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+        gap: 12px;
+        margin-bottom: 8px;
+        padding: 14px;
+        background: #FFFFFF;
+        border-radius: 16px;
+    }
+
+    .table--kartu td {
+        min-width: 0;
+        padding: 0 !important;
+        white-space: normal;
+        background: none;
+        border-radius: 0 !important;
+    }
+
+    .table--kartu td:has(input[type="date"]) {
+        order: 1;
+    }
+
+    .table--kartu td:has(h4),
+    .table--kartu td:has([data-opname-ket]),
+    .table--kartu td[colspan] {
+        grid-column: 1 / -1;
+    }
+
+    .table--kartu td[data-label]::before {
+        content: attr(data-label);
+        display: block;
+        margin-bottom: 4px;
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--muted);
+    }
+
+    .table--kartu .stepper {
+        width: max-content;
+    }
+}
+
+@media (max-width: 640px) {
+    .table--kartu tr {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .table--kartu td:has(input[type="date"]) {
+        grid-column: 1 / -1;
+    }
+}

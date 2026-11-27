@@ -83,7 +83,7 @@ $alasan = ['Terjual', 'Kedaluwarsa', 'Rusak'];
 
                     <div class="stack" data-paginasi-ajax id="area-daftar">
                     <div class="scroll">
-                    <table class="table" data-mutasi="keluar">
+                    <table class="table table--kartu" data-mutasi="keluar">
                         <thead>
                             <tr><th>No</th><th>Produk</th><th>Stok saat ini</th><th>Jumlah keluar</th><th>Alasan</th><th>Sisa</th><th></th></tr>
                         </thead>
@@ -102,22 +102,22 @@ $alasan = ['Terjual', 'Kedaluwarsa', 'Rusak'];
                                             </div>
                                         </div>
                                     </td>
-                                    <td><?php echo $stok . ' ' . strtolower($p['satuan']); ?></td>
-                                    <td>
+                                    <td data-label="Stok saat ini"><?php echo $stok . ' ' . strtolower($p['satuan']); ?></td>
+                                    <td data-label="Jumlah keluar">
                                         <div class="row stepper">
                                             <button class="btn btn--icon" type="button" data-step="-" aria-label="Kurangi">–</button>
                                             <input type="number" name="jumlah[]" value="0" min="0" max="<?php echo $stok; ?>" aria-label="Jumlah keluar">
                                             <button class="btn btn--icon btn--dark" type="button" data-step="+" aria-label="Tambah">+</button>
                                         </div>
                                     </td>
-                                    <td>
+                                    <td data-label="Alasan">
                                         <select class="status text-primary" name="alasan[]" aria-label="Alasan">
                                             <?php foreach ($alasan as $a): ?>
                                                 <option<?php echo $a === 'Terjual' ? ' selected' : ''; ?>><?php echo $a; ?></option>
                                             <?php endforeach; ?>
                                         </select>
                                     </td>
-                                    <td>
+                                    <td data-label="Sisa">
                                         <strong data-hasil class="<?php echo $stok <= 0 ? 'text-danger' : ''; ?>"><?php echo $stok; ?></strong>
                                         <p class="muted small">min <?php echo (int) $p['stok_minimum']; ?></p>
                                     </td>
