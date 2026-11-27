@@ -3,7 +3,7 @@
 Sistem desain (*design system*) dan panduan konvensi UI untuk basis kode yang ada saat ini. Berkas ini merupakan sumber acuan utama untuk pengerjaan visual antarmuka; spesifikasi lingkup produk berada di berkas `PRD.md`.
 
 - **Implementasi:** `assets/css/style.css` (satu berkas *stylesheet*, tanpa framework), `assets/js/app.js`, `assets/component/*.svg`
-- **Status:** Didokumentasikan langsung dari kode yang sedang berjalan (*working code*), bukan dari rancangan mockup semata. Jika terdapat perbedaan antara kode dan berkas `docs/Bukti_UI_UX_revisi4.pdf`, maka **kode yang menjadi acuan utama** sampai dokumen desain diselaraskan kembali.
+- **Status:** Didokumentasikan langsung dari kode yang sedang berjalan (*working code*), bukan dari rancangan mockup semata. Jika terdapat perbedaan antara kode dan berkas `docs/Bukti_UI_UX_revisi5.pdf`, maka **kode yang menjadi acuan utama** sampai dokumen desain diselaraskan kembali.
 
 ---
 

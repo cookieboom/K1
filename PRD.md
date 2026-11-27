@@ -8,7 +8,7 @@
 | **Jenis Proyek** | PBL (Project Based Learning), Politeknik Negeri Malang, Kelas TI-2E |
 | **Mitra / Klien** | Toko Sembako A1 (kontak: Ilham) |
 | **Durasi** | 16 minggu |
-| **Sumber Acuan** | `Bukti_Proposal_Kelompok1_revisi8.pdf`, `Bukti_UI_UX_revisi4.pdf` |
+| **Sumber Acuan** | `Bukti_Proposal_Kelompok1_revisi8.pdf`, `Bukti_UI_UX_revisi5.pdf` |
 
 **Tim Pengembang**
 
@@ -283,7 +283,7 @@ Catatan teknis implementasi:
 
 ## 9. Arah Desain Antarmuka (UI/UX)
 
-Desain final merujuk pada berkas `Bukti_UI_UX_revisi4.pdf` (menggantikan rancangan *wireframe* awal proposal).
+Desain final merujuk pada berkas `Bukti_UI_UX_revisi5.pdf` (menggantikan rancangan *wireframe* awal proposal).
 
 - **Gaya visual:** aksen ungu (rentang warna `#8B7CF6`), tombol sekunder bernuansa hitam lembut, kontainer kartu abu-abu lembut dengan sudut membulat (*rounded*), logo bulat "Sembako A1".
 - **Warna indikator status:** Hijau = Tersedia, Kuning/Oranye = Menipis, Merah = Habis.
