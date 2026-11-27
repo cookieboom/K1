@@ -105,6 +105,10 @@ function kirimDraf(form) {
     if (wadah.childElementCount) form.append(wadah);
 }
 
+document.querySelector('a.logout')?.addEventListener('click', () => {
+    Object.keys(sessionStorage).filter((k) => k.startsWith('draf:')).forEach((k) => sessionStorage.removeItem(k));
+});
+
 document.querySelectorAll('form[data-draft]').forEach((form) => {
     if (document.body.dataset.draftSelesai === form.dataset.draft) sessionStorage.removeItem(kunciDraf(form));
     pulihkanDraf(form);
