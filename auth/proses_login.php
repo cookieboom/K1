@@ -4,6 +4,7 @@ mulai_sesi(isset($_POST['ingat']));
 require_once __DIR__ . '/../includes/csrf.php';
 require_once __DIR__ . '/../includes/koneksi.php';
 require_once __DIR__ . '/../includes/akses.php';
+require_once __DIR__ . '/../includes/login_limit.php';
 
 function gagal(string $pesan): void
 {
@@ -26,6 +27,13 @@ if ($username === '' || $password === '') {
     gagal('Username dan password wajib diisi.');
 }
 
+// Tolak sebelum query/password_verify selama masa kunci masih berlaku.
+$kunci = login_limit_kunci($username, $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0');
+$sisa = login_limit_sisa($kunci, time());
+if ($sisa > 0) {
+    gagal('Terlalu banyak percobaan login gagal. Coba lagi dalam ' . (int) ceil($sisa / 60) . ' menit.');
+}
+
 $stmt = $pdo->prepare('SELECT id_user, nama, password, role, sesi_jaga, is_aktif FROM users WHERE username = ?');
 $stmt->execute([$username]);
 $user = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -33,12 +41,18 @@ $user = $stmt->fetch(PDO::FETCH_ASSOC);
 // Pesan disamakan untuk username tidak ada dan password salah, supaya tidak
 // bisa dipakai menebak username mana yang terdaftar.
 if (!$user || !password_verify($password, $user['password'])) {
+    $terkunci = login_limit_gagal($kunci, time());
+    if ($terkunci > 0) {
+        gagal('Terlalu banyak percobaan login gagal. Coba lagi dalam ' . (int) ceil($terkunci / 60) . ' menit.');
+    }
     gagal('Username atau password salah.');
 }
 
 if (!filter_var($user['is_aktif'], FILTER_VALIDATE_BOOLEAN)) {
     gagal('Akun ini dinonaktifkan. Hubungi pemilik toko.');
 }
+
+login_limit_reset($kunci);
 
 session_regenerate_id(true);
 $_SESSION['user_id'] = (int) $user['id_user'];

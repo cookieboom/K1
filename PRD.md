@@ -277,7 +277,7 @@ Catatan teknis implementasi:
 |---|---|
 | **Platform** | Aplikasi web responsif; wajib kompatibel di browser ponsel Android dan layar laptop |
 | **Teknologi** | PHP Native, PostgreSQL, Front-End HTML/CSS |
-| **Keamanan** | Hashing kata sandi, autentikasi berbasis sesi aman, pemeriksaan ulang status akun (`is_aktif`) pada setiap request, validasi hak akses sisi server pada tiap rute tertutup, penggunaan *prepared statements* (pencegahan SQL Injection), *output escaping* (pencegahan XSS), validasi unggah berkas (tipe file, batasan ukuran) |
+| **Keamanan** | Hashing kata sandi, autentikasi berbasis sesi aman, pembatasan percobaan login (*rate limiting* per username+IP), pemeriksaan ulang status akun (`is_aktif`) pada setiap request, validasi hak akses sisi server pada tiap rute tertutup, penggunaan *prepared statements* (pencegahan SQL Injection), *output escaping* (pencegahan XSS), validasi unggah berkas (tipe file, batasan ukuran) |
 | **Kinerja** | Pencarian cepat dan respons tabel stabil untuk katalog ~250+ varian produk; paginasi SQL `LIMIT/OFFSET` untuk seluruh daftar utama; indeks FK/filter di `sql/01_schema.sql`; pencarian `ILIKE` aman wildcard |
 | **Efisiensi Gambar** | Foto besar dikompresi di perangkat (HTML5 Canvas, maks 1000px, kualitas 85%, WebP) sebelum diunggah; *fallback* GD di server bila klien tidak mendukung; batas unggah 2 MB |
 | **Input & Navigasi Mobile** | Navigasi pagination/pencarian memakai AJAX *partial swap* + *auto-scroll* halus tanpa reload penuh; draft transaksi multi-item disimpan di `sessionStorage` agar isian tidak hilang saat berpindah halaman; target sentuh ≥44px |
@@ -286,9 +286,9 @@ Catatan teknis implementasi:
 | **Ketersediaan** | Sistem dapat diakses daring tanpa kendala setiap saat, termasuk pada jeda pergantian sesi toko di siang hari |
 | **Lokalisasi** | Antarmuka berbahasa Indonesia; format mata uang `Rp72.000`; format tanggal lokal seperti "Senin, 13 Okt 2026" |
 
-### 8.1 Validasi Input, Keamanan Sesi & Penanganan Galat
+### 8.1 Validasi Input, Keamanan Sesi, Rate Limiting & Penanganan Galat
 
-Menutup temuan audit `BM-05`, `PRD-14`, dan `USR-07`:
+Menutup temuan audit `BM-05`, `PRD-14`, `USR-07`, dan `AUT-10`:
 
 - **Tanggal kalender wajib valid di server.** Seluruh transaksi mutasi — Barang Masuk, Barang Keluar, dan Stock Opname — memvalidasi tanggal dengan `DateTime::createFromFormat('!Y-m-d', $tanggal)` + pembandingan `$dt->format('Y-m-d') === $tanggal` sebelum query dijalankan; `includes/mutasi.php::catat_transaksi()` mengulang validasi ini sebagai lapisan pertahanan kedua. Tanggal mustahil seperti `2026-13-45` atau `2026-02-30` ditolak dengan pesan "Tanggal tidak valid." dan tidak pernah sampai ke PostgreSQL sebagai `SQLSTATE[22008]`.
 - **Nilai integer dibatasi sesuai tipe kolom.** Input `stok_minimum` pada form tambah/ubah produk hanya menerima rentang `0`–`2.147.483.647` (`FILTER_VALIDATE_INT` dengan `min_range`/`max_range`). Nilai `99999999999` ditolak sebagai kesalahan validasi sebelum `INSERT`/`UPDATE`, bukan `SQLSTATE[22003]`.
@@ -296,6 +296,8 @@ Menutup temuan audit `BM-05`, `PRD-14`, dan `USR-07`:
 - **Bukti regresi:** `tests/validasi_error_db_test.php` memverifikasi penolakan dua tanggal mustahil, `stok_minimum` di luar rentang, dan simulasi `PDOException` pada mutasi, memastikan tidak ada teks `SQLSTATE` yang tampil.
 - **Status akun diperiksa pada setiap request (menutup `USR-07`).** Setelah login/verifikasi OTP, penonaktifan akun oleh pemilik harus langsung berlaku. `includes/auth.php` menjalankan `SELECT is_aktif, role AS peran FROM users WHERE id_user = ?` pada setiap request admin; bila baris tidak ditemukan atau `is_aktif` tidak lagi aktif, sesi dan cookie dihapus (`session_destroy()`), sebuah sesi baru singkat menyimpan flash "Akun Anda telah dinonaktifkan. Hubungi pemilik toko.", lalu pengguna dialihkan ke halaman login. Perubahan peran ikut disinkronkan ke sesi. Permintaan potongan/AJAX (`?potongan=1`, `X-Requested-With`, atau `Accept: application/json`) dibalas **401 JSON** `{error, redirect}`, bukan potongan HTML login.
 - **Bukti regresi sesi:** `tests/sesi_nonaktif_test.php` membuat akun penjaga sementara, membuktikan sesi aktif lolos, menonaktifkan akun di DB, lalu memverifikasi request berikutnya terputus (`302` ke login, `user_id` hilang, sesi lama mati) dan jalur AJAX menerima `401` JSON tanpa HTML login; data uji dihapus di akhir.
+- **Pembatasan percobaan login (menutup `AUT-10`).** Login gagal maksimal **5 kali** berturut-turut per kombinasi `username + IP` (`$_SERVER['REMOTE_ADDR']`, header proxy tidak dipercaya) dalam jendela **10 menit**. Setelah batas tercapai, kunci berlaku **10 menit**; handler memeriksa kunci **sebelum** query pengguna dan `password_verify()`, sehingga password yang benar pun ditolak dengan pesan "Terlalu banyak percobaan login gagal. Coba lagi dalam N menit." sampai masa tunggu berakhir. Login berhasil sebelum batas menghapus penghitung kunci tersebut. Penyimpanan memakai `includes/login_limit.php` (JSON di temp + `flock`), bukan sesi, agar tidak dapat direset dengan membuang cookie.
+- **Bukti regresi rate limit:** `tests/login_rate_limit_test.php` mensimulasikan 5 kegagalan (kegagalan ke-5 terkunci), percobaan ke-6 dengan password benar tetap ditolak, serta login sukses sebelum batas yang mereset penghitung; data uji dan entri rate limit dibersihkan.
 
 ## 9. Arah Desain Antarmuka (UI/UX)
 
