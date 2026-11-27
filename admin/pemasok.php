@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/csrf.php';
 require_once __DIR__ . '/../includes/query.php';
 wajib_peran('pemilik');
 $page_title = 'Pemasok';
@@ -8,8 +9,8 @@ include __DIR__ . '/../includes/header_admin.php';
 $pemasok = ambil_pemasok();
 $dipilih = array_column($pemasok, null, 'id_pemasok')[(int) get_teks('id')] ?? ($pemasok[0] ?? null);
 
-$produk_bulan_ini = $dipilih ? ambil_produk_pasokan_bulan_ini((int) $dipilih['id_pemasok']) : [];
-$riwayat_pasokan = $dipilih ? ambil_riwayat_pasokan((int) $dipilih['id_pemasok']) : [];
+$produk_bulan_ini = $dipilih ? array_slice(ambil_produk_pasokan_bulan_ini((int) $dipilih['id_pemasok']), 0, 3) : [];
+$riwayat_pasokan = $dipilih ? ambil_riwayat_pasokan((int) $dipilih['id_pemasok'], 3) : [];
 ?>
             <header class="row between">
                 <h1>Pemasok</h1>
@@ -27,7 +28,7 @@ $riwayat_pasokan = $dipilih ? ambil_riwayat_pasokan((int) $dipilih['id_pemasok']
                             <div class="row">
                                 <span class="avatar center"><?php echo e(inisial($p['nama_pemasok'])); ?></span>
                                 <div>
-                                    <h4><a href="<?php echo e(url_query(['id' => $p['id_pemasok']])); ?>"><?php echo e($p['nama_pemasok']); ?></a></h4>
+                                    <h4><a href="<?php echo e(url_query(['id' => $p['id_pemasok']])); ?>#panel"><?php echo e($p['nama_pemasok']); ?></a></h4>
                                     <p class="muted small"><?php echo e(implode(' · ', array_filter([$p['nama_kontak'], $p['no_telp']]))); ?></p>
                                 </div>
                             </div>
@@ -41,7 +42,7 @@ $riwayat_pasokan = $dipilih ? ambil_riwayat_pasokan((int) $dipilih['id_pemasok']
                 </section>
 
                 <?php if ($dipilih): ?>
-                <aside class="card card--soft stack aside">
+                <aside class="card card--soft stack aside" id="panel">
                     <div class="row">
                         <span class="avatar center"><?php echo e(inisial($dipilih['nama_pemasok'])); ?></span>
                         <div>
@@ -84,6 +85,13 @@ $riwayat_pasokan = $dipilih ? ambil_riwayat_pasokan((int) $dipilih['id_pemasok']
                     <?php if (!$riwayat_pasokan): ?><p class="muted small">Belum ada riwayat pasokan.</p><?php endif; ?>
 
                     <footer class="row push">
+                        <?php if (!$dipilih['pasokan_terakhir']): ?>
+                            <form class="form-hapus" method="post" action="pemasok.php" data-nama="<?php echo e($dipilih['nama_pemasok']); ?>">
+                                <?php echo csrf_field(); ?>
+                                <input type="hidden" name="hapus" value="<?php echo (int) $dipilih['id_pemasok']; ?>">
+                                <button class="btn btn--icon" type="submit" aria-label="Hapus <?php echo e($dipilih['nama_pemasok']); ?>"><?php echo ikon('trash'); ?></button>
+                            </form>
+                        <?php endif; ?>
                         <a class="btn fill" href="pemasok_tambah.php?id=<?php echo (int) $dipilih['id_pemasok']; ?>"><?php echo ikon('pencil'); ?>Ubah</a>
                         <a class="btn btn--primary fill" href="barang_masuk.php?pemasok=<?php echo (int) $dipilih['id_pemasok']; ?>"><?php echo ikon('masuk'); ?>Catat Masuk</a>
                     </footer>

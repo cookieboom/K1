@@ -27,6 +27,7 @@ const isiDraf = (form, tr) => form.dataset.draft === 'opname'
     : {
         jumlah: tr.querySelector('input[name="jumlah[]"]')?.value ?? '0',
         alasan: tr.querySelector('select[name="alasan[]"]')?.value ?? '',
+        kedaluwarsa: tr.querySelector('input[name="kedaluwarsa[]"]')?.value ?? '',
     };
 const drafBerisi = (d, opname) => opname
     ? d.stok_fisik !== '' || String(d.keterangan).trim() !== ''
@@ -63,6 +64,8 @@ function pulihkanDraf(form) {
             const alasan = tr.querySelector('select[name="alasan[]"]');
             if (jumlah) jumlah.value = d.jumlah ?? '0';
             if (alasan && d.alasan) alasan.value = d.alasan;
+            const kedaluwarsa = tr.querySelector('input[name="kedaluwarsa[]"]');
+            if (kedaluwarsa) kedaluwarsa.value = d.kedaluwarsa ?? '';
         }
     });
     simpanDraf(kunci, data);
@@ -96,10 +99,15 @@ function kirimDraf(form) {
             tambah('id_produk[]', id);
             tambah('jumlah[]', d.jumlah ?? '0');
             if (d.alasan) tambah('alasan[]', d.alasan);
+            if (form.dataset.draft === 'masuk') tambah('kedaluwarsa[]', d.kedaluwarsa ?? '');
         }
     });
     if (wadah.childElementCount) form.append(wadah);
 }
+
+document.querySelector('a.logout')?.addEventListener('click', () => {
+    Object.keys(sessionStorage).filter((k) => k.startsWith('draf:')).forEach((k) => sessionStorage.removeItem(k));
+});
 
 document.querySelectorAll('form[data-draft]').forEach((form) => {
     if (document.body.dataset.draftSelesai === form.dataset.draft) sessionStorage.removeItem(kunciDraf(form));
@@ -744,7 +752,9 @@ if (areaAjax) {
         // Ringkasan di luar wadah (mis. "N hasil", "N produk").
         document.querySelectorAll('[data-ajax-refresh]').forEach((lama) => {
             const segar = doc.querySelector(`[data-ajax-refresh="${lama.dataset.ajaxRefresh}"]`);
-            if (segar) lama.innerHTML = segar.innerHTML;
+            if (!segar) return;
+            lama.innerHTML = segar.innerHTML;
+            if (segar.hasAttribute('href')) lama.setAttribute('href', segar.getAttribute('href'));
         });
 
         sinkronForm(url);

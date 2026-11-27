@@ -123,7 +123,7 @@ $mode = $target ? (get_teks('reset') !== '' ? 'reset' : 'ubah') : (get_teks('tam
 <header class="row between">
     <h1>Pengguna</h1>
     <a class="btn btn--primary"
-        href="<?php echo e(url_query(['tambah' => 1, 'ubah' => null, 'reset' => null])); ?>"><?php echo ikon('plus'); ?>Tambah
+        href="<?php echo e(url_query(['tambah' => 1, 'ubah' => null, 'reset' => null])); ?>#panel"><?php echo ikon('plus'); ?>Tambah
         Penjaga</a>
 </header>
 
@@ -190,10 +190,10 @@ $mode = $target ? (get_teks('reset') !== '' ? 'reset' : 'ubah') : (get_teks('tam
                                 <td>
                                     <div class="row">
                                         <a class="btn btn--icon"
-                                            href="<?php echo e(url_query(['ubah' => $u['id_user'], 'reset' => null, 'tambah' => null])); ?>"
+                                            href="<?php echo e(url_query(['ubah' => $u['id_user'], 'reset' => null, 'tambah' => null])); ?>#panel"
                                             aria-label="Ubah <?php echo e($u['nama']); ?>"><?php echo ikon('pencil', 16); ?></a>
                                         <a class="btn btn--icon"
-                                            href="<?php echo e(url_query(['reset' => $u['id_user'], 'ubah' => null, 'tambah' => null])); ?>"
+                                            href="<?php echo e(url_query(['reset' => $u['id_user'], 'ubah' => null, 'tambah' => null])); ?>#panel"
                                             aria-label="Reset password <?php echo e($u['nama']); ?>"><?php echo ikon('lock', 16); ?></a>
                                     </div>
                                 </td>
@@ -209,7 +209,7 @@ $mode = $target ? (get_teks('reset') !== '' ? 'reset' : 'ubah') : (get_teks('tam
     </section>
 
     <?php if ($mode): ?>
-        <form class="card card--soft stack aside" action="" method="post">
+        <form class="card card--soft stack aside" id="panel" action="" method="post">
             <?php echo csrf_field(); ?>
             <input type="hidden" name="aksi" value="<?php echo $mode; ?>">
             <?php if ($target): ?><input type="hidden" name="id_user"

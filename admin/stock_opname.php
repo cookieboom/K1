@@ -181,7 +181,7 @@ include __DIR__ . '/../includes/header_admin.php';
 
                     <div class="stack" data-paginasi-ajax id="area-daftar">
                     <div class="scroll">
-                        <table class="table">
+                        <table class="table table--kartu">
                             <thead>
                                 <tr>
                                     <th>Produk</th>
@@ -223,18 +223,18 @@ include __DIR__ . '/../includes/header_admin.php';
                                                 </div>
                                             </div>
                                         </td>
-                                        <td><?php echo e($p['nama_kategori']); ?></td>
-                                        <td><strong><?php echo (int) $p['stok']; ?></strong> <?php echo e($p['satuan']); ?></td>
-                                        <td>
+                                        <td data-label="Kategori"><?php echo e($p['nama_kategori']); ?></td>
+                                        <td data-label="Stok sistem"><strong><?php echo (int) $p['stok']; ?></strong> <?php echo e($p['satuan']); ?></td>
+                                        <td data-label="Stok fisik">
                                             <div class="row stepper">
                                                 <button class="btn btn--icon" type="button" data-step="-" aria-label="Kurangi">–</button>
                                                 <input type="number" name="stok_fisik[<?php echo $id; ?>]" min="0" step="1" value="<?php echo e($t['nilai']); ?>" data-opname-fisik aria-label="Stok fisik <?php echo e($p['nama_produk']); ?>">
                                                 <button class="btn btn--icon btn--primary" type="button" data-step="+" aria-label="Tambah">+</button>
                                             </div>
                                         </td>
-                                        <td><strong class="<?php echo $selisih === null ? 'muted' : ($selisih === 0 ? '' : ($selisih > 0 ? 'text-primary' : 'text-danger')); ?>" data-opname-selisih><?php echo e($teksSelisih); ?></strong></td>
-                                        <td><span class="status <?php echo $badge; ?>" data-opname-status><?php echo $label; ?></span></td>
-                                        <td>
+                                        <td data-label="Selisih"><strong class="<?php echo $selisih === null ? 'muted' : ($selisih === 0 ? '' : ($selisih > 0 ? 'text-primary' : 'text-danger')); ?>" data-opname-selisih><?php echo e($teksSelisih); ?></strong></td>
+                                        <td data-label="Status"><span class="status <?php echo $badge; ?>" data-opname-status><?php echo $label; ?></span></td>
+                                        <td data-label="Catatan selisih">
                                             <span class="input"><input type="text" name="keterangan[<?php echo $id; ?>]" maxlength="255" value="<?php echo e($t['keterangan']); ?>" placeholder="Wajib jika selisih" data-opname-ket aria-label="Catatan <?php echo e($p['nama_produk']); ?>"<?php echo $selisih !== null && $selisih !== 0 ? ' required' : ''; ?>></span>
                                         </td>
                                     </tr>

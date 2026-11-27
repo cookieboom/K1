@@ -93,6 +93,7 @@ unset($_SESSION['flash']);
             <span class="modal__ikon modal__ikon--primary"><?php echo ikon('lock', 24); ?></span>
             <h2 id="dialog-reset-judul">Reset password</h2>
             <p class="muted">Masukkan email akunmu. Kode verifikasi akan dikirim ke email tersebut.</p>
+            <p class="muted small">Penjaga toko tanpa email: minta pemilik mengatur ulang password di menu Pengguna.</p>
             <div class="input">
                 <?php echo ikon('user'); ?>
                 <input type="email" name="email" placeholder="nama@email.com" autocomplete="email" aria-label="Email" required>
@@ -105,7 +106,7 @@ unset($_SESSION['flash']);
         <form class="stack" method="dialog" data-reset-kode hidden>
             <span class="modal__ikon modal__ikon--primary"><?php echo ikon('check', 24); ?></span>
             <h2>Masukkan kode</h2>
-            <p class="muted">Kode 6 digit telah dikirim ke <strong data-reset-tujuan></strong>.</p>
+            <p class="muted">Jika <strong data-reset-tujuan></strong> terdaftar dan aktif, kode 6 digit telah dikirim ke email tersebut.</p>
             <div class="input">
                 <input class="otp" type="text" name="kode" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="••••••" autocomplete="one-time-code" aria-label="Kode verifikasi" required>
             </div>

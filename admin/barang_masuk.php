@@ -85,9 +85,9 @@ $pemasok = ambil_pemasok();
 
                     <div class="stack" data-paginasi-ajax id="area-daftar">
                     <div class="scroll">
-                    <table class="table" data-mutasi="masuk">
+                    <table class="table table--kartu" data-mutasi="masuk">
                         <thead>
-                            <tr><th>No</th><th>Produk</th><th>Stok saat ini</th><th>Jumlah masuk</th><th>Stok baru</th><th></th></tr>
+                            <tr><th>No</th><th>Produk</th><th>Stok saat ini</th><th>Jumlah masuk</th><th>Kedaluwarsa <span class="muted small">(opsional)</span></th><th>Stok baru</th><th></th></tr>
                         </thead>
                         <tbody>
                             <?php foreach ($barang as $i => $p): ?>
@@ -103,15 +103,16 @@ $pemasok = ambil_pemasok();
                                             </div>
                                         </div>
                                     </td>
-                                    <td class="<?php echo (int) $p['stok'] === 0 ? 'text-danger' : ''; ?>"><?php echo (int) $p['stok'] . ' ' . strtolower($p['satuan']); ?></td>
-                                    <td>
+                                    <td data-label="Stok saat ini" class="<?php echo (int) $p['stok'] === 0 ? 'text-danger' : ''; ?>"><?php echo (int) $p['stok'] . ' ' . strtolower($p['satuan']); ?></td>
+                                    <td data-label="Jumlah masuk">
                                         <div class="row stepper">
                                             <button class="btn btn--icon" type="button" data-step="-" aria-label="Kurangi">–</button>
                                             <input type="number" name="jumlah[]" value="0" min="0" aria-label="Jumlah masuk">
                                             <button class="btn btn--icon btn--primary" type="button" data-step="+" aria-label="Tambah">+</button>
                                         </div>
                                     </td>
-                                    <td><strong data-hasil><?php echo (int) $p['stok']; ?></strong> <span class="text-primary small" data-selisih>+0</span></td>
+                                    <td data-label="Kedaluwarsa (opsional)"><span class="input"><input type="date" name="kedaluwarsa[]" min="<?php echo date('Y-m-d'); ?>" aria-label="Tanggal kedaluwarsa (opsional)"></span></td>
+                                    <td data-label="Stok baru"><strong data-hasil><?php echo (int) $p['stok']; ?></strong> <span class="text-primary small" data-selisih>+0</span></td>
                                 </tr>
                             <?php endforeach; ?>
                         </tbody>

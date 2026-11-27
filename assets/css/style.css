@@ -4,19 +4,19 @@
 :root {
     --font: 'Plus Jakarta Sans', sans-serif;
     --text: #17171C;
-    --muted: #8E8E99;
+    --muted: #6B6B76;
     --bg: #E4E2EF;
     --surface: #FFFFFF;
     --soft: #F5F5F8;
     --soft-hover: #EBEBF0;
     --dark: #1D1D23;
     --dark-hover: #34343D;
-    --primary: #8B7CF6;
-    --primary-hover: #6F5EF0;
+    --primary: #6550E3;
+    --primary-hover: #5440CC;
     --gradient: linear-gradient(135deg, #A99CFA 0%, #6B59EE 100%);
-    --success: #1E8A4C;
+    --success: #17703D;
     --success-bg: #E5F6EC;
-    --warning: #C27400;
+    --warning: #9A5C00;
     --warning-bg: #FFF2DE;
     --danger: #D0383B;
     --danger-bg: #FDE9E9;
@@ -184,6 +184,10 @@ svg {
     background: var(--dark);
 }
 
+.card--dark .muted {
+    color: #B5B5BF;
+}
+
 .card--soft {
     padding: 14px;
     background: var(--soft);
@@ -315,8 +319,8 @@ svg {
 }
 
 input[type="checkbox"] {
-    width: 18px;
-    height: 18px;
+    width: 24px;
+    height: 24px;
     accent-color: var(--primary);
 }
 
@@ -488,6 +492,19 @@ button.thumb {
     margin-left: auto;
 }
 
+/* Target sentuh minimal 24×24px (WCAG 2.5.8) untuk tautan/tombol teks kecil */
+.logout,
+.link,
+a.small,
+p.small > a,
+.kartu-tautan h4 a,
+.opname-buka {
+    display: inline-flex;
+    align-items: center;
+    min-width: 24px;
+    min-height: 24px;
+}
+
 /* ===== Komponen admin ===== */
 .push {
     margin-top: auto;
@@ -606,6 +623,7 @@ select.status {
 
 .stepper input {
     width: 36px;
+    height: 24px;
     font-weight: 600;
     text-align: center;
     background: none;
@@ -863,8 +881,8 @@ main footer.row > .row:last-child {
 }
 
 .switch {
-    width: 36px;
-    height: 20px;
+    width: 44px;
+    height: 24px;
     padding: 2px;
     background: var(--soft-hover);
     border: none;
@@ -875,8 +893,8 @@ main footer.row > .row:last-child {
 .switch::after {
     content: "";
     display: block;
-    width: 16px;
-    height: 16px;
+    width: 20px;
+    height: 20px;
     background: #FFFFFF;
     border-radius: 50%;
     transition: transform 0.15s;
@@ -887,7 +905,7 @@ main footer.row > .row:last-child {
 }
 
 .switch[aria-pressed="true"]::after {
-    transform: translateX(16px);
+    transform: translateX(20px);
 }
 
 .switch:disabled {
@@ -901,7 +919,7 @@ main footer.row > .row:last-child {
 }
 
 .nonaktif .avatar {
-    background: var(--soft-hover);
+    background: var(--soft);
 }
 
 /* Halaman Pemasok */
@@ -1032,7 +1050,7 @@ main .card--ringkas {
 
 .card--ringkas .chip {
     padding: 2px 8px;
-    font-size: 11px;
+    font-size: 12px;
     white-space: nowrap;
 }
 
@@ -1214,3 +1232,69 @@ main .card--ringkas {
 
 .tren-tanda--masuk { background: var(--primary); }
 .tren-tanda--keluar { background: var(--dark); }
+
+/* HP & tablet: baris form Barang Masuk/Keluar & Stock Opname jadi kartu supaya
+   stepper jumlah terjangkau tanpa menggeser tabel */
+@media (max-width: 1100px) {
+    .table--kartu,
+    .table--kartu tbody,
+    .table--kartu td {
+        display: block;
+    }
+
+    .table--kartu thead,
+    .table--kartu[data-mutasi] td:first-child {
+        display: none;
+    }
+
+    .table--kartu tr {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+        gap: 12px;
+        margin-bottom: 8px;
+        padding: 14px;
+        background: #FFFFFF;
+        border-radius: 16px;
+    }
+
+    .table--kartu td {
+        min-width: 0;
+        padding: 0 !important;
+        white-space: normal;
+        background: none;
+        border-radius: 0 !important;
+    }
+
+    .table--kartu td:has(input[type="date"]) {
+        order: 1;
+    }
+
+    .table--kartu td:has(h4),
+    .table--kartu td:has([data-opname-ket]),
+    .table--kartu td[colspan] {
+        grid-column: 1 / -1;
+    }
+
+    .table--kartu td[data-label]::before {
+        content: attr(data-label);
+        display: block;
+        margin-bottom: 4px;
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--muted);
+    }
+
+    .table--kartu .stepper {
+        width: max-content;
+    }
+}
+
+@media (max-width: 640px) {
+    .table--kartu tr {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .table--kartu td:has(input[type="date"]) {
+        grid-column: 1 / -1;
+    }
+}
