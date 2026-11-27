@@ -748,7 +748,9 @@ if (areaAjax) {
         // Ringkasan di luar wadah (mis. "N hasil", "N produk").
         document.querySelectorAll('[data-ajax-refresh]').forEach((lama) => {
             const segar = doc.querySelector(`[data-ajax-refresh="${lama.dataset.ajaxRefresh}"]`);
-            if (segar) lama.innerHTML = segar.innerHTML;
+            if (!segar) return;
+            lama.innerHTML = segar.innerHTML;
+            if (segar.hasAttribute('href')) lama.setAttribute('href', segar.getAttribute('href'));
         });
 
         sinkronForm(url);

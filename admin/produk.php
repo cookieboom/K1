@@ -76,7 +76,7 @@ include __DIR__ . '/../includes/header_admin.php';
             <header class="row between">
                 <h1>Data Produk</h1>
                 <div class="row">
-                    <a class="btn" href="<?php echo e(url_query(['ekspor' => 'csv'])); ?>"><?php echo ikon('download'); ?>Ekspor</a>
+                    <a class="btn" href="<?php echo e(url_query(['ekspor' => 'csv'])); ?>" data-ajax-refresh="ekspor"><?php echo ikon('download'); ?>Ekspor</a>
                     <a class="btn btn--primary" href="kategori.php">Kelola Kategori</a>
                     <a class="btn btn--primary" href="produk_tambah.php"><?php echo ikon('plus'); ?>Tambah Produk</a>
                 </div>
