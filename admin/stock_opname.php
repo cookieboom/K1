@@ -56,7 +56,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 header('Location: stock_opname.php');
                 exit;
             } catch (RuntimeException $e) {
-                $galat = $e->getMessage();
+                if ($e instanceof RuntimeException && !$e instanceof PDOException) {
+                    $galat = $e->getMessage();
+                } else {
+                    error_log('Gagal menyimpan stock opname: ' . $e->getMessage());
+                    $galat = 'Terjadi kesalahan pada basis data. Silakan periksa kembali data yang dimasukkan.';
+                }
             }
         }
     }

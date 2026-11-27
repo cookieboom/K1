@@ -40,7 +40,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         header('Location: pemasok.php?id=' . $id);
         exit;
     } catch (RuntimeException $e) {
-        $_SESSION['flash'] = $e->getMessage();
+        if ($e instanceof RuntimeException && !$e instanceof PDOException) {
+            $_SESSION['flash'] = $e->getMessage();
+        } else {
+            error_log('Gagal menyimpan pemasok: ' . $e->getMessage());
+            $_SESSION['flash'] = 'Terjadi kesalahan pada basis data. Silakan periksa kembali data yang dimasukkan.';
+        }
         $_SESSION['draf_pemasok'] = array_intersect_key($_POST, array_flip(['nama_pemasok', 'nama_kontak', 'alamat']));
         header('Location: pemasok_tambah.php' . ($id_lama ? '?id=' . $id_lama : ''));
         exit;

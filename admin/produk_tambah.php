@@ -162,8 +162,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $galat[] = 'Harga jual harus lebih tinggi daripada harga beli.';
     }
 
-    if (filter_var($nilai['stok_min'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]) === false) {
-        $galat[] = 'Stok minimum harus berupa bilangan bulat 0 atau lebih.';
+    if (filter_var($nilai['stok_min'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 2147483647]]) === false) {
+        $galat[] = 'Stok minimum harus berupa angka antara 0 sampai 2.147.483.647.';
     }
 
     if (!$galat) {
@@ -232,9 +232,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 @unlink(__DIR__ . '/../assets/img/produk/' . $foto_baru);
             }
             error_log('Gagal menyimpan produk: ' . $e->getMessage());
-            $galat[] = $e instanceof RuntimeException
+            $galat[] = $e instanceof RuntimeException && !$e instanceof PDOException
                 ? $e->getMessage()
-                : ($lama ? 'Produk gagal diperbarui. Coba lagi.' : 'Produk gagal disimpan. Coba lagi.');
+                : 'Terjadi kesalahan pada basis data. Silakan periksa kembali data yang dimasukkan.';
         }
     }
 }

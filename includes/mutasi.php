@@ -129,6 +129,14 @@ function catat_transaksi(array $kepala, array $baris): array
 
     $masuk = ($kepala['jenis'] ?? '') === 'masuk';
 
+    // Pertahanan kedua: tolak tanggal kalender tidak wajar sebelum ke DB.
+    $tanggalNilai = $kepala['tanggal'] ?? '';
+    $tanggal = is_string($tanggalNilai) ? trim($tanggalNilai) : '';
+    $cekTanggal = DateTime::createFromFormat('!Y-m-d', $tanggal);
+    if (!$cekTanggal || $cekTanggal->format('Y-m-d') !== $tanggal) {
+        throw new RuntimeException('Tanggal tidak valid.');
+    }
+
     // Baris tanpa jumlah dilewati. Produk ganda digabung, kecuali barang masuk
     // dengan tanggal kedaluwarsa berbeda: tiap tanggal adalah batch tersendiri.
     $gabung = [];
@@ -179,7 +187,7 @@ function catat_transaksi(array $kepala, array $baris): array
         }
 
         $nomor = nomor_transaksi($masuk ? 'masuk' : 'keluar');
-        $tanggal = $kepala['tanggal'] . ' ' . date('H:i:s');
+        $tanggal = $tanggal . ' ' . date('H:i:s');
 
         $ubah = $pdo->prepare('UPDATE produk SET stok = stok + ? WHERE id_produk = ?');
         $catat = $pdo->prepare(
@@ -221,7 +229,10 @@ function catat_transaksi(array $kepala, array $baris): array
             $pdo->rollBack();
         }
         error_log('Gagal menyimpan mutasi: ' . $e->getMessage());
-        throw $e instanceof RuntimeException ? $e : new RuntimeException('Gagal menyimpan transaksi. Coba lagi.');
+        if ($e instanceof RuntimeException && !$e instanceof PDOException) {
+            throw $e;
+        }
+        throw new RuntimeException('Terjadi kesalahan pada basis data. Silakan periksa kembali data yang dimasukkan.');
     }
 
     return ['nomor' => $nomor, 'produk' => count($ids), 'unit' => array_sum($gabung)];
@@ -348,7 +359,10 @@ function catat_opname(array $kepala, array $baris): array
             $pdo->rollBack();
         }
         error_log('Gagal menyimpan stock opname: ' . $e->getMessage());
-        throw $e instanceof RuntimeException ? $e : new RuntimeException('Gagal menyimpan stock opname. Coba lagi.');
+        if ($e instanceof RuntimeException && !$e instanceof PDOException) {
+            throw $e;
+        }
+        throw new RuntimeException('Terjadi kesalahan pada basis data. Silakan periksa kembali data yang dimasukkan.');
     }
 
     return [

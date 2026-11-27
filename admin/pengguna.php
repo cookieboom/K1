@@ -94,6 +94,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     } catch (PDOException $e) {
         // 23505: pelanggaran unik username/email yang lolos validasi awal.
+        if ($e->getCode() !== '23505') {
+            error_log('Gagal menyimpan pengguna: ' . $e->getMessage());
+        }
         $_SESSION['flash'] = $e->getCode() === '23505' ? 'Username atau email sudah dipakai pengguna lain.' : 'Terjadi kesalahan basis data. Coba lagi.';
         if ($aksi === 'ubah' || $aksi === 'reset') {
             $balik = url_query([$aksi => $id_post, 'tambah' => null, $aksi === 'ubah' ? 'reset' : 'ubah' => null]);

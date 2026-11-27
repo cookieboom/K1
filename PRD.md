@@ -286,6 +286,15 @@ Catatan teknis implementasi:
 | **Ketersediaan** | Sistem dapat diakses daring tanpa kendala setiap saat, termasuk pada jeda pergantian sesi toko di siang hari |
 | **Lokalisasi** | Antarmuka berbahasa Indonesia; format mata uang `Rp72.000`; format tanggal lokal seperti "Senin, 13 Okt 2026" |
 
+### 8.1 Validasi Input & Penanganan Galat Basis Data
+
+Menutup temuan audit `BM-05` dan `PRD-14`:
+
+- **Tanggal kalender wajib valid di server.** Seluruh transaksi mutasi — Barang Masuk, Barang Keluar, dan Stock Opname — memvalidasi tanggal dengan `DateTime::createFromFormat('!Y-m-d', $tanggal)` + pembandingan `$dt->format('Y-m-d') === $tanggal` sebelum query dijalankan; `includes/mutasi.php::catat_transaksi()` mengulang validasi ini sebagai lapisan pertahanan kedua. Tanggal mustahil seperti `2026-13-45` atau `2026-02-30` ditolak dengan pesan "Tanggal tidak valid." dan tidak pernah sampai ke PostgreSQL sebagai `SQLSTATE[22008]`.
+- **Nilai integer dibatasi sesuai tipe kolom.** Input `stok_minimum` pada form tambah/ubah produk hanya menerima rentang `0`–`2.147.483.647` (`FILTER_VALIDATE_INT` dengan `min_range`/`max_range`). Nilai `99999999999` ditolak sebagai kesalahan validasi sebelum `INSERT`/`UPDATE`, bukan `SQLSTATE[22003]`.
+- **Detail `PDOException` tidak ditampilkan ke pengguna.** Handler admin dan `includes/mutasi.php` memakai pola `$e instanceof RuntimeException && !$e instanceof PDOException`; pesan `SQLSTATE` lengkap hanya ditulis ke `error_log()` server, sedangkan antarmuka menampilkan pesan umum "Terjadi kesalahan pada basis data. Silakan periksa kembali data yang dimasukkan."
+- **Bukti regresi:** `tests/validasi_error_db_test.php` memverifikasi penolakan dua tanggal mustahil, `stok_minimum` di luar rentang, dan simulasi `PDOException` pada mutasi, memastikan tidak ada teks `SQLSTATE` yang tampil.
+
 ## 9. Arah Desain Antarmuka (UI/UX)
 
 Desain final merujuk pada berkas `Bukti_UI_UX_revisi5.pdf` (menggantikan rancangan *wireframe* awal proposal).

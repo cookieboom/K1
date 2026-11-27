@@ -7,8 +7,10 @@ require_once __DIR__ . '/../includes/query.php';
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     csrf_verify();
     try {
-        $tanggal = (string) ($_POST['tanggal'] ?? '');
-        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $tanggal)) {
+        $tanggalPost = $_POST['tanggal'] ?? '';
+        $tanggal = is_string($tanggalPost) ? trim($tanggalPost) : '';
+        $dt = DateTime::createFromFormat('!Y-m-d', $tanggal);
+        if (!$dt || $dt->format('Y-m-d') !== $tanggal) {
             throw new RuntimeException('Tanggal tidak valid.');
         }
         $id_pemasok = (int) ($_POST['id_pemasok'] ?? 0);
@@ -27,7 +29,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $_SESSION['flash_ok'] = true;
         $_SESSION['draft_selesai'] = 'masuk';
     } catch (RuntimeException $e) {
-        $_SESSION['flash'] = $e->getMessage();
+        if ($e instanceof RuntimeException && !$e instanceof PDOException) {
+            $_SESSION['flash'] = $e->getMessage();
+        } else {
+            error_log('Gagal menyimpan barang masuk: ' . $e->getMessage());
+            $_SESSION['flash'] = 'Terjadi kesalahan pada basis data. Silakan periksa kembali data yang dimasukkan.';
+        }
     }
     header('Location: barang_masuk.php');
     exit;
