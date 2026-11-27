@@ -64,16 +64,25 @@ CREATE TABLE IF NOT EXISTS mutasi_stok (
     keterangan VARCHAR(255)
 );
 
--- Pencarian produk, filter kategori/riwayat, dan email unik untuk login OTP.
-CREATE INDEX IF NOT EXISTS idx_produk_nama ON produk (nama_produk);
-CREATE INDEX IF NOT EXISTS idx_produk_kategori ON produk (id_kategori);
+-- idx_produk_nama/idx_produk_kategori/idx_mutasi_user selalu kalah oleh Seq
+-- Scan tabel kecil dan idx_mutasi_tanggal, jadi hanya menambah beban tulis.
+-- DROP membuat database lama ikut bersih saat skema dijalankan ulang.
+DROP INDEX IF EXISTS idx_mutasi_user;
+DROP INDEX IF EXISTS idx_produk_nama;
+DROP INDEX IF EXISTS idx_produk_kategori;
+
+-- Filter riwayat mutasi: nomor nota, tanggal, pemasok, dan jenis+waktu.
 CREATE INDEX IF NOT EXISTS idx_mutasi_no_transaksi ON mutasi_stok (no_transaksi);
 CREATE INDEX IF NOT EXISTS idx_mutasi_tanggal ON mutasi_stok (tanggal);
-CREATE INDEX IF NOT EXISTS idx_mutasi_user ON mutasi_stok (id_user);
 CREATE INDEX IF NOT EXISTS idx_mutasi_pemasok ON mutasi_stok (id_pemasok);
 CREATE INDEX IF NOT EXISTS idx_mutasi_jenis_tanggal ON mutasi_stok (jenis, tanggal);
--- Posisi stok per produk (stok awal/akhir laporan): DISTINCT ON (id_produk) ORDER BY tanggal DESC.
-CREATE INDEX IF NOT EXISTS idx_mutasi_produk_tanggal ON mutasi_stok (id_produk, tanggal DESC);
+-- Posisi stok per produk (stok awal/akhir laporan) memakai CROSS JOIN LATERAL
+-- LIMIT 1. INCLUDE stok_sesudah + id_mutasi DESC sebagai pemecah seri tanggal
+-- supaya PostgreSQL cukup Index-Only Scan, tanpa lompat ke heap.
+DROP INDEX IF EXISTS idx_mutasi_produk_tanggal;
+CREATE INDEX idx_mutasi_produk_tanggal
+    ON mutasi_stok (id_produk, tanggal DESC, id_mutasi DESC)
+    INCLUDE (stok_sesudah);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_unique ON users (LOWER(email)) WHERE email IS NOT NULL;
 
 -- Nomor transaksi berurutan: BM-0001 (barang masuk), BK-0001 (barang keluar),

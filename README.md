@@ -239,7 +239,7 @@ Prinsip integritas data yang wajib dijaga kode program:
 
 Harga beli dan jual difungsikan sebagai referensi informasi visual staf dan pembeli — sistem tidak mencatat nilai transaksi keuangan nominal.
 
-Indeks performa: `sql/01_schema.sql` memasang `idx_produk_nama`, `idx_produk_kategori`, `idx_mutasi_no_transaksi`, `idx_mutasi_tanggal`, `idx_mutasi_user`, `idx_mutasi_pemasok`, `idx_mutasi_jenis_tanggal`, `idx_mutasi_produk_tanggal`, serta `idx_users_email_unique` untuk filter laporan dan pagination. Semua daftar utama memakai `COUNT(*)` + `LIMIT/OFFSET` di `includes/query.php` (`ambil_halaman()`, `halaman_produk()`, `halaman_kategori()`), bukan memuat seluruh tabel ke browser.
+Indeks performa: `sql/01_schema.sql` memasang `idx_mutasi_no_transaksi`, `idx_mutasi_tanggal`, `idx_mutasi_pemasok`, `idx_mutasi_jenis_tanggal`, `idx_mutasi_produk_tanggal` (covering: `INCLUDE (stok_sesudah)` untuk stok awal/akhir laporan), serta `idx_users_email_unique` untuk filter laporan dan pagination. Indeks `idx_produk_nama`, `idx_produk_kategori`, dan `idx_mutasi_user` sengaja tidak dipasang karena planner selalu memilih `Seq Scan`/`idx_mutasi_tanggal`. Semua daftar utama memakai `COUNT(*)` + `LIMIT/OFFSET` di `includes/query.php` (`ambil_halaman()`, `halaman_produk()`, `halaman_kategori()`), bukan memuat seluruh tabel ke browser.
 
 ## Mekanisme Kerja Autentikasi
 

@@ -359,24 +359,28 @@ function ambil_rekap_mutasi(string $dari, string $sampai, array $filter = []): a
 
     // Posisi stok (awal & akhir) hanya bergantung pada kategori, bukan jenis
     // mutasi atau pencatat: filter keduanya sengaja tidak diteruskan.
-    $posisi = fn(string $syaratTanggal) => $pdo->prepare(
-        'SELECT COALESCE(SUM(t.stok_sesudah), 0)
-           FROM (
-                SELECT DISTINCT ON (m.id_produk) m.stok_sesudah
-                  FROM mutasi_stok m
-                  JOIN produk pr USING (id_produk)
-                 WHERE ' . $syaratTanggal
-                  . (isset($nilai[':id_kategori']) ? ' AND pr.id_kategori = :id_kategori' : '') . '
-                 ORDER BY m.id_produk, m.tanggal DESC, m.id_mutasi DESC
-           ) t'
-    );
+    // LATERAL LIMIT 1 per produk memakai Index-Only Scan covering index
+    // idx_mutasi_produk_tanggal; DISTINCT ON memindai seluruh mutasi_stok.
+    $posisi = function (string $syaratTanggal, array $param) use ($pdo): int {
+        $stmt = $pdo->prepare(
+            'SELECT COALESCE(SUM(l.stok_sesudah), 0)
+               FROM produk p
+               CROSS JOIN LATERAL (
+                    SELECT m.stok_sesudah
+                      FROM mutasi_stok m
+                     WHERE m.id_produk = p.id_produk
+                       AND m.tanggal < ' . $syaratTanggal . '
+                     ORDER BY m.tanggal DESC, m.id_mutasi DESC
+                     LIMIT 1
+               ) l'
+            . (isset($param[':id_kategori']) ? ' WHERE p.id_kategori = :id_kategori' : '')
+        );
+        $stmt->execute($param);
+        return (int) $stmt->fetchColumn();
+    };
     $param = array_intersect_key($nilai, [':dari' => true, ':sampai' => true, ':id_kategori' => true]);
-    $awal = $posisi('m.tanggal < :dari');
-    $awal->execute(array_intersect_key($param, [':dari' => true, ':id_kategori' => true]));
-    $stok_awal = (int) $awal->fetchColumn();
-    $akhir = $posisi('m.tanggal < (:sampai::date + 1)');
-    $akhir->execute(array_intersect_key($param, [':sampai' => true, ':id_kategori' => true]));
-    $stok_akhir = (int) $akhir->fetchColumn();
+    $stok_awal = $posisi(':dari', array_intersect_key($param, [':dari' => true, ':id_kategori' => true]));
+    $stok_akhir = $posisi('(:sampai::date + 1)', array_intersect_key($param, [':sampai' => true, ':id_kategori' => true]));
 
     return [
         'total_transaksi' => (int) $rekap['total_transaksi'],
