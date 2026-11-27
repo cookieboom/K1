@@ -28,7 +28,7 @@ Mata kuliah terintegrasi: Manajemen Proyek, Desain dan Pemrograman Web, Basis Da
 
 ## Status Proyek
 
-Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produk, kategori, pemasok, pengguna, mutasi), otorisasi per peran, **pencatatan transaksi barang masuk/keluar** (stok + `mutasi_stok` dalam satu transaksi DB, nomor `BM-/BK-` otomatis), **halaman Cek Harga** untuk penjaga, **CRUD produk** (kode `PRD-###` otomatis, foto *smart resize*/WebP, ekspor CSV), **Stock Opname** (lembar hitung fisik, penyesuaian `SO-####`, riwayat), **modul Pemasok**, **modul Pengguna**, **Laporan Persediaan** (filter, rekap, unduh CSV, cetak), serta **Dasbor pemilik** (kartu harian, nilai persediaan, kerugian, tren 7 hari, terlaris, aktivitas terbaru, perlu restok). Daftar utama memakai **pagination SQL** `LIMIT/OFFSET` + pencarian `ILIKE` dengan *escape wildcard* (`pola_cari()`) + **AJAX partial swap**; formulir transaksi menyimpan **draft multi-item** di `sessionStorage`. Yang belum: *rate limiting* login, kop/ringkasan pada tata letak cetak, audit sesi opname tanpa selisih, dan pemolesan aksesibilitas.
+Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produk, kategori, pemasok, pengguna, mutasi), otorisasi per peran, **pencatatan transaksi barang masuk/keluar** (stok + `mutasi_stok` dalam satu transaksi DB, nomor `BM-/BK-` otomatis), **pelacakan batch kedaluwarsa FEFO** (`tanggal_expired` + `sisa_batch` per batch masuk, pengurangan otomatis *First Expired First Out*, panel peringatan di Dasbor dan indikator di Stock Opname), **halaman Cek Harga** untuk penjaga, **CRUD produk** (kode `PRD-###` otomatis, foto *smart resize*/WebP, ekspor CSV), **Stock Opname** (lembar hitung fisik, penyesuaian `SO-####`, riwayat), **modul Pemasok**, **modul Pengguna**, **Laporan Persediaan** (filter, rekap, unduh CSV, cetak), serta **Dasbor pemilik** (kartu harian, nilai persediaan, kerugian, tren 7 hari, terlaris, aktivitas terbaru, perlu restok, perlu perhatian kedaluwarsa). Daftar utama memakai **pagination SQL** `LIMIT/OFFSET` + pencarian `ILIKE` dengan *escape wildcard* (`pola_cari()`) + **AJAX partial swap**; formulir transaksi menyimpan **draft multi-item** di `sessionStorage`. Yang belum: *rate limiting* login, kop/ringkasan pada tata letak cetak, audit sesi opname tanpa selisih, dan pemolesan aksesibilitas.
 
 | Bagian | Kondisi |
 |---|---|
@@ -38,9 +38,9 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 | Data Produk (`admin/produk.php`) | ✅ Tabel, cari, filter DB, paginasi SQL 5 baris via `halaman_produk()`, ekspor CSV; ubah/hapus berfungsi (hapus ditolak bila ada riwayat mutasi) |
 | Kategori (`admin/kategori.php`) | ✅ Daftar + jumlah produk dari DB, cari, paginasi SQL 5 baris via `halaman_kategori()`; tambah/ubah/hapus tersimpan (hapus ditolak bila masih dipakai produk) |
 | Tambah/Ubah Produk (`admin/produk_tambah.php`) | ✅ Simpan & perbarui DB — kode `PRD-###` otomatis, kategori dinamis dari DB, foto JPG/PNG/WEBP ≤2 MB dengan *smart resize* (maks 1000px, kualitas 85%, WebP) |
-| Barang Masuk / Keluar | ✅ Tersimpan ke DB + paginasi SQL 5 baris + draft `sessionStorage`; satu transaksi per formulir, stok diperbarui, `mutasi_stok` tercatat, nomor `BM-/BK-` dari *sequence* PostgreSQL. Ringkasan produk/unit di halaman Barang Masuk (IN-4) belum dirender |
-| Dasbor (`admin/index.php`) | ✅ Kartu masuk/keluar hari ini + pembanding kemarin, nilai persediaan, kerugian bulan ini, tren 7 hari, terlaris, aktivitas terbaru, dan panel perlu restok; diagram donat & indikator sesi jaga belum |
-| Stock Opname (`admin/stock_opname.php`) | ✅ Lembar hitung fisik, ringkasan status, paginasi SQL 10 baris + draft `sessionStorage` lintas halaman, penyesuaian `SO-####`, riwayat per nomor |
+| Barang Masuk / Keluar | ✅ Tersimpan ke DB + paginasi SQL 5 baris + draft `sessionStorage`; satu transaksi per formulir, stok diperbarui, `mutasi_stok` tercatat, nomor `BM-/BK-` dari *sequence* PostgreSQL. Barang masuk menerima tanggal kedaluwarsa per baris (batch berbeda tanggal = baris mutasi terpisah); barang keluar dan opname minus memotong `sisa_batch` secara FEFO. Ringkasan produk/unit di halaman Barang Masuk (IN-4) belum dirender |
+| Dasbor (`admin/index.php`) | ✅ Kartu masuk/keluar hari ini + pembanding kemarin, nilai persediaan, kerugian bulan ini, tren 7 hari, terlaris, aktivitas terbaru, panel perlu restok, dan panel "Perlu perhatian kedaluwarsa" (badge Expired/Hampir Expired + sisa unit batch); diagram donat & indikator sesi jaga belum |
+| Stock Opname (`admin/stock_opname.php`) | ✅ Lembar hitung fisik, ringkasan status, paginasi SQL 10 baris + draft `sessionStorage` lintas halaman, penyesuaian `SO-####`, riwayat per nomor, indikator `N unit expired` pada produk yang masih menyimpan batch kedaluwarsa |
 | Pemasok (`admin/pemasok.php`, `admin/pemasok_tambah.php`) | ✅ Grid kartu + panel detail (kontak, pasokan bulan ini, riwayat nomor BM) + tambah/ubah; cari client-side |
 | Laporan (`admin/laporan.php`) | ✅ Filter periode/jenis/kategori/pencatat, kartu rekap, riwayat mutasi dengan paginasi SQL 7 baris (`?hal=`), unduh CSV (BOM UTF-8), cetak semua baris (`?semua=1`) |
 | Pengguna (`admin/pengguna.php`) | ✅ Tab peran, tambah penjaga, ubah profil, atur ulang sandi, sakelar aktif/nonaktif (dilarang menonaktifkan akun sendiri) |
@@ -113,8 +113,8 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 │   ├── panel_hari_ini.php    Panel samping transaksi hari ini (masuk/keluar)
 │   ├── riwayat_laporan.php   Tabel riwayat mutasi + navigasi halaman laporan
 │   ├── riwayat_opname.php    Riwayat penyesuaian opname per nomor
-│   ├── mutasi.php            Penyimpanan transaksi: catat_transaksi(), catat_opname(), baris_dari_post(), nomor_transaksi()
-│   └── query.php             Seluruh SQL: produk, kategori, pemasok, pengguna, opname, mutasi, rekap & riwayat laporan
+│   ├── mutasi.php            Penyimpanan transaksi: catat_transaksi(), catat_opname(), baris_dari_post(), nomor_transaksi(), validasi tanggal kedaluwarsa & FEFO (kurangi_batch_fefo())
+│   └── query.php             Seluruh SQL: produk, kategori, pemasok, pengguna, opname, mutasi, rekap & riwayat laporan, pantauan batch kedaluwarsa (ambil_pantauan_expired())
 ├── assets/
 │   ├── css/style.css         Seluruh aturan styling, desain sistem, dan `@media print` laporan
 │   ├── js/app.js             Stepper, hitung stok, pencarian, preview/kompresi foto, paginasi AJAX, draft, infinite scroll, cetak
@@ -123,9 +123,10 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 ├── sql/
 │   ├── 01_schema.sql         Skema 5 tabel + kolom email + seluruh index + sequence nomor transaksi
 │   ├── 02_seed.sql           Ekstensi pgcrypto + 2 akun default (pemilik & penjaga)
-│   └── 03_seed_demo.sql      Data contoh: 8 kategori, 8 produk, 3 pemasok (aman dijalankan berulang)
+│   └── 03_seed_demo.sql      Data contoh: 8 kategori, 8 produk, 3 pemasok + 4 batch kedaluwarsa contoh (aman dijalankan berulang)
 ├── tests/
 │   ├── opname_test.php       Cek integrasi catat_opname() (produk uji dibersihkan otomatis)
+│   ├── expired_fefo_test.php Cek integrasi batch kedaluwarsa: 2 batch, pemotongan FEFO, pantauan expired
 │   └── otp_test.php          Cek logika OTP tanpa mengirim email
 └── docs/                     Dokumen acuan proposal & UI/UX PDF
 ```
@@ -143,7 +144,7 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
    psql -d sembako_a1 -f sql/03_seed_demo.sql
    ```
 
-   Skema dan seeder bersifat idempoten (`IF NOT EXISTS` / `ON CONFLICT`). `01_schema.sql` juga menambahkan kolom `email` dan seluruh index lewat `ALTER TABLE`/`CREATE INDEX IF NOT EXISTS`, jadi aman dijalankan ulang pada database lama.
+   Skema dan seeder bersifat idempoten (`IF NOT EXISTS` / `ON CONFLICT`). `01_schema.sql` juga menambahkan kolom `email`, kolom batch `tanggal_expired`/`sisa_batch`, dan seluruh index lewat `ALTER TABLE`/`CREATE INDEX IF NOT EXISTS`, jadi aman dijalankan ulang pada database lama. `03_seed_demo.sql` menambahkan satu transaksi contoh `BM-SEED` berisi 4 batch kedaluwarsa untuk 4 produk pertama (urut nama produk): 2 batch sudah kedaluwarsa dan 2 batch hampir kedaluwarsa; baris ini dilewati bila `BM-SEED` sudah ada.
 
    **Membersihkan/mengulang data dummy:** reset seluruh data contoh beserta nomor transaksi, lalu muat ulang seeder. Akun pengguna tidak ikut terhapus.
 
@@ -227,7 +228,7 @@ Berkas `sql/01_schema.sql` mendefinisikan lima tabel utama:
 | `kategori` | Kategori kelompok barang (nama + deskripsi opsional) |
 | `pemasok` | Data mitra pemasok (nama kontak, nomor HP, alamat) — entitas data murni tanpa akses login |
 | `produk` | Master produk: kode unik, nama produk, satuan, harga beli/jual, `stok`, `stok_minimum`, nama berkas foto |
-| `mutasi_stok` | Rekaman mutasi stok bersifat *append-only*: jenis (`masuk`/`keluar`/`opname`), alasan, jumlah, riwayat stok sebelum/sesudah, no. transaksi, dan stempel waktu |
+| `mutasi_stok` | Rekaman mutasi stok bersifat *append-only*: jenis (`masuk`/`keluar`/`opname`), alasan, jumlah, riwayat stok sebelum/sesudah, no. transaksi, dan stempel waktu. Khusus jenis `masuk`: `tanggal_expired DATE NULL` dan `sisa_batch INTEGER NULL` (sisa unit batch, diisi = `jumlah` saat masuk) untuk pelacakan FEFO |
 
 Prinsip integritas data yang wajib dijaga kode program:
 
@@ -236,10 +237,11 @@ Prinsip integritas data yang wajib dijaga kode program:
 3. Seluruh rincian barang dalam satu formulir kirim harus menggunakan satu nomor transaksi yang sama: `BM-####` (masuk), `BK-####` (keluar), atau `SO-####` (opname). Nomor diambil dari *sequence* PostgreSQL `bm_seq`/`bk_seq`/`so_seq` (lihat `sql/01_schema.sql`); transaksi yang gagal dapat meninggalkan celah nomor — diterima.
 4. Relasi `id_pemasok` hanya diisi pada mutasi barang masuk. Rekaman transaksi masa lalu tidak boleh hilang meski akun pembuatnya dinonaktifkan, dan penghapusan data kategori/pemasok wajib diblokir jika data tersebut masih digunakan.
 5. Stock opname hanya menulis `mutasi_stok` untuk produk yang **selisih** (`stok_fisik != stok_sistem`); nilai `jumlah` bertanda (`+` menambah, `-` mengurangi). Produk yang sudah sesuai tidak menghasilkan baris karena stoknya tidak berubah.
+6. **Pelacakan batch kedaluwarsa (FEFO):** barang masuk dengan tanggal kedaluwarsa disimpan sebagai batch (`tanggal_expired`, `sisa_batch` = jumlah masuk). Produk yang sama dengan tanggal berbeda menjadi baris mutasi terpisah; tanggal sama digabung. Setiap pengurangan stok (barang keluar semua alasan, termasuk `kedaluwarsa`, serta opname minus) memotong `sisa_batch` batch aktif berurutan `tanggal_expired ASC NULLS LAST, tanggal ASC, id_mutasi ASC`. Batch bersisa 0 otomatis hilang dari peringatan Dasbor/Stock Opname.
 
 Harga beli dan jual difungsikan sebagai referensi informasi visual staf dan pembeli — sistem tidak mencatat nilai transaksi keuangan nominal.
 
-Indeks performa: `sql/01_schema.sql` memasang `idx_mutasi_no_transaksi`, `idx_mutasi_tanggal`, `idx_mutasi_pemasok`, `idx_mutasi_jenis_tanggal`, `idx_mutasi_produk_tanggal` (covering: `INCLUDE (stok_sesudah)` untuk stok awal/akhir laporan), serta `idx_users_email_unique` untuk filter laporan dan pagination. Indeks `idx_produk_nama`, `idx_produk_kategori`, dan `idx_mutasi_user` sengaja tidak dipasang karena planner selalu memilih `Seq Scan`/`idx_mutasi_tanggal`. Semua daftar utama memakai `COUNT(*)` + `LIMIT/OFFSET` di `includes/query.php` (`ambil_halaman()`, `halaman_produk()`, `halaman_kategori()`), bukan memuat seluruh tabel ke browser.
+Indeks performa: `sql/01_schema.sql` memasang `idx_mutasi_no_transaksi`, `idx_mutasi_tanggal`, `idx_mutasi_pemasok`, `idx_mutasi_jenis_tanggal`, `idx_mutasi_produk_tanggal` (covering: `INCLUDE (stok_sesudah)` untuk stok awal/akhir laporan), `idx_users_email_unique`, serta **`idx_mutasi_expired_aktif`** — indeks parsial `(id_produk, tanggal_expired ASC, id_mutasi ASC)` dengan predikat `jenis = 'masuk' AND tanggal_expired IS NOT NULL AND sisa_batch > 0` untuk pencarian batch aktif yang mendekati/melewati kedaluwarsa. Indeks `idx_produk_nama`, `idx_produk_kategori`, dan `idx_mutasi_user` sengaja tidak dipasang karena planner selalu memilih `Seq Scan`/`idx_mutasi_tanggal`. Semua daftar utama memakai `COUNT(*)` + `LIMIT/OFFSET` di `includes/query.php` (`ambil_halaman()`, `halaman_produk()`, `halaman_kategori()`), bukan memuat seluruh tabel ke browser.
 
 ## Mekanisme Kerja Autentikasi
 
@@ -320,6 +322,9 @@ Telah diuji dan diverifikasi langsung pada basis data lokal `sembako_a1` (menggu
 - [x] Riwayat opname memuat satu grup `SO-0001`, jumlah item penyesuaian, dan total selisih; data uji lalu dibersihkan (`DELETE` mutasi opname, stok 4/5 dikembalikan, `setval('so_seq', 1, false)`)
 - [x] Logika `app.js` diuji dengan Edge headless: status `Sesuai`/`Selisih`/`Belum`, selisih bertanda, `required` pada catatan selisih, dan ringkasan mengikuti hasil filter server
 - [x] `php tests/opname_test.php` → `OK: stock opname`; produk uji dihapus, mutasi uji bersih, `so_seq` kembali `1, false`
+- [x] `php tests/expired_fefo_test.php` → `OK: batch expired FEFO`; dua batch beda tanggal, pemotongan FEFO, dan pantauan expired terverifikasi, data uji dibersihkan
+- [x] Seed `BM-SEED`: 4 batch contoh tersisip untuk 4 produk pertama Stock Opname; Dasbor menampilkan badge Expired/Hampir Expired dan Stock Opname menampilkan indikator unit expired
+- [x] `php -l` bersih untuk `includes/mutasi.php`, `includes/query.php`, `admin/index.php`, `admin/stock_opname.php`, dan `tests/expired_fefo_test.php`
 - [x] Cek Harga: 8 kartu tampil untuk kedua peran; `?q=indomie` → 1 kartu/"1 hasil"; `?kategori=2` → hanya Minyak, chip aktif + `aria-current`; kombinasi `q`+`kategori` bekerja
 - [x] Cek Harga: kata kunci tanpa hasil → 0 kartu, "0 hasil", pesan kosong tampil; `?q=<script>` ter-*escape* (tidak ada HTML mentah)
 - [x] Cek Harga: status/minimum benar (Bimoli 2/min 12 → Menipis + `text-warning`, `progress max=36 value=2`; Beras → Tersedia + `text-primary`); tidak ada atribut `style=` (CSP)

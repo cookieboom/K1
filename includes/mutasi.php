@@ -36,16 +36,45 @@ function alasan_mutasi($nilai): ?string
     return $kunci;
 }
 
+// Validasi ketat tanggal kedaluwarsa batch. Kosong/absen = tanpa kedaluwarsa.
+function tanggal_expired($nilai): ?string
+{
+    if ($nilai === null) {
+        return null;
+    }
+    if (!is_scalar($nilai)) {
+        throw new RuntimeException('Tanggal kedaluwarsa tidak valid.');
+    }
+
+    $tanggal = trim((string) $nilai);
+    if ($tanggal === '') {
+        return null;
+    }
+
+    $t = DateTime::createFromFormat('!Y-m-d', $tanggal);
+    if (!$t || $t->format('Y-m-d') !== $tanggal) {
+        throw new RuntimeException('Tanggal kedaluwarsa "' . $tanggal . '" tidak valid. Gunakan format tahun-bulan-hari.');
+    }
+
+    return $tanggal;
+}
+
 // Mengambil kiriman tabel mutasi dari form. id_produk[] dan jumlah[] harus
-// sejajar; alasan[] opsional (hanya dipakai barang keluar).
+// sejajar; alasan[] dan kedaluwarsa[] opsional (masing-masing untuk barang
+// keluar dan barang masuk).
 function baris_dari_post(): array
 {
     $ids = $_POST['id_produk'] ?? [];
     $jumlah = $_POST['jumlah'] ?? [];
     $alasan = $_POST['alasan'] ?? [];
+    $kedaluwarsa = $_POST['kedaluwarsa'] ?? [];
 
     if (!is_array($ids) || !is_array($jumlah) || count($ids) !== count($jumlah)) {
         throw new RuntimeException('Data barang tidak valid. Muat ulang halaman.');
+    }
+    // Form barang keluar tidak mengirim kedaluwarsa[]; bila dikirim harus sejajar.
+    if ($kedaluwarsa !== [] && (!is_array($kedaluwarsa) || count($kedaluwarsa) !== count($ids))) {
+        throw new RuntimeException('Data kedaluwarsa tidak valid. Muat ulang halaman.');
     }
 
     $baris = [];
@@ -54,10 +83,42 @@ function baris_dari_post(): array
             'id_produk' => (int) $id,
             'jumlah' => (int) ($jumlah[$i] ?? 0),
             'alasan' => is_array($alasan) ? ($alasan[$i] ?? null) : null,
+            'kedaluwarsa' => is_array($kedaluwarsa) ? ($kedaluwarsa[$i] ?? '') : '',
         ];
     }
 
     return $baris;
+}
+
+// FEFO: potong sisa_batch dari batch masuk yang paling dekat/lewat
+// kedaluwarsa lebih dulu. Stok lama tanpa batch tidak ikut dipotong.
+function kurangi_batch_fefo(int $id_produk, int $jumlah): void
+{
+    global $pdo;
+    if ($jumlah <= 0) {
+        return;
+    }
+
+    $stmt = $pdo->prepare(
+        "SELECT id_mutasi, sisa_batch
+           FROM mutasi_stok
+          WHERE id_produk = ? AND jenis = 'masuk' AND sisa_batch > 0
+       ORDER BY tanggal_expired ASC NULLS LAST, tanggal ASC, id_mutasi ASC
+             FOR UPDATE"
+    );
+    $stmt->execute([$id_produk]);
+    $batch = $stmt->fetchAll();
+
+    $ubah = $pdo->prepare('UPDATE mutasi_stok SET sisa_batch = sisa_batch - ? WHERE id_mutasi = ?');
+    $sisa = $jumlah;
+    foreach ($batch as $b) {
+        if ($sisa <= 0) {
+            break;
+        }
+        $ambil = min($sisa, (int) $b['sisa_batch']);
+        $ubah->execute([$ambil, (int) $b['id_mutasi']]);
+        $sisa -= $ambil;
+    }
 }
 
 // $kepala: jenis (masuk|keluar), tanggal (Y-m-d), id_user, id_pemasok (masuk).
@@ -68,17 +129,24 @@ function catat_transaksi(array $kepala, array $baris): array
 
     $masuk = ($kepala['jenis'] ?? '') === 'masuk';
 
-    // Baris tanpa jumlah dilewati; id produk ganda digabung jadi satu mutasi.
+    // Baris tanpa jumlah dilewati. Produk ganda digabung, kecuali barang masuk
+    // dengan tanggal kedaluwarsa berbeda: tiap tanggal adalah batch tersendiri.
     $gabung = [];
     $alasan = [];
+    $expired = [];
+    $idProduk = [];
     foreach ($baris as $b) {
         $id = (int) ($b['id_produk'] ?? 0);
         $jumlah = (int) ($b['jumlah'] ?? 0);
         if ($id <= 0 || $jumlah <= 0) {
             continue;
         }
-        $gabung[$id] = ($gabung[$id] ?? 0) + $jumlah;
-        $alasan[$id] = $alasan[$id] ?? alasan_mutasi($b['alasan'] ?? null);
+        $exp = $masuk ? tanggal_expired($b['kedaluwarsa'] ?? null) : null;
+        $kunci = $masuk ? $id . '|' . ($exp ?? '') : (string) $id;
+        $gabung[$kunci] = ($gabung[$kunci] ?? 0) + $jumlah;
+        $alasan[$kunci] = $alasan[$kunci] ?? alasan_mutasi($b['alasan'] ?? null);
+        $expired[$kunci] = $exp;
+        $idProduk[$kunci] = $id;
     }
 
     if (!$gabung) {
@@ -88,7 +156,7 @@ function catat_transaksi(array $kepala, array $baris): array
     $pdo->beginTransaction();
 
     try {
-        $ids = array_keys($gabung);
+        $ids = array_values(array_unique($idProduk));
         $tanda = implode(',', array_fill(0, count($ids), '?'));
         $stmt = $pdo->prepare("SELECT id_produk, nama_produk, stok FROM produk WHERE id_produk IN ($tanda) FOR UPDATE");
         $stmt->execute($ids);
@@ -101,7 +169,8 @@ function catat_transaksi(array $kepala, array $baris): array
         }
 
         if (!$masuk) {
-            foreach ($gabung as $id => $jumlah) {
+            foreach ($gabung as $kunci => $jumlah) {
+                $id = $idProduk[$kunci];
                 $stok = (int) $produk[$id]['stok'];
                 if ($jumlah > $stok) {
                     throw new RuntimeException('Jumlah keluar melebihi stok ' . $produk[$id]['nama_produk'] . ' (' . $stok . ' tersisa).');
@@ -115,13 +184,15 @@ function catat_transaksi(array $kepala, array $baris): array
         $ubah = $pdo->prepare('UPDATE produk SET stok = stok + ? WHERE id_produk = ?');
         $catat = $pdo->prepare(
             'INSERT INTO mutasi_stok
-                (id_produk, id_user, id_pemasok, no_transaksi, jenis, alasan, jumlah, stok_sebelum, stok_sesudah, tanggal)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                (id_produk, id_user, id_pemasok, no_transaksi, jenis, alasan, jumlah, stok_sebelum, stok_sesudah, tanggal, tanggal_expired, sisa_batch)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
 
-        foreach ($gabung as $id => $jumlah) {
+        foreach ($gabung as $kunci => $jumlah) {
+            $id = $idProduk[$kunci];
             $sebelum = (int) $produk[$id]['stok'];
             $sesudah = $masuk ? $sebelum + $jumlah : $sebelum - $jumlah;
+            $produk[$id]['stok'] = $sesudah;
 
             $ubah->execute([$masuk ? $jumlah : -$jumlah, $id]);
             $catat->execute([
@@ -130,12 +201,18 @@ function catat_transaksi(array $kepala, array $baris): array
                 $masuk ? ($kepala['id_pemasok'] ?? null) : null,
                 $nomor,
                 $masuk ? 'masuk' : 'keluar',
-                $masuk ? null : $alasan[$id],
+                $masuk ? null : $alasan[$kunci],
                 $jumlah,
                 $sebelum,
                 $sesudah,
                 $tanggal,
+                $masuk ? $expired[$kunci] : null,
+                $masuk ? $jumlah : null,
             ]);
+
+            if (!$masuk) {
+                kurangi_batch_fefo($id, $jumlah);
+            }
         }
 
         $pdo->commit();
@@ -147,7 +224,7 @@ function catat_transaksi(array $kepala, array $baris): array
         throw $e instanceof RuntimeException ? $e : new RuntimeException('Gagal menyimpan transaksi. Coba lagi.');
     }
 
-    return ['nomor' => $nomor, 'produk' => count($gabung), 'unit' => array_sum($gabung)];
+    return ['nomor' => $nomor, 'produk' => count($ids), 'unit' => array_sum($gabung)];
 }
 
 // Menyimpan penyesuaian stock opname. Hanya produk dengan selisih yang
@@ -257,6 +334,11 @@ function catat_opname(array $kepala, array $baris): array
                     $waktu,
                     $p['keterangan'],
                 ]);
+
+                // Selisih minus berarti stok berkurang: potong batch FEFO juga.
+                if ($p['selisih'] < 0) {
+                    kurangi_batch_fefo($p['id_produk'], -$p['selisih']);
+                }
             }
         }
 

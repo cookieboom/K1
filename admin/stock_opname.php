@@ -67,6 +67,14 @@ $kategori_aktif = get_teks('kategori');
 $halaman = halaman_produk($q, $kategori_aktif, 10, (int) get_teks('hal'));
 $barang = $halaman['baris'];
 $kategori = ambil_kategori();
+// Produk yang masih menyimpan batch expired aktif, agar petugas ingat
+// memisahkan barang kedaluwarsa saat hitung fisik.
+$expired = [];
+foreach (ambil_pantauan_expired() as $b) {
+    if ((int) $b['sudah_expired'] === 1) {
+        $expired[(int) $b['id_produk']] = ($expired[(int) $b['id_produk']] ?? 0) + (int) $b['sisa_batch'];
+    }
+}
 $total_produk = jumlah_produk();
 $riwayat = riwayat_opname(10, (int) get_teks('rhal'));
 if (get_teks('potongan') !== '') {
@@ -220,6 +228,9 @@ include __DIR__ . '/../includes/header_admin.php';
                                                 <div>
                                                     <h4><?php echo e($p['nama_produk']); ?></h4>
                                                     <p class="muted small"><?php echo e($p['kode_produk']); ?></p>
+                                                    <?php if (isset($expired[$id])): ?>
+                                                        <p class="small text-danger"><?php echo ikon('alert', 14); ?><?php echo (int) $expired[$id]; ?> unit expired</p>
+                                                    <?php endif; ?>
                                                 </div>
                                             </div>
                                         </td>

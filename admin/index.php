@@ -10,6 +10,8 @@ $persediaan = nilai_persediaan();
 $rekap_bulan = ambil_rekap_mutasi(date('Y-m-01'), $hari_ini);
 $restok = produk_perlu_restok(8);
 $total_restok = $restok ? (int) $restok[0]['total'] : 0;
+$pantau_expired = ambil_pantauan_expired();
+$tampil_expired = array_slice($pantau_expired, 0, 6);
 $tren = tren_mutasi(7);
 $terlaris = produk_terlaris_bulan_ini(5);
 $aktivitas = ambil_riwayat_mutasi('1970-01-01', $hari_ini, [], 5);
@@ -121,7 +123,35 @@ include __DIR__ . '/../includes/header_admin.php';
                     </div>
                 </div>
 
-                <article class="card card--soft stack aside">
+                <div class="stack aside">
+                <article class="card card--soft stack">
+                    <h3 class="row"><?php echo ikon('alert', 18); ?>Perlu perhatian kedaluwarsa (<?php echo count($pantau_expired); ?>)</h3>
+                    <?php if (!$pantau_expired): ?>
+                        <p class="muted small">Tidak ada batch yang mendekati kedaluwarsa.</p>
+                    <?php endif; ?>
+                    <ul class="stack">
+                        <?php foreach ($tampil_expired as $b): ?>
+                            <?php $exp = strtotime($b['tanggal_expired']); ?>
+                            <li class="row between">
+                                <div>
+                                    <h4><?php echo e($b['nama_produk']); ?></h4>
+                                    <p class="muted small"><?php echo e($b['kode_produk']); ?> · sisa <?php echo (int) $b['sisa_batch'] . ' ' . e(strtolower($b['satuan'])); ?> · <?php echo date('j', $exp) . ' ' . $bulan[date('n', $exp) - 1] . ' ' . date('Y', $exp); ?></p>
+                                </div>
+                                <?php if ((int) $b['sudah_expired'] === 1): ?>
+                                    <span class="status status_out">Expired</span>
+                                <?php else: ?>
+                                    <span class="status status_low">Hampir Expired</span>
+                                <?php endif; ?>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                    <?php if (count($pantau_expired) > count($tampil_expired)): ?>
+                        <p class="muted small">+<?php echo count($pantau_expired) - count($tampil_expired); ?> batch lain.</p>
+                    <?php endif; ?>
+                    <a class="btn" href="barang_keluar.php"><?php echo ikon('keluar', 16); ?>Catat barang keluar</a>
+                </article>
+
+                <article class="card card--soft stack">
                     <h3 class="row"><?php echo ikon('alert', 18); ?>Perlu restok (<?php echo $total_restok; ?>)</h3>
                     <?php if (!$restok): ?>
                         <p class="muted small">Semua stok di atas batas minimum.</p>
@@ -142,5 +172,6 @@ include __DIR__ . '/../includes/header_admin.php';
                         <a class="small" href="produk.php">Lihat semua produk →</a>
                     <?php endif; ?>
                 </article>
+            </div>
             </div>
 <?php include __DIR__ . '/../includes/footer.php'; ?>

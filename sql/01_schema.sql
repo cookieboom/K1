@@ -61,8 +61,16 @@ CREATE TABLE IF NOT EXISTS mutasi_stok (
     stok_sebelum INTEGER NOT NULL CHECK (stok_sebelum >= 0),
     stok_sesudah INTEGER NOT NULL CHECK (stok_sesudah >= 0),
     tanggal TIMESTAMP NOT NULL DEFAULT NOW(),
-    keterangan VARCHAR(255)
+    keterangan VARCHAR(255),
+    -- Batch FEFO: hanya baris 'masuk' yang punya tanggal kedaluwarsa dan
+    -- sisa stok batch. NULL untuk 'keluar'/'opname' dan masuk tanpa tanggal.
+    tanggal_expired DATE NULL,
+    sisa_batch INTEGER NULL
 );
+
+-- Database lama: CREATE TABLE IF NOT EXISTS tidak menambah kolom baru.
+ALTER TABLE mutasi_stok ADD COLUMN IF NOT EXISTS tanggal_expired DATE NULL;
+ALTER TABLE mutasi_stok ADD COLUMN IF NOT EXISTS sisa_batch INTEGER NULL;
 
 -- idx_produk_nama/idx_produk_kategori/idx_mutasi_user selalu kalah oleh Seq
 -- Scan tabel kecil dan idx_mutasi_tanggal, jadi hanya menambah beban tulis.
@@ -84,6 +92,11 @@ CREATE INDEX idx_mutasi_produk_tanggal
     ON mutasi_stok (id_produk, tanggal DESC, id_mutasi DESC)
     INCLUDE (stok_sesudah);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_unique ON users (LOWER(email)) WHERE email IS NOT NULL;
+-- Batch aktif yang mendekati/melewati kedaluwarsa: parsial supaya hanya
+-- baris masuk bertanggal dan bersisa yang masuk indeks.
+CREATE INDEX IF NOT EXISTS idx_mutasi_expired_aktif
+    ON mutasi_stok (id_produk, tanggal_expired ASC, id_mutasi ASC)
+    WHERE jenis = 'masuk' AND tanggal_expired IS NOT NULL AND sisa_batch > 0;
 
 -- Nomor transaksi berurutan: BM-0001 (barang masuk), BK-0001 (barang keluar),
 -- SO-0001 (stock opname). Gagal transaksi tetap memajukan sequence; celah

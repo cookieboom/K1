@@ -515,6 +515,29 @@ function produk_perlu_restok(int $limit): array
     return $stmt->fetchAll();
 }
 
+// Batch masuk yang sudah/akan kedaluwarsa dalam $hari_peringatan hari ke
+// depan (termasuk hari ini). Satu baris per batch aktif; produk bisa muncul
+// lebih dari sekali bila punya beberapa batch.
+function ambil_pantauan_expired(int $hari_peringatan = 30): array
+{
+    global $pdo;
+    $stmt = $pdo->prepare(
+        "SELECT m.id_mutasi, m.id_produk, m.tanggal_expired, m.sisa_batch,
+                pr.nama_produk, pr.kode_produk, pr.satuan,
+                (m.tanggal_expired < CURRENT_DATE)::int AS sudah_expired,
+                (m.tanggal_expired - CURRENT_DATE) AS sisa_hari
+           FROM mutasi_stok m
+           JOIN produk pr USING (id_produk)
+          WHERE m.jenis = 'masuk'
+            AND m.sisa_batch > 0
+            AND m.tanggal_expired IS NOT NULL
+            AND m.tanggal_expired <= CURRENT_DATE + (:hari::int)
+       ORDER BY m.tanggal_expired, m.id_mutasi"
+    );
+    $stmt->execute([':hari' => max(0, $hari_peringatan)]);
+    return $stmt->fetchAll();
+}
+
 // Jumlah masuk/keluar per hari, termasuk hari tanpa mutasi (nilai 0).
 function tren_mutasi(int $hari): array
 {

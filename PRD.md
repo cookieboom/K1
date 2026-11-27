@@ -75,18 +75,18 @@ Pemasok hanya menjadi entitas data di dalam sistem, bukan pengguna dengan akses 
 
 Tingkat Prioritas: **P0** = Wajib Ada (*Must have*), **P1** = Sebaiknya Ada (*Should have*).
 
-**Status implementasi per 26 Nov 2026** (berdasarkan kode yang berjalan, bukan rancangan):
+**Status implementasi per 27 Nov 2026** (berdasarkan kode yang berjalan, bukan rancangan):
 
 | Kelompok | Status | Catatan |
 |---|---|---|
 | 5.1 Autentikasi | ✅ Selesai | Login, peran, CSRF, login lewat kode OTP email (tanpa ubah sandi), `last_login` |
-| 5.2 Dasbor | ⚠️ Sebagian | Kartu harian, nilai persediaan, kerugian, tren 7 hari, terlaris, aktivitas, perlu restok aktif; DASH-4 (donat) & DASH-8 (sesi jaga) belum |
+| 5.2 Dasbor | ⚠️ Sebagian | Kartu harian, nilai persediaan, kerugian, tren 7 hari, terlaris, aktivitas, perlu restok, dan panel "Perlu perhatian kedaluwarsa" aktif; DASH-4 (donat) & DASH-8 (sesi jaga) belum |
 | 5.3 Produk | ✅ Selesai | Paginasi SQL 5 baris, ekspor CSV; stok awal dibuat 0, bukan input |
 | 5.4 Kategori | ✅ Selesai | Paginasi SQL 5 baris, FK `RESTRICT` |
 | 5.5 Pemasok | ⚠️ Sebagian | Grid/detail/tambah/ubah aktif; hapus pemasok (SUP-4) dan pintasan SUP-5 belum ada |
-| 5.6 Barang Masuk | ⚠️ Sebagian | Paginasi SQL 5 baris + draft `sessionStorage`; ringkasan produk/unit (IN-4) belum dirender |
-| 5.7 Barang Keluar | ✅ Selesai | Paginasi SQL 5 baris + draft `sessionStorage` |
-| 5.8 Stock Opname | ✅ Selesai | Paginasi 10 baris; filter/pencarian lewat GET |
+| 5.6 Barang Masuk | ⚠️ Sebagian | Paginasi SQL 5 baris + draft `sessionStorage`; tanggal kedaluwarsa per batch tersimpan dan ikut draft; ringkasan produk/unit (IN-4) belum dirender |
+| 5.7 Barang Keluar | ✅ Selesai | Paginasi SQL 5 baris + draft `sessionStorage`; pengurangan stok memotong batch secara FEFO |
+| 5.8 Stock Opname | ✅ Selesai | Paginasi 10 baris; filter/pencarian lewat GET; indikator batch expired aktif dan opname minus memotong batch FEFO |
 | 5.9 Cek Harga | ✅ Selesai | Paginasi SQL 5 baris + AJAX partial swap |
 | 5.10 Laporan | ✅ Selesai | Paginasi SQL 7 baris, CSV, cetak semua baris |
 | 5.11 Pengguna | ✅ Selesai | Termasuk email untuk login lewat kode OTP |
@@ -118,6 +118,7 @@ Catatan paginasi: 5 baris untuk daftar/transaksi, 8 kartu untuk katalog publik, 
 | DASH-6 | Diagram batang "Masuk vs Keluar" 7 hari terakhir beserta rekapitulasi total | P1 |
 | DASH-7 | Kartu "Terlaris Minggu Ini": produk paling laris dalam pekan berjalan dengan info sisa stok, harga jual, total keluar 7 hari, dan stok minimum | P1 |
 | DASH-8 | Indikator progres sesi jaga aktif (Pagi 07.00–12.00 / Malam 19.00–21.00) | P1 |
+| DASH-9 | Panel "Perlu Perhatian Kedaluwarsa": daftar batch aktif yang sudah kedaluwarsa (badge merah `Expired`) atau akan kedaluwarsa ≤ 30 hari (badge kuning `Hampir Expired`), lengkap dengan sisa unit batch, tanggal terdekat, dan tombol pintas ke Catat Barang Keluar | P0 |
 
 ### 5.3 Manajemen Produk (Admin)
 
@@ -160,9 +161,10 @@ Data awal kategori dari desain: Beras & Tepung, Minyak, Mi Instan, Minuman, Bumb
 | IN-2 | Data *header*: tanggal, pemasok (*dropdown*), pencatat (terisi otomatis, terkunci) | P0 |
 | IN-3 | Pencarian produk per baris (SQL, paginasi 5 baris); menampilkan stok saat ini, input kuantitas (kontrol `±`), serta estimasi stok baru beserta perubahannya (+N); isian disimpan sebagai draft `sessionStorage` saat pindah halaman/pencarian | P0 |
 | IN-4 | Baris ringkasan: total varian produk dan total akumulasi unit barang | P1 |
-| IN-5 | Saat disimpan, stok bertambah dan baris `masuk` dicatat ke mutasi stok dengan data stok sebelum/sesudah | P0 |
+| IN-5 | Saat disimpan, stok bertambah dan baris `masuk` dicatat ke mutasi stok dengan data stok sebelum/sesudah, `tanggal_expired`, dan `sisa_batch` (diisi sama dengan jumlah masuk) | P0 |
 | IN-6 | Panel samping menampilkan daftar transaksi penerimaan dalam sesi jaga berjalan | P1 |
 | IN-7 | Teks pengingat: lakukan verifikasi fisik sebelum menyimpan; kesalahan input diselesaikan oleh pemilik melalui Stock Opname | P1 |
+| IN-8 | Input tanggal kedaluwarsa opsional per baris (`kedaluwarsa[]`), ikut tersimpan di draft `sessionStorage`; format `Y-m-d` divalidasi ketat. Produk sama dengan tanggal berbeda menjadi dua baris batch, tanggal sama digabung; kosong disimpan `NULL` | P0 |
 
 ### 5.7 Barang Keluar (Admin, Penjaga)
 
@@ -176,6 +178,7 @@ Data awal kategori dari desain: Beras & Tepung, Minyak, Mi Instan, Minuman, Bumb
 | OUT-6 | Panel samping "Keluar hari ini / sesi ini" berisi daftar pengeluaran barang terkini | P1 |
 | OUT-7 | Catatan peringatan: sistem hanya memotong stok; nilai nominal transaksi dan pembayaran tidak dicatat | P0 |
 | OUT-8 | Tombol alih (*toggle*) cepat antara Barang Masuk dan Barang Keluar pada bagian *header* | P1 |
+| OUT-9 | Pengurangan stok otomatis memotong `sisa_batch` batch masuk secara FEFO (`tanggal_expired ASC NULLS LAST, tanggal ASC, id_mutasi ASC`) untuk semua alasan, termasuk Kedaluwarsa; batch yang habis tidak lagi muncul sebagai peringatan aktif | P0 |
 
 ### 5.8 Stock Opname (Admin)
 
@@ -187,6 +190,7 @@ Data awal kategori dari desain: Beras & Tepung, Minyak, Mi Instan, Minuman, Bumb
 | SO-4 | Kolom catatan wajib diisi jika terdapat selisih fisik | P0 |
 | SO-5 | Aksi "Simpan Penyesuaian" memperbarui stok sistem dan mencatat mutasi `penyesuaian` bernomor transaksi `SO-####` | P0 |
 | SO-6 | Tampilan riwayat penyesuaian ("Riwayat Opname") | P0 |
+| SO-7 | Indikator kecil `N unit expired` pada baris produk yang masih memiliki batch `masuk` dengan `tanggal_expired < CURRENT_DATE` dan `sisa_batch > 0`, sebagai pengingat memisahkan barang kedaluwarsa saat hitung fisik; selisih minus ikut memotong batch FEFO | P1 |
 
 ### 5.9 Cek Harga dan Stok (Penjaga)
 
@@ -245,6 +249,7 @@ Data awal kategori dari desain: Beras & Tepung, Minyak, Mi Instan, Minuman, Bumb
 8. Kategori yang masih memuat produk dan pemasok yang memiliki histori pasokan dilarang dihapus.
 9. Kode produk unik dan nilai stok awal terkunci permanen setelah data dibuat.
 10. Menonaktifkan akun pengguna tidak menghapus jejak riwayat mutasi yang pernah dicatatnya.
+11. **FEFO (First Expired, First Out):** setiap batch barang masuk yang berkedaluwarsa menyimpan `sisa_batch` sendiri. Pengurangan stok berikutnya (barang keluar alasan apa pun dan penyesuaian opname minus) memotong batch aktif berurutan menurut tanggal kedaluwarsa terdekat; batch tanpa tanggal diperlakukan terakhir (`NULLS LAST`). Batch dengan `sisa_batch = 0` dianggap habis dan tidak lagi masuk peringatan Dasbor/Stock Opname.
 
 ## 7. Model Data (Data Model)
 
@@ -256,14 +261,14 @@ Lima entitas utama (merujuk pada ERD proposal, Gambar 6.1).
 | `KATEGORI` | id_kategori (PK), nama_kategori, deskripsi |
 | `PEMASOK` | id_pemasok (PK), nama_pemasok, nama_kontak, no_telp, alamat |
 | `PRODUK` | id_produk (PK), id_kategori (FK), kode_produk, nama_produk, satuan, harga_beli, harga_jual, stok, stok_minimum, foto, created_at |
-| `MUTASI_STOK` | id_mutasi (PK), id_produk (FK), id_user (FK), id_pemasok (FK, nullable), no_transaksi, jenis (masuk/keluar/penyesuaian), alasan, jumlah, stok_sebelum, stok_sesudah, tanggal, keterangan |
+| `MUTASI_STOK` | id_mutasi (PK), id_produk (FK), id_user (FK), id_pemasok (FK, nullable), no_transaksi, jenis (masuk/keluar/opname), alasan, jumlah, stok_sebelum, stok_sesudah, tanggal, keterangan, `tanggal_expired` (DATE, nullable — batch masuk), `sisa_batch` (INTEGER, nullable — sisa unit batch masuk) |
 
 Relasi antarentitas: KATEGORI 1—N PRODUK; USER 1—N MUTASI_STOK; PEMASOK 1—N MUTASI_STOK; PRODUK 1—N MUTASI_STOK.
 
 Catatan teknis implementasi:
 - Eksekusi pembaruan kuantitas stok dan pembuatan baris riwayat mutasi wajib dienkapsulasi dalam satu *DB transaction* tunggal.
 - Simpan hanya nama berkas foto di basis data; berkas fisik gambar disimpan pada direktori penyimpanan server.
-- Buat indeks pada kolom: `produk.kode_produk` (UNIQUE), `produk.nama_produk`, `produk.id_kategori`, `mutasi_stok.no_transaksi`, `mutasi_stok.tanggal`, `mutasi_stok.id_user`, `mutasi_stok.id_pemasok`, `mutasi_stok(jenis, tanggal)`, `mutasi_stok(id_produk, tanggal DESC)`, serta `users(LOWER(email))` (UNIQUE parsial) — seluruhnya di `sql/01_schema.sql`.
+- Buat indeks pada kolom: `produk.kode_produk` (UNIQUE), `produk.nama_produk`, `produk.id_kategori`, `mutasi_stok.no_transaksi`, `mutasi_stok.tanggal`, `mutasi_stok.id_user`, `mutasi_stok.id_pemasok`, `mutasi_stok(jenis, tanggal)`, `mutasi_stok(id_produk, tanggal DESC)`, index parsial `idx_mutasi_expired_aktif (id_produk, tanggal_expired, id_mutasi) WHERE jenis = 'masuk' AND tanggal_expired IS NOT NULL AND sisa_batch > 0`, serta `users(LOWER(email))` (UNIQUE parsial) — seluruhnya di `sql/01_schema.sql`.
 - Pagination daftar memakai `COUNT(*)` + `LIMIT/OFFSET` (`ambil_halaman()`), bukan memuat seluruh tabel; pencarian memakai `ILIKE` dengan `ESCAPE '!'` lewat `pola_cari()`.
 
 ## 8. Kebutuhan Non-Fungsional
