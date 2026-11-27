@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/csrf.php';
 require_once __DIR__ . '/../includes/query.php';
 wajib_peran('pemilik');
 $page_title = 'Pemasok';
@@ -84,6 +85,13 @@ $riwayat_pasokan = $dipilih ? ambil_riwayat_pasokan((int) $dipilih['id_pemasok']
                     <?php if (!$riwayat_pasokan): ?><p class="muted small">Belum ada riwayat pasokan.</p><?php endif; ?>
 
                     <footer class="row push">
+                        <?php if (!$dipilih['pasokan_terakhir']): ?>
+                            <form class="form-hapus" method="post" action="pemasok.php" data-nama="<?php echo e($dipilih['nama_pemasok']); ?>">
+                                <?php echo csrf_field(); ?>
+                                <input type="hidden" name="hapus" value="<?php echo (int) $dipilih['id_pemasok']; ?>">
+                                <button class="btn btn--icon" type="submit" aria-label="Hapus <?php echo e($dipilih['nama_pemasok']); ?>"><?php echo ikon('trash'); ?></button>
+                            </form>
+                        <?php endif; ?>
                         <a class="btn fill" href="pemasok_tambah.php?id=<?php echo (int) $dipilih['id_pemasok']; ?>"><?php echo ikon('pencil'); ?>Ubah</a>
                         <a class="btn btn--primary fill" href="barang_masuk.php?pemasok=<?php echo (int) $dipilih['id_pemasok']; ?>"><?php echo ikon('masuk'); ?>Catat Masuk</a>
                     </footer>
