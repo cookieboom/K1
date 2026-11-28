@@ -317,7 +317,8 @@ function ubah_password_pengguna(int $id_user, string $password): bool
 {
     global $pdo;
     $stmt = $pdo->prepare('UPDATE users SET password = ? WHERE id_user = ?');
-    return $stmt->execute([password_hash($password, PASSWORD_DEFAULT), $id_user]);
+    $stmt->execute([password_hash($password, PASSWORD_DEFAULT), $id_user]);
+    return $stmt->rowCount() > 0;
 }
 
 function toggle_status_pengguna(int $id_user, bool $status): bool

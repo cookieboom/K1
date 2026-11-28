@@ -7,6 +7,14 @@ wajib_peran('pemilik');
 
 const SESI_JAGA = ['pagi' => 'Pagi · 07.00–12.00', 'malam' => 'Malam · 19.00–21.00'];
 
+// Kolom users.nama bertipe VARCHAR(255): tolak lebih awal agar tidak memicu
+// SQLSTATE[22001] dan pesan galat basis data yang tidak ramah.
+function nama_terlalu_panjang(string $nama): bool
+{
+    $panjang = function_exists('mb_strlen') ? mb_strlen($nama, 'UTF-8') : strlen($nama);
+    return $panjang > 255;
+}
+
 // ---- Handler POST (pola PRG): sebelum output apa pun agar redirect aman ----
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
@@ -36,6 +44,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $salah = [];
             if ($nama === '')
                 $salah[] = 'Nama wajib diisi.';
+            elseif (nama_terlalu_panjang($nama))
+                $salah[] = 'Nama pengguna maksimal 255 karakter.';
             if (!preg_match('/^[A-Za-z0-9._]{3,50}$/', $username))
                 $salah[] = 'Username 3–50 karakter: huruf, angka, titik, atau garis bawah.';
             if (strlen($password) < 8)
@@ -64,6 +74,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $salah = [];
                 if ($nama === '')
                     $salah[] = 'Nama wajib diisi.';
+                elseif (nama_terlalu_panjang($nama))
+                    $salah[] = 'Nama pengguna maksimal 255 karakter.';
                 if (!preg_match('/^[A-Za-z0-9._]{3,50}$/', $username))
                     $salah[] = 'Username 3–50 karakter: huruf, angka, titik, atau garis bawah.';
                 if ($target['role'] === 'penjaga' && !isset(SESI_JAGA[$sesi]))
@@ -87,9 +99,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['flash'] = 'Password minimal 8 karakter.';
                 $balik = url_query(['reset' => $id_post, 'tambah' => null, 'ubah' => null]);
             } else {
-                ubah_password_pengguna($id_post, $password);
-                $_SESSION['flash'] = 'Password berhasil diubah.';
-                $_SESSION['flash_ok'] = true;
+                if (!ubah_password_pengguna($id_post, $password)) {
+                    $_SESSION['flash'] = 'Pengguna tidak ditemukan.';
+                } else {
+                    $_SESSION['flash'] = 'Password berhasil diubah.';
+                    $_SESSION['flash_ok'] = true;
+                }
             }
         }
     } catch (PDOException $e) {
