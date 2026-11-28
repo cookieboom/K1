@@ -54,6 +54,14 @@ if (!filter_var($user['is_aktif'], FILTER_VALIDATE_BOOLEAN)) {
 
 login_limit_reset($kunci);
 
+// Flag eksplisit: login tanpa centang "Ingat saya" tidak boleh mewarisi sesi
+// persisten dari percobaan sebelumnya.
+if (isset($_POST['ingat'])) {
+    $_SESSION['_ingat_saya'] = true;
+} else {
+    unset($_SESSION['_ingat_saya']);
+}
+
 session_regenerate_id(true);
 $_SESSION['user_id'] = (int) $user['id_user'];
 $_SESSION['nama'] = $user['nama'];
