@@ -133,6 +133,7 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 │   ├── sesi_nonaktif_test.php Cek akun dinonaktifkan langsung diputus pada request berikutnya (termasuk AJAX)
 │   ├── login_rate_limit_test.php Cek 5 gagal login mengunci username+IP; password benar tetap ditolak; sukses mereset
 │   ├── session_ingat_saya_test.php Cek cookie sesi tetap lifetime 0 tanpa centang "Ingat saya"; 30 hari bila dicentang
+│   ├── tanggal_masa_depan_test.php Cek penolakan tanggal transaksi > hari ini (masuk/keluar/opname) + kedaluwarsa tetap boleh
 │   └── otp_test.php          Cek logika OTP tanpa mengirim email
 └── docs/                     Dokumen acuan proposal & UI/UX PDF
 ```
@@ -251,9 +252,10 @@ Indeks performa: `sql/01_schema.sql` memasang `idx_mutasi_no_transaksi`, `idx_mu
 
 ## Validasi Input, Keamanan Sesi, Rate Limiting & Penanganan Galat Basis Data
 
-Menutup temuan audit `BM-05`, `PRD-14`, `USR-07`, `AUT-10`, dan `AUT-20`:
+Menutup temuan audit `BM-05`, `BM-06`, `LAP-04`, `PRD-14`, `USR-07`, `AUT-10`, dan `AUT-20`:
 
 - **Tanggal kalender divalidasi ketat sebelum menyentuh DB** — `admin/barang_masuk.php`, `admin/barang_keluar.php`, dan `includes/mutasi.php::catat_transaksi()` (lapisan kedua) memakai `DateTime::createFromFormat('!Y-m-d', $tanggal)` lalu membandingkan `$dt->format('Y-m-d') === $tanggal`. Nilai mustahil seperti `2026-13-45` atau `2026-02-30` ditolak dengan `RuntimeException('Tanggal tidak valid.')`, bukan diteruskan ke PostgreSQL. Pola yang sama sudah dipakai `catat_opname()`.
+- **Transaksi bertanggal masa depan ditolak (audit `BM-06`/`LAP-04`)** — setelah validasi kalender, `catat_transaksi()`, `catat_opname()`, serta handler `admin/barang_masuk.php`, `admin/barang_keluar.php`, dan `admin/stock_opname.php` memeriksa `$tanggal > date('Y-m-d')` (zona waktu `Asia/Jakarta` dari `includes/koneksi.php`) dan menolak dengan `'Tanggal transaksi tidak boleh melebihi hari ini.'` sebelum stok/mutasi berubah. Transaksi masa depan dulu langsung mengubah stok hari ini sehingga neraca laporan (`stok awal + arus ≠ stok akhir`) melenceng. Kolom `<input type="date" name="tanggal">` juga diberi `max` hari ini; `tanggal_expired` **tidak** dibatasi karena kedaluwarsa memang boleh di masa depan. Pengujian: `tests/tanggal_masa_depan_test.php`.
 - **Rentang kolom `INTEGER` dibatasi di validasi** — `stok_minimum` pada `admin/produk_tambah.php` (termasuk mode ubah `?edit=`) divalidasi `FILTER_VALIDATE_INT` dengan `min_range => 0, max_range => 2147483647`; nilai `99999999999` ditolak dengan pesan ramah sebelum `INSERT`/`UPDATE`, sehingga tidak memicu `SQLSTATE[22003]`. `harga_beli`/`harga_jual` bertipe `NUMERIC(12,2)` dan sudah dibatasi `< 1e10`.
 - **`PDOException` disaring dari `RuntimeException`** — seluruh handler admin dan `includes/mutasi.php` memakai `$e instanceof RuntimeException && !$e instanceof PDOException`. Detail `SQLSTATE` hanya dicatat ke `error_log()`; pengguna menerima pesan umum `'Terjadi kesalahan pada basis data. Silakan periksa kembali data yang dimasukkan.'` yang tidak pernah menampilkan teks mentah database.
 - **Regresi otomatis** — `tests/validasi_error_db_test.php` menguji tanggal mustahil melalui handler nyata dan `catat_transaksi()`, `stok_minimum = 99999999999` melalui `admin/produk_tambah.php`, serta `PDOException` overflow INTEGER nyata yang harus di-*rollback* dan diganti pesan umum tanpa `SQLSTATE`.
@@ -347,10 +349,11 @@ Telah diuji dan diverifikasi langsung pada basis data lokal `sembako_a1` (menggu
 - [x] `php tests/sesi_nonaktif_test.php` → `OK: sesi akun nonaktif diputus`; sesi penjaga aktif lolos dan peran tersinkron, setelah `is_aktif=false` request berikutnya `302` ke login tanpa `user_id`, sesi lama tidak dapat dipakai, dan request AJAX/potongan menerima `401` JSON tanpa HTML login
 - [x] `php tests/login_rate_limit_test.php` → `OK: rate limit login`; 5 gagal berturut-turut mengunci username+IP, percobaan ke-6 dengan password benar tetap ditolak dengan sisa waktu, dan login sukses sebelum batas mereset penghitung; data uji dibersihkan
 - [x] `php tests/session_ingat_saya_test.php` → `OK: durasi cookie "Ingat saya"`; login tanpa centang tetap `lifetime=0` (tanpa `Max-Age`/`Expires`) walau sudah ada cookie sesi dari halaman login, request berikutnya tetap `0`, dan login dengan centang mengirim `Max-Age=2592000` yang bertahan pada request berikutnya
+- [x] `php tests/tanggal_masa_depan_test.php` → `OK: tolak transaksi bertanggal masa depan`; besok/`2030-01-01` ditolak pada masuk, keluar, dan opname tanpa mengubah stok atau menambah `mutasi_stok`; hari ini & kemarin diterima; `tanggal_expired` 2030 pada barang masuk tetap tersimpan
 - [x] `php -l` bersih untuk `includes/session.php`, `auth/proses_login.php`, dan `tests/session_ingat_saya_test.php`
 - [x] `php -l` bersih untuk `includes/login_limit.php`, `auth/proses_login.php`, dan `tests/login_rate_limit_test.php`
 - [x] `php -l includes/auth.php` bersih setelah penambahan verifikasi status akun per request
-- [x] `php -l` bersih untuk `includes/mutasi.php`, `admin/barang_masuk.php`, `admin/barang_keluar.php`, `admin/produk_tambah.php`, `admin/stock_opname.php`, `admin/pemasok_tambah.php`, `admin/pengguna.php`, dan `tests/validasi_error_db_test.php`
+- [x] `php -l` bersih untuk `includes/mutasi.php`, `admin/barang_masuk.php`, `admin/barang_keluar.php`, `admin/produk_tambah.php`, `admin/stock_opname.php`, `admin/pemasok_tambah.php`, `admin/pengguna.php`, `tests/validasi_error_db_test.php`, dan `tests/tanggal_masa_depan_test.php`
 - [x] Seed `BM-SEED`: 4 batch contoh tersisip untuk 4 produk pertama Stock Opname; Dasbor menampilkan badge Expired/Hampir Expired dan Stock Opname menampilkan indikator unit expired
 - [x] `php -l` bersih untuk `includes/mutasi.php`, `includes/query.php`, `admin/index.php`, `admin/stock_opname.php`, `admin/pemasok.php`, `tests/expired_fefo_test.php`, dan `tests/pemasok_hapus_test.php`
 - [x] Cek Harga: 8 kartu tampil untuk kedua peran; `?q=indomie` → 1 kartu/"1 hasil"; `?kategori=2` → hanya Minyak, chip aktif + `aria-current`; kombinasi `q`+`kategori` bekerja

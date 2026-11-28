@@ -13,6 +13,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if (!$dt || $dt->format('Y-m-d') !== $tanggal) {
             throw new RuntimeException('Tanggal tidak valid.');
         }
+        if ($tanggal > date('Y-m-d')) {
+            throw new RuntimeException('Tanggal transaksi tidak boleh melebihi hari ini.');
+        }
         $sesi = (string) ($_POST['sesi'] ?? '');
         if (!str_starts_with($sesi, 'Pagi') && !str_starts_with($sesi, 'Malam')) {
             throw new RuntimeException('Sesi kerja tidak valid.');
@@ -73,7 +76,7 @@ $alasan = ['Terjual', 'Kedaluwarsa', 'Rusak'];
                     <?php echo csrf_field(); ?>
                     <div class="cols">
                         <label>Tanggal
-                            <span class="input"><?php echo ikon('calendar'); ?><input type="date" name="tanggal" value="<?php echo date('Y-m-d'); ?>" required></span>
+                            <span class="input"><?php echo ikon('calendar'); ?><input type="date" name="tanggal" value="<?php echo date('Y-m-d'); ?>" max="<?php echo e(date('Y-m-d')); ?>" required></span>
                         </label>
                         <label>Sesi
                             <span class="input"><?php echo ikon('clock'); ?>

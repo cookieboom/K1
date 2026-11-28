@@ -13,6 +13,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if (!$dt || $dt->format('Y-m-d') !== $tanggal) {
             throw new RuntimeException('Tanggal tidak valid.');
         }
+        if ($tanggal > date('Y-m-d')) {
+            throw new RuntimeException('Tanggal transaksi tidak boleh melebihi hari ini.');
+        }
         $id_pemasok = (int) ($_POST['id_pemasok'] ?? 0);
         if ($id_pemasok <= 0) {
             throw new RuntimeException('Pilih pemasok terlebih dahulu.');
@@ -74,7 +77,7 @@ $pemasok = ambil_pemasok();
                     <?php echo csrf_field(); ?>
                     <div class="cols">
                         <label>Tanggal
-                            <span class="input"><?php echo ikon('calendar'); ?><input type="date" name="tanggal" value="<?php echo date('Y-m-d'); ?>" required></span>
+                            <span class="input"><?php echo ikon('calendar'); ?><input type="date" name="tanggal" value="<?php echo date('Y-m-d'); ?>" max="<?php echo e(date('Y-m-d')); ?>" required></span>
                         </label>
                         <label>Pemasok
                             <span class="input"><?php echo ikon('truck'); ?>

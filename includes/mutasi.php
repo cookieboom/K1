@@ -137,6 +137,12 @@ function catat_transaksi(array $kepala, array $baris): array
         throw new RuntimeException('Tanggal tidak valid.');
     }
 
+    // Tanggal masa depan akan mencampur stok hari ini dengan transaksi yang
+    // belum terjadi dan merusak neraca laporan (stok awal + arus ≠ stok akhir).
+    if ($tanggal > date('Y-m-d')) {
+        throw new RuntimeException('Tanggal transaksi tidak boleh melebihi hari ini.');
+    }
+
     // Baris tanpa jumlah dilewati. Produk ganda digabung, kecuali barang masuk
     // dengan tanggal kedaluwarsa berbeda: tiap tanggal adalah batch tersendiri.
     $gabung = [];
@@ -251,6 +257,12 @@ function catat_opname(array $kepala, array $baris): array
     $cekTanggal = DateTime::createFromFormat('!Y-m-d', $tanggal);
     if (!$cekTanggal || $cekTanggal->format('Y-m-d') !== $tanggal) {
         throw new RuntimeException('Tanggal tidak valid.');
+    }
+
+    // Tanggal masa depan akan mencampur stok hari ini dengan transaksi yang
+    // belum terjadi dan merusak neraca laporan (stok awal + arus ≠ stok akhir).
+    if ($tanggal > date('Y-m-d')) {
+        throw new RuntimeException('Tanggal transaksi tidak boleh melebihi hari ini.');
     }
     if ((int) ($kepala['id_user'] ?? 0) <= 0) {
         throw new RuntimeException('Petugas tidak valid. Silakan login ulang.');

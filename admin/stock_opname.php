@@ -22,6 +22,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $tanggal)) {
         $galat = 'Tanggal tidak valid.';
+    } elseif ($tanggal > date('Y-m-d')) {
+        $galat = 'Tanggal transaksi tidak boleh melebihi hari ini.';
     } else {
         $baris = [];
         foreach ($fisikPost as $id => $nilai) {
@@ -149,7 +151,7 @@ include __DIR__ . '/../includes/header_admin.php';
                 <section class="card card--soft stack">
                     <div class="cols">
                         <label>Tanggal opname
-                            <span class="input"><?php echo ikon('calendar'); ?><input type="date" name="tanggal" value="<?php echo e($tanggal); ?>" required></span>
+                            <span class="input"><?php echo ikon('calendar'); ?><input type="date" name="tanggal" value="<?php echo e($tanggal); ?>" max="<?php echo e(date('Y-m-d')); ?>" required></span>
                         </label>
                         <label>Target kategori
                             <span class="input"><?php echo ikon('tag'); ?>
