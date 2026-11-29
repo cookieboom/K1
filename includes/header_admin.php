@@ -4,7 +4,7 @@ require_once __DIR__ . '/session.php';
 require_once __DIR__ . '/akses.php';
 mulai_sesi();
 require_once __DIR__ . '/csrf.php';
-header("Content-Security-Policy: default-src 'self'; style-src 'self' https://fonts.googleapis.com; img-src 'self' blob:; font-src https://fonts.gstatic.com");
+header("Content-Security-Policy: default-src 'self'; style-src 'self' https://fonts.googleapis.com; img-src 'self' blob:; font-src https://fonts.gstatic.com; frame-ancestors 'self'");
 
 $menu = [
     'Dashboard'     => ['admin/index.php', 'house'],

@@ -1,0 +1,25 @@
+# Pengerasan Apache (Laragon/XAMPP): tanpa directory listing dan tanpa akses
+# langsung ke berkas internal. RewriteRule bersifat relatif terhadap folder ini,
+# jadi tetap benar bila proyek dipasang di subfolder.
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Direktori internal: 403, bukan 404, agar struktur proyek tidak bocor.
+    RewriteRule ^(sql|includes|tests|\.git)(/|$) - [F,L]
+
+    # Ekstensi non-publik (dokumen, skrip SQL, log, kredensial).
+    RewriteRule \.(sql|md|log|env|example)$ - [F,L,NC]
+
+    # Berkas bertitik (.git, .htaccess, .env, dst).
+    RewriteRule (^|/)\.[^/]+ - [F,L]
+</IfModule>
+
+# Cadangan bila mod_rewrite tidak aktif.
+<FilesMatch "\.(sql|md|log|env|example)$">
+    Require all denied
+</FilesMatch>
+
+# Ubah ke /folder-proyek/404.php bila aplikasi dipasang di subfolder docroot.
+ErrorDocument 404 /404.php

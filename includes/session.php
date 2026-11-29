@@ -8,6 +8,18 @@ function mulai_sesi(bool $ingat = false): void
         return;
     }
 
+    // Header keamanan standar untuk semua respons PHP. Dikirim di sini karena
+    // mulai_sesi() dipanggil paling awal oleh halaman publik, admin, auth, dan
+    // 404.php. Halaman yang mengirim CSP sendiri menggantikan header ini
+    // (PHP header() menimpa nama yang sama), jadi keduanya juga memuat
+    // frame-ancestors 'self'.
+    if (!headers_sent()) {
+        header('X-Frame-Options: SAMEORIGIN');
+        header('X-Content-Type-Options: nosniff');
+        header('Referrer-Policy: strict-origin-when-cross-origin');
+        header("Content-Security-Policy: frame-ancestors 'self';");
+    }
+
     $durasi_ingat = 60 * 60 * 24 * 30;
     $opsi = [
         'lifetime' => $ingat ? $durasi_ingat : 0,

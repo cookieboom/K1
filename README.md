@@ -74,6 +74,8 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 
 ```
 .
+├── .htaccess                 Pengerasan Apache: tanpa directory listing, blokir sql/includes/tests/.git & *.md/*.sql, 404.php
+├── 404.php                   Halaman galat 404 (status 404, header keamanan, tombol kembali)
 ├── index.php                 Katalog publik (tanpa login)
 ├── PRD.md                    Spesifikasi kebutuhan produk
 ├── DESIGN.md                 Desain sistem & panduan konvensi UI
@@ -135,6 +137,7 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 │   ├── session_ingat_saya_test.php Cek cookie sesi tetap lifetime 0 tanpa centang "Ingat saya"; 30 hari bila dicentang
 │   ├── tanggal_masa_depan_test.php Cek penolakan tanggal transaksi > hari ini (masuk/keluar/opname) + kedaluwarsa tetap boleh
 │   ├── pengguna_validasi_test.php Cek nama > 255 karakter ditolak & reset sandi id_user tak ada bukan sukses
+│   ├── keamanan_http_test.php Cek header keamanan, status 404, dan aturan blokir .htaccess
 │   └── otp_test.php          Cek logika OTP tanpa mengirim email
 └── docs/                     Dokumen acuan proposal & UI/UX PDF
 ```
@@ -202,6 +205,22 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 
    Kombinasi *hash* password dibuat menggunakan perintah `crypt(..., gen_salt('bf'))`, yang sepenuhnya kompatibel dengan fungsi bawaan PHP `password_verify()`. Segera perbarui kedua sandi ini sebelum memamerkan aplikasi ke pihak luar.
 
+### Pengerasan Server (Apache/Nginx)
+
+Berkas `.htaccess` di root mematikan *directory listing* (`Options -Indexes`), membalas **403** untuk `sql/`, `includes/`, `tests/`, `.git/` serta berkas `*.sql`, `*.md`, `*.log`, `*.env`, `*.example`, dan mengarahkan galat 404 ke `404.php`. Apache perlu mengizinkan `.htaccess` (`AllowOverride All`). Bila proyek dipasang di subfolder docroot, sesuaikan `ErrorDocument 404 /folder-proyek/404.php`.
+
+Nginx tidak membaca `.htaccess`; padanan minimal pada blok `server`:
+
+```nginx
+location ~ ^/(sql|includes|tests|\.git)(/|$) { return 403; }
+location ~* \.(sql|md|log|env|example)$ { return 403; }
+error_page 404 /404.php;
+```
+
+Server bawaan PHP (`php -S`) mengabaikan `.htaccess`; hanya pakai untuk pengembangan lokal (tambahkan skrip *router* sendiri bila ingin meniru blokir 403) dan jangan dipakai untuk produksi.
+
+Header keamanan (`X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Content-Security-Policy: frame-ancestors 'self'`) dikirim `includes/session.php::mulai_sesi()` untuk semua respons PHP; halaman admin/publik menambahkan CSP `default-src` yang juga memuat `frame-ancestors 'self'`.
+
 ### Pemetaan Rute Halaman
 
 | URL | Hak Akses | Status Fungsional |
@@ -253,7 +272,7 @@ Indeks performa: `sql/01_schema.sql` memasang `idx_mutasi_no_transaksi`, `idx_mu
 
 ## Validasi Input, Keamanan Sesi, Rate Limiting & Penanganan Galat Basis Data
 
-Menutup temuan audit `BM-05`, `BM-06`, `LAP-04`, `PRD-14`, `USR-07`, `USR-09`, `USR-10`, `AUT-10`, dan `AUT-20`:
+Menutup temuan audit `BM-05`, `BM-06`, `LAP-04`, `PRD-14`, `USR-07`, `USR-09`, `USR-10`, `UMM-01`, `UMM-02`, `AKS-02`, `AUT-10`, dan `AUT-20`:
 
 - **Tanggal kalender divalidasi ketat sebelum menyentuh DB** — `admin/barang_masuk.php`, `admin/barang_keluar.php`, dan `includes/mutasi.php::catat_transaksi()` (lapisan kedua) memakai `DateTime::createFromFormat('!Y-m-d', $tanggal)` lalu membandingkan `$dt->format('Y-m-d') === $tanggal`. Nilai mustahil seperti `2026-13-45` atau `2026-02-30` ditolak dengan `RuntimeException('Tanggal tidak valid.')`, bukan diteruskan ke PostgreSQL. Pola yang sama sudah dipakai `catat_opname()`.
 - **Transaksi bertanggal masa depan ditolak (audit `BM-06`/`LAP-04`)** — setelah validasi kalender, `catat_transaksi()`, `catat_opname()`, serta handler `admin/barang_masuk.php`, `admin/barang_keluar.php`, dan `admin/stock_opname.php` memeriksa `$tanggal > date('Y-m-d')` (zona waktu `Asia/Jakarta` dari `includes/koneksi.php`) dan menolak dengan `'Tanggal transaksi tidak boleh melebihi hari ini.'` sebelum stok/mutasi berubah. Transaksi masa depan dulu langsung mengubah stok hari ini sehingga neraca laporan (`stok awal + arus ≠ stok akhir`) melenceng. Kolom `<input type="date" name="tanggal">` juga diberi `max` hari ini; `tanggal_expired` **tidak** dibatasi karena kedaluwarsa memang boleh di masa depan. Pengujian: `tests/tanggal_masa_depan_test.php`.
@@ -262,6 +281,9 @@ Menutup temuan audit `BM-05`, `BM-06`, `LAP-04`, `PRD-14`, `USR-07`, `USR-09`, `
 - **Regresi otomatis** — `tests/validasi_error_db_test.php` menguji tanggal mustahil melalui handler nyata dan `catat_transaksi()`, `stok_minimum = 99999999999` melalui `admin/produk_tambah.php`, serta `PDOException` overflow INTEGER nyata yang harus di-*rollback* dan diganti pesan umum tanpa `SQLSTATE`.
 - **Status akun diperiksa ulang setiap request (audit `USR-07`)** — setelah `wajib_login()`, `includes/auth.php` menjalankan `SELECT is_aktif, role AS peran FROM users WHERE id_user = ?`. Akun yang dinonaktifkan/dihapus langsung diputus: `$_SESSION = []`, cookie sesi dihapus, `session_destroy()`, lalu sesi baru singkat hanya menyimpan flash `'Akun Anda telah dinonaktifkan. Hubungi pemilik toko.'` dan redirect ke `auth/login.php`. Peran ikut disinkronkan bila berubah. Request `?potongan=1`/AJAX menerima **401 JSON** `{error, redirect}` — bukan potongan HTML login — sehingga `app.js` melakukan navigasi penuh.
 - **Validasi pengguna di server (audit `USR-09`/`USR-10`)** — `admin/pengguna.php` menolak `nama` lebih dari 255 karakter (`nama_terlalu_panjang()`, `mb_strlen` bila tersedia) sebelum `INSERT`/`UPDATE`, dengan pesan `'Nama pengguna maksimal 255 karakter.'` alih-alih galat `VARCHAR(255)` dari PostgreSQL. `includes/query.php::ubah_password_pengguna()` kini mengembalikan `rowCount() > 0`, sehingga reset sandi untuk `id_user` yang tidak ada menampilkan `'Pengguna tidak ditemukan.'` tanpa `flash_ok`. Pengujian: `tests/pengguna_validasi_test.php`.
+- **Header keamanan HTTP (audit `UMM-01`)** — `includes/session.php::mulai_sesi()` mengirim `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, dan `Content-Security-Policy: frame-ancestors 'self'` sebelum output apa pun (dengan penjaga `headers_sent()`). CSP halaman admin/publik yang dikirim setelahnya memuat `frame-ancestors 'self'` agar aturan anti-framing tidak hilang saat header CSP diganti.
+- **Berkas internal tidak dapat diakses langsung (audit `AKS-02`)** — `.htaccess` root memasang `Options -Indexes`, memblokir `sql/`, `includes/`, `tests/`, `.git/` serta `*.sql`, `*.md`, `*.log`, `*.env`, `*.example` dengan **403**, dan mengarahkan `ErrorDocument 404` ke `404.php`. Pola `RewriteRule` relatif sehingga tetap benar di subfolder. Panduan Nginx ada di bagian *Pengerasan Server*.
+- **Halaman 404 khusus (audit `UMM-02`)** — `404.php` mengirim `http_response_code(404)` dan merender halaman bergaya aplikasi (memakai kelas CSS yang sudah ada, tanpa CSS baru) dengan tombol kembali ke `index.php`/login, bukan halaman galat bawaan server. Pengujian: `tests/keamanan_http_test.php`.
 - **Pembatasan percobaan login (audit `AUT-10`)** — `includes/login_limit.php` menyimpan penghitung gagal di berkas JSON (`sys_get_temp_dir()`, `flock`) agar tidak bisa direset hanya dengan membuang cookie. Kunci = hash `strtolower(trim($username)) . '|' . $_SERVER['REMOTE_ADDR']` (header proxy tidak dipercaya). Setelah **5 kegagalan** dalam jendela **10 menit**, kunci aktif **10 menit**; `auth/proses_login.php` memeriksa kunci *sebelum* query dan `password_verify()`, sehingga password benar pun tetap ditolak dengan pesan `'Terlalu banyak percobaan login gagal. Coba lagi dalam N menit.'`. Login sukses mereset penghitung kunci tersebut. Pengujian: `tests/login_rate_limit_test.php`.
 - **Durasi cookie sesi mengikuti flag eksplisit (audit `AUT-20`)** — `includes/session.php` tidak lagi menebak "Ingat saya" dari keberadaan `$_COOKIE[session_name()]`: halaman login juga membuat cookie sementara (`lifetime=0`) untuk token CSRF, dan itulah yang dulu berubah menjadi cookie 30 hari setelah `session_regenerate_id(true)`. Cookie `lifetime` kini **2592000** hanya bila `mulai_sesi(true)` dipanggil atau `$_SESSION['_ingat_saya']` ada; selain itu **0** (session cookie biasa). `auth/proses_login.php` menyetel/menghapus flag tepat sebelum regenerasi ID sesi, dan sesi "Ingat saya" yang sudah berjalan menerbitkan ulang cookie 30 hari setiap request (sliding expiration). Pengujian: `tests/session_ingat_saya_test.php`.
 
@@ -380,6 +402,8 @@ Telah diuji dan diverifikasi langsung pada basis data lokal `sembako_a1` (menggu
 - [x] Pengguna: tab Semua/Admin/Penjaga menghitung jumlah per peran; tambah penjaga → dapat login; username ganda → ditolak; sandi < 8 → ditolak; atur ulang sandi → sandi lama gagal, baru berhasil; sakelar aktif → akun nonaktif gagal login; menonaktifkan akun sendiri → ditolak
 - [x] `php tests/pengguna_validasi_test.php` → `OK: validasi nama pengguna & reset sandi`; nama 300 karakter ditolak pada tambah **dan** ubah dengan pesan `'Nama pengguna maksimal 255 karakter.'` tanpa galat basis data, reset `id_user=999999` → `'Pengguna tidak ditemukan.'` tanpa `flash_ok`, dan reset pengguna sah tetap sukses; akun uji dihapus
 - [x] `php -l` bersih untuk `admin/pengguna.php`, `includes/query.php`, dan `tests/pengguna_validasi_test.php`
+- [x] `php tests/keamanan_http_test.php` → `OK: header keamanan, 404, dan .htaccess`; `auth/login.php` dan `404.php` mengirim `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, serta CSP memuat `frame-ancestors 'self'`; `404.php` berstatus **404** tanpa galat PHP; `.htaccess` memuat `Options -Indexes`, blokir `sql`/`includes`/`tests`/`.git`, dan ekstensi `*.md`/`*.sql`
+- [x] `php -l` bersih untuk `404.php`, `includes/session.php`, `includes/header_admin.php`, `includes/header_public.php`, dan `tests/keamanan_http_test.php`
 - [x] Laporan: `?periode=bulan` (bawaan) menampilkan rekap bulan berjalan; `?periode=hari`, `7hari`, `lalu`, dan `kustom&dari=…&sampai=…` mengubah rentang; `jenis`, `kategori`, `pencatat` tersaring dan tetap `selected` setelah submit
 - [x] Laporan: rekap memenuhi `stok_awal + masuk − keluar + penyesuaian = stok_akhir`; filter kosong → baris "Tidak ada pergerakan stok pada filter ini"
 - [x] Laporan: `?unduh=csv` → `Content-Type: text/csv; charset=UTF-8` + `Content-Disposition: attachment; filename="laporan-mutasi-…-sd-….csv"`, diawali BOM `EF BB BF`, baris sesuai filter; penjaga/tanpa login → dialihkan, bukan men-download
