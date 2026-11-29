@@ -80,6 +80,8 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 ├── .htaccess                 Pengerasan Apache: tanpa directory listing, blokir sql/includes/tests/.git & *.md/*.sql, 404.php
 ├── .env.example              Templat Environment Variables: lokal, Supabase, dan SMTP (salin ke .env)
 ├── .gitignore                Abaikan /vendor/, .env*, unggahan, dan kredensial lokal
+├── vercel.json               Runtime PHP, blokir 403, fallback 404.php, dan header keamanan untuk Vercel
+├── .vercelignore             Kecualikan .git/.env/tests/sql/*.md dari bundle serverless Vercel
 ├── 404.php                   Halaman galat 404 (status 404, header keamanan, tombol kembali)
 ├── index.php                 Katalog publik (tanpa login)
 ├── PRD.md                    Spesifikasi kebutuhan produk
@@ -135,6 +137,7 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 │   ├── 02_seed.sql           Ekstensi pgcrypto + 2 akun default (pemilik & penjaga)
 │   └── 03_seed_demo.sql      Data contoh: 8 kategori, 8 produk, 3 pemasok + 4 batch kedaluwarsa contoh (aman dijalankan berulang)
 ├── tests/
+│   ├── vercel_config_test.php Cek vercel.json: runtime PHP, blokir 403, fallback 404.php, dan cookie secure HTTPS
 │   ├── stateless_storage_test.php Cek siklus sesi PostgreSQL (write/read/regenerate/destroy/gc) + rate limit DB
 │   ├── konfigurasi_env_test.php Cek parser .env, DB_SSLMODE, ATTR_EMULATE_PREPARES, dan SMTP env
 │   ├── opname_test.php       Cek integrasi catat_opname() (produk uji dibersihkan otomatis)
@@ -230,21 +233,37 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 
 ### Deploy Vercel + Supabase
 
-1. Jalankan `sql/01_schema.sql`, `02_seed.sql`, dan `03_seed_demo.sql` pada database Supabase (lewat direct port `5432` bila pooler menolak DDL).
-2. Di **Vercel → Project Settings → Environment Variables**, isi variabel berikut untuk environment Production/Preview. Jangan meng-commit `.env`; `.env` hanya untuk lokal.
-3. Gunakan Supavisor **transaction pooler port `6543`** dengan `DB_SSLMODE=require` untuk arsitektur serverless. Alternatif **direct port `5432`** juga memakai `DB_SSLMODE=require`, tetapi Vercel memerlukan IPv6 atau add-on IPv4.
-4. Pastikan runtime PHP yang dipakai menyediakan ekstensi `pdo_pgsql` dan variabel `SMTP_*` sudah diisi bila fitur OTP email ingin aktif.
-5. Uji hasil deploy: halaman publik `index.php`, login petugas, dan satu halaman admin harus merender data Supabase tanpa galat koneksi.
+1. Import repositori ke Vercel dengan Framework Preset **Other** dan tanpa build command. `vercel.json` sudah menyetel runtime `vercel-php@0.7.4` (PHP 8.3) untuk `index.php`, `404.php`, `auth/*.php`, dan `admin/*.php`; `assets/**` tetap dilayani sebagai file statis CDN, bukan fungsi PHP.
+2. `vercel.json` menerjemahkan aturan `.htaccess`: **403** untuk `sql/`, `includes/`, `tests/`, `vendor/`, `.git/`, ekstensi `*.sql|*.md|*.log|*.env|*.example`, dan dotfile; URL `/` dipetakan ke `/index.php`; rute yang tidak cocok diarahkan ke `/404.php` dengan status **404**. Header `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, dan `Referrer-Policy: strict-origin-when-cross-origin` dikirim dari CDN sebagai lapisan kedua setelah `includes/session.php`.
+3. `.vercelignore` mengecualikan `.git`, `.env*`, `tests/`, `sql/`, `*.md`, `.htaccess`, dan `includes/mailer_config.local.php` agar bundle fungsi ramping dan kredensial lokal tidak ikut terunggah.
+4. Jalankan `sql/01_schema.sql`, `02_seed.sql`, dan `03_seed_demo.sql` pada database Supabase (lewat direct port `5432` bila pooler menolak DDL), lalu segera ganti password akun seed.
+5. Di **Vercel → Project Settings → Environment Variables**, isi variabel berikut untuk environment Production/Preview. Jangan meng-commit `.env`; `.env` hanya untuk lokal.
+6. Gunakan Supavisor **transaction pooler port `6543`** dengan `DB_SSLMODE=require` untuk arsitektur serverless. Alternatif **direct port `5432`** juga memakai `DB_SSLMODE=require`, tetapi Vercel memerlukan IPv6 atau add-on IPv4.
+7. Tidak perlu menyetel cookie manual: `includes/session.php` menandai `PHPSESSID` sebagai `Secure` saat mendeteksi `HTTPS=on` atau header proxy Vercel `x-forwarded-proto: https`.
+8. Uji hasil deploy: `/` dan `/index.php` menampilkan katalog, login petugas serta satu halaman admin bekerja, `/README.md` dan `/includes/session.php` membalas **403**, dan `/alamat-tidak-ada` merender `404.php` dengan status **404**.
 
-| Variabel | Contoh Supabase |
+| Variabel | Wajib | Contoh Supabase |
+|---|---|---|
+| `DB_HOST` | Ya | `aws-0-<region>.pooler.supabase.com` |
+| `DB_PORT` | Ya | `6543` (pooler) atau `5432` (direct) |
+| `DB_NAME` | Ya | `postgres` |
+| `DB_USER` | Ya | `postgres.<project-ref>` (pooler) atau `postgres` (direct) |
+| `DB_PASS` | Ya | password database Supabase |
+| `DB_SSLMODE` | Ya | `require` |
+| `APP_TIMEZONE` | Tidak | `Asia/Jakarta` (default) |
+
+| Variabel SMTP (opsional, untuk OTP email) | Contoh |
 |---|---|
-| `DB_HOST` | `aws-0-<region>.pooler.supabase.com` |
-| `DB_PORT` | `6543` (pooler) atau `5432` (direct) |
-| `DB_NAME` | `postgres` |
-| `DB_USER` | `postgres.<project-ref>` (pooler) atau `postgres` (direct) |
-| `DB_PASS` | password database Supabase |
-| `DB_SSLMODE` | `require` |
-| `APP_TIMEZONE` | `Asia/Jakarta` |
+| `SMTP_HOST` | `smtp.gmail.com` |
+| `SMTP_PORT` | `587` (`tls`) atau `465` (`ssl`) |
+| `SMTP_SECURE` | `tls`, `ssl`, atau kosong |
+| `SMTP_USER` | alamat Gmail pengirim |
+| `SMTP_PASS` | App Password Gmail |
+| `SMTP_FROM_EMAIL` | kosong = `SMTP_USER` |
+| `SMTP_FROM_NAME` | `Toko Sembako A1` |
+| `SMTP_DEBUG` | `2` hanya saat menelusuri masalah |
+
+Path aset dan redirect tidak mengasumsikan nama subfolder: `includes/helpers.php` menghitung `$base` dari lokasi skrip, halaman `auth/*.php` memakai `../assets/...`, dan tidak ada prefix `/K1`/`/sembako` yang di-hardcode. Nilai `$base` kosong saat aplikasi berada di root Vercel maupun root docroot lokal, dan berisi `../` saat halaman dibuka dari subdirektori.
 
 Blok SQL migrasi sesi & rate limit (sama dengan bagian akhir `sql/01_schema.sql`; jalankan sekali di **Supabase SQL Editor**):
 
@@ -270,9 +289,11 @@ ALTER TABLE public.login_attempts ENABLE ROW LEVEL SECURITY;
 
 Aplikasi mengakses kedua tabel lewat koneksi database (user `postgres`, pemilik tabel), bukan anon key. RLS tanpa policy tetap menutup akses dari PostgREST/anon. Handler sesi memakai `ON CONFLICT` upsert; `session_regenerate_id(true)` dan logout benar-benar menghapus baris ID lama. Bila DB/tabel belum siap, `includes/session.php` otomatis memakai handler sesi bawaan PHP, dan `includes/login_limit.php` jatuh ke berkas JSON di temp.
 
-### Pengerasan Server (Apache/Nginx)
+### Pengerasan Server (Apache/Nginx/Vercel)
 
 Berkas `.htaccess` di root mematikan *directory listing* (`Options -Indexes`), membalas **403** untuk `sql/`, `includes/`, `tests/`, `.git/` serta berkas `*.sql`, `*.md`, `*.log`, `*.env`, `*.example`, dan mengarahkan galat 404 ke `404.php`. Apache perlu mengizinkan `.htaccess` (`AllowOverride All`). Bila proyek dipasang di subfolder docroot, sesuaikan `ErrorDocument 404 /folder-proyek/404.php`.
+
+Untuk Vercel, padanan aturan tersebut ada di `vercel.json`: `functions` memakai `vercel-php@0.7.4` (runtime komunitas, versi dipin agar build reprodusibel), `routes` memblokir direktori/ekstensi sensitif dengan **403**, `assets/**` dilayani `handle: filesystem`, dan `/(.*)` jatuh ke `/404.php` status **404**. `.vercelignore` mengurangi isi bundle. `.htaccess` dan `vercel.json` adalah dua sumber aturan yang harus dijaga sinkron; menambah direktori sensitif baru berarti memperbarui keduanya.
 
 Nginx tidak membaca `.htaccess`; padanan minimal pada blok `server`:
 
@@ -438,7 +459,8 @@ Telah diuji dan diverifikasi langsung pada basis data lokal `sembako_a1` (menggu
 - [x] `php tests/sesi_nonaktif_test.php` → `OK: sesi akun nonaktif diputus`; sesi penjaga aktif lolos dan peran tersinkron, setelah `is_aktif=false` request berikutnya `302` ke login tanpa `user_id`, sesi lama tidak dapat dipakai, dan request AJAX/potongan menerima `401` JSON tanpa HTML login
 - [x] `php tests/login_rate_limit_test.php` → `OK: rate limit login`; 5 gagal berturut-turut mengunci username+IP di `login_attempts`, percobaan ke-6 dengan password benar tetap ditolak dengan sisa waktu, dan login sukses sebelum batas menghapus record kunci; data uji dibersihkan
 - [x] `php tests/stateless_storage_test.php` → `OK: stateless session & rate limit PostgreSQL`; `write`/`read`/`destroy`/`gc` handler `app_sessions` bekerja, `session_regenerate_id(true)` menghapus ID lama, dan rate limit terkunci pada kegagalan ke-5 lalu terhapus saat reset
-- [x] `php -l` bersih untuk `includes/db.php`, `includes/session.php`, `includes/login_limit.php`, dan `tests/stateless_storage_test.php`
+- [x] `php tests/vercel_config_test.php` → `OK: konfigurasi Vercel, blokir 403, fallback 404, dan cookie secure HTTPS`; JSON valid, runtime `vercel-php` hanya untuk endpoint publik, `includes/`/`tests/`/`vendor/` tidak menjadi fungsi, rute sensitif 403, `/` → `index.php`, catch-all → `404.php` status 404, dan `x-forwarded-proto: https` mengaktifkan cookie `Secure`
+- [x] `php -l` bersih untuk `includes/db.php`, `includes/session.php`, `includes/login_limit.php`, `tests/stateless_storage_test.php`, dan `tests/vercel_config_test.php`
 - [x] `php tests/session_ingat_saya_test.php` → `OK: durasi cookie "Ingat saya"`; login tanpa centang tetap `lifetime=0` (tanpa `Max-Age`/`Expires`) walau sudah ada cookie sesi dari halaman login, request berikutnya tetap `0`, dan login dengan centang mengirim `Max-Age=2592000` yang bertahan pada request berikutnya
 - [x] `php tests/tanggal_masa_depan_test.php` → `OK: tolak transaksi bertanggal masa depan`; besok/`2030-01-01` ditolak pada masuk, keluar, dan opname tanpa mengubah stok atau menambah `mutasi_stok`; hari ini & kemarin diterima; `tanggal_expired` 2030 pada barang masuk tetap tersimpan
 - [x] `php -l` bersih untuk `includes/session.php`, `auth/proses_login.php`, dan `tests/session_ingat_saya_test.php`

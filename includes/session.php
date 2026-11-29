@@ -4,6 +4,19 @@
 // dijalankan sebelum session_start).
 require_once __DIR__ . '/db.php';
 
+// HTTPS bisa datang langsung (Apache) atau lewat proxy Vercel yang menulis
+// x-forwarded-proto. Cookie "secure" harus aktif di keduanya agar PHPSESSID
+// tidak pernah terkirim lewat HTTP biasa.
+function sesi_https(): bool
+{
+    $https = $_SERVER['HTTPS'] ?? '';
+    if ($https !== '' && strtolower((string) $https) !== 'off') {
+        return true;
+    }
+    $proto = strtolower(trim(explode(',', (string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''))[0]));
+    return $proto === 'https';
+}
+
 // Handler sesi PostgreSQL untuk arsitektur serverless (Vercel/Supabase).
 // Data sesi tidak lagi bergantung pada filesystem instance.
 final class SesiPostgres implements SessionHandlerInterface
@@ -136,7 +149,7 @@ function mulai_sesi(bool $ingat = false): void
         'path' => '/',
         'httponly' => true,
         'samesite' => 'Lax',
-        'secure' => !empty($_SERVER['HTTPS']),
+        'secure' => sesi_https(),
     ];
 
     // Hanya opsi eksplisit "Ingat saya" yang membuat cookie persisten.

@@ -1,0 +1,31 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "functions": {
+    "index.php": { "runtime": "vercel-php@0.7.4" },
+    "404.php": { "runtime": "vercel-php@0.7.4" },
+    "auth/*.php": { "runtime": "vercel-php@0.7.4" },
+    "admin/*.php": { "runtime": "vercel-php@0.7.4" }
+  },
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Frame-Options", "value": "SAMEORIGIN" },
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
+      ]
+    }
+  ],
+  "routes": [
+    { "src": "/(?i)(sql|includes|tests|vendor|\\.git)(/.*)?$", "status": 403 },
+    { "src": "/(?i).*\\.(sql|md|log|env|example)$", "status": 403 },
+    { "src": "/(?i)(.*/)?\\.[^/]+(/.*)?$", "status": 403 },
+    { "src": "/", "dest": "/index.php" },
+    { "src": "/index\\.php$", "dest": "/index.php" },
+    { "src": "/404\\.php$", "dest": "/404.php" },
+    { "src": "/(auth|admin)/([^/]+\\.php)$", "dest": "/$1/$2" },
+    { "handle": "filesystem" },
+    { "src": "/(.*)", "dest": "/404.php", "status": 404 }
+  ]
+}
