@@ -8,7 +8,8 @@ includes/mailer_config.local.php
 
 # Variabel lingkungan / kredensial (jangan di-commit)
 .env
-.env.local
+.env.*
+!.env.example
 
 # Hasil unggah pengguna (folder uploads bila dipakai); .gitkeep tetap dilacak
 uploads/*

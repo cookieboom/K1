@@ -1,16 +1,36 @@
 <?php
-// Pengiriman email verifikasi. Konfigurasi SMTP diambil dari
-// includes/mailer_config.local.php (salin dari mailer_config.example.php);
-// tanpa berkas itu dipakai includes/mailer_config.example.php yang berisi
-// placeholder — pengiriman lalu gagal dengan pesan jelas, bukan diam-diam.
+// Pengiriman email verifikasi. Kredensial SMTP dibaca dari Environment
+// Variables (SMTP_*); berkas lokal lama mailer_config.local.php tetap dipakai
+// sebagai fallback agar pengembangan lama tidak rusak. Tanpa nilai sama
+// sekali, pengiriman gagal dengan pesan jelas, bukan diam-diam.
 use PHPMailer\PHPMailer\PHPMailer;
 
+require_once __DIR__ . '/env.php';
 require_once __DIR__ . '/otp.php';
 
 function konfigurasi_mailer(): array
 {
     $lokal = __DIR__ . '/mailer_config.local.php';
-    return require (is_file($lokal) ? $lokal : __DIR__ . '/mailer_config.example.php');
+    $cfg = is_file($lokal)
+        ? require $lokal
+        : require __DIR__ . '/mailer_config.example.php';
+
+    $user = (string) env('SMTP_USER', (string) ($cfg['user'] ?? ''));
+    $from = (string) env('SMTP_FROM_EMAIL', (string) ($cfg['from_email'] ?? ''));
+    if ($from === '') {
+        $from = $user;
+    }
+
+    return [
+        'host' => (string) env('SMTP_HOST', (string) ($cfg['host'] ?? '')),
+        'port' => (int) env('SMTP_PORT', (string) ($cfg['port'] ?? 587)),
+        'secure' => (string) env('SMTP_SECURE', (string) ($cfg['secure'] ?? 'tls')),
+        'user' => $user,
+        'pass' => (string) env('SMTP_PASS', (string) ($cfg['pass'] ?? '')),
+        'from_email' => $from,
+        'from_name' => (string) env('SMTP_FROM_NAME', (string) ($cfg['from_name'] ?? 'Toko Sembako A1')),
+        'debug' => (int) env('SMTP_DEBUG', (string) ($cfg['debug'] ?? 0)),
+    ];
 }
 
 // Melempar RuntimeException bila konfigurasi belum diisi atau pengiriman gagal.
@@ -19,8 +39,9 @@ function kirim_kode_verifikasi(string $emailTujuan, string $kode): void
 {
     $cfg = konfigurasi_mailer();
 
-    if ($cfg['user'] === '' || str_starts_with($cfg['user'], 'emailkamu') || str_starts_with($cfg['pass'], 'xxxx')) {
-        throw new RuntimeException('Konfigurasi SMTP belum diisi (lihat includes/mailer_config.example.php).');
+    if ($cfg['user'] === '' || $cfg['from_email'] === '' || $cfg['pass'] === ''
+        || str_starts_with($cfg['user'], 'emailkamu') || str_starts_with($cfg['pass'], 'xxxx')) {
+        throw new RuntimeException('Konfigurasi SMTP belum diisi (atur SMTP_HOST/SMTP_USER/SMTP_PASS di .env).');
     }
     if (!is_file(__DIR__ . '/../vendor/autoload.php')) {
         throw new RuntimeException('PHPMailer belum terpasang (jalankan: composer install).');
@@ -43,7 +64,7 @@ function kirim_kode_verifikasi(string $emailTujuan, string $kode): void
         $mail->SMTPDebug = (int) $cfg['debug'];
         $mail->Debugoutput = 'error_log';
 
-        $mail->setFrom($cfg['user'], $cfg['from_name']);
+        $mail->setFrom($cfg['from_email'], $cfg['from_name']);
         $mail->addAddress($emailTujuan);
 
         $mail->isHTML(true);

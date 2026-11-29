@@ -54,7 +54,8 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 ## Tumpukan Teknologi (Tech Stack)
 
 - **PHP 8.1+** native — tanpa framework, tanpa *template engine*; Composer hanya untuk PHPMailer (kode OTP email)
-- **PostgreSQL 14+** via ekstensi PDO (`pdo_pgsql`)
+- **PostgreSQL 14+** via ekstensi PDO (`pdo_pgsql`); mendukung SSL (`DB_SSLMODE`) untuk Supabase
+- **Supabase** sebagai basis data produksi (pooler port `6543` atau direct port `5432`) — konfigurasi lewat Environment Variables Vercel
 - **PHPMailer 6** via Composer — dipakai login lewat kode OTP 6 digit yang dikirim ke email (dialog "Lupa password")
 - **Ekstensi GD (opsional)** — *fallback* kompresi foto di server bila *smart resize* klien tidak berjalan
 - **Vanilla CSS** (satu berkas stylesheet, memanfaatkan CSS *custom properties*) dan **vanilla JS** (tanpa tahapan *build*, tanpa npm)
@@ -66,7 +67,8 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 | Kebutuhan | Keterangan |
 |---|---|
 | PHP ≥ 8.1 | Ekstensi `pdo_pgsql` dan `pgsql` aktif |
-| PostgreSQL ≥ 14 | Lokal maupun server, port standar 5432 |
+| PostgreSQL ≥ 14 | Lokal maupun server, port standar 5432; Supabase memakai `sslmode=require` |
+| Konfigurasi | Berkas `.env` (lokal, disalin dari `.env.example`) atau Environment Variables Vercel/Supabase |
 | Peramban (Browser) | Berjalan baik pada browser Android dan laptop; responsif hingga resolusi lebar minimal 360px |
 | Node.js / Composer | Tidak wajib; **Composer** diperlukan sekali untuk `composer install` (PHPMailer, fitur kode OTP email) |
 
@@ -75,6 +77,8 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 ```
 .
 ├── .htaccess                 Pengerasan Apache: tanpa directory listing, blokir sql/includes/tests/.git & *.md/*.sql, 404.php
+├── .env.example              Templat Environment Variables: lokal, Supabase, dan SMTP (salin ke .env)
+├── .gitignore                Abaikan /vendor/, .env*, unggahan, dan kredensial lokal
 ├── 404.php                   Halaman galat 404 (status 404, header keamanan, tombol kembali)
 ├── index.php                 Katalog publik (tanpa login)
 ├── PRD.md                    Spesifikasi kebutuhan produk
@@ -107,10 +111,11 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 │   ├── akses.php             Aturan peran: peran_sekarang(), beranda(), wajib_login(), wajib_peran()
 │   ├── csrf.php              Helper token pengaman CSRF
 │   ├── otp.php               Logika kode OTP login (konstanta + otp_status, dapat diuji)
-│   ├── mailer.php            Pengiriman email lewat PHPMailer (kirim_kode_verifikasi)
-│   ├── mailer_config.example.php  Contoh konfigurasi SMTP (salin ke mailer_config.local.php)
+│   ├── mailer.php            Pengiriman email lewat PHPMailer (kirim_kode_verifikasi, env SMTP_*)
+│   ├── mailer_config.example.php  Fallback lama konfigurasi SMTP (utamakan env/.env)
 │   ├── helpers.php           Fungsi bantuan: $base, e(), get_teks(), url_query(), status_stok(), rupiah(), inisial(), waktu_login(), ikon()
-│   ├── koneksi.php           Koneksi PDO ke PostgreSQL
+│   ├── koneksi.php           Koneksi PDO ke PostgreSQL (env: DB_*, sslmode, opsi pooler)
+│   ├── env.php               Loader .env ringan: getenv/$_ENV, komentar, kutip, tanpa menimpa sistem
 │   ├── login_limit.php       Rate limit login: 5 gagal/10 menit per username+IP (berkas JSON + flock)
 │   ├── kartu_produk.php      Potongan kartu produk (dipakai katalog & respons infinite scroll)
 │   ├── panel_hari_ini.php    Panel samping transaksi hari ini (masuk/keluar)
@@ -128,6 +133,7 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 │   ├── 02_seed.sql           Ekstensi pgcrypto + 2 akun default (pemilik & penjaga)
 │   └── 03_seed_demo.sql      Data contoh: 8 kategori, 8 produk, 3 pemasok + 4 batch kedaluwarsa contoh (aman dijalankan berulang)
 ├── tests/
+│   ├── konfigurasi_env_test.php Cek parser .env, DB_SSLMODE, ATTR_EMULATE_PREPARES, dan SMTP env
 │   ├── opname_test.php       Cek integrasi catat_opname() (produk uji dibersihkan otomatis)
 │   ├── expired_fefo_test.php Cek integrasi batch kedaluwarsa: 2 batch, pemotongan FEFO, pantauan expired
 │   ├── pemasok_hapus_test.php Cek hapus_pemasok(): tanpa riwayat terhapus, ber-riwayat ditolak
@@ -167,26 +173,40 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 
    Jika hanya riwayat transaksi yang ingin dikosongkan (master produk tetap), cukup jalankan `TRUNCATE mutasi_stok RESTART IDENTITY;` lalu reset ketiga *sequence* di atas. Setelah mengubah skema, jalankan ulang `sql/01_schema.sql` untuk memastikan kolom dan index tersedia.
 
-2. **Hubungkan konfigurasi aplikasi** — sesuaikan berkas `includes/koneksi.php`:
+2. **Konfigurasi environment** — salin templat lalu sesuaikan:
 
-   ```php
-   $host = "localhost";
-   $port = "5432";
-   $db   = "sembako_a1";
-   $user = "...";
-   $pass = "...";
+   ```bash
+   cp .env.example .env
    ```
 
-   Salinan saat ini dikonfigurasi ke database `sembako_a1` dengan kredensial lokal pengguna `postgres`. Sesuaikan keempat variabel tersebut jika dijalankan pada komputer lain; kegagalan koneksi akan otomatis mengarahkan ke halaman pesan kesalahan 500 "layanan sedang tidak tersedia" secara terstruktur (bukan menampilkan *stack trace* mentah).
+   Untuk PostgreSQL lokal, nilai bawaan di `.env.example` sudah cocok (`DB_HOST=127.0.0.1`, `DB_PORT=5432`, `DB_NAME=sembako_a1`, `DB_USER=postgres`, `DB_PASS=12345678`, `DB_SSLMODE=prefer`). Ubah `DB_*` bila kredensial komputer berbeda. Berkas `.env` dibaca `includes/env.php` dan **tidak pernah menimpa** variabel yang sudah diset sistem (Vercel), sehingga `.env` aman hanya untuk lokal. `.env` diabaikan Git; `.env.example` tetap dilacak.
+
+   Untuk Supabase, isi salah satu opsi berikut di `.env` (lokal) atau di **Vercel → Project Settings → Environment Variables**:
+
+   | Mode | Host | Port | User | SSL |
+   |---|---|---|---|---|
+   | Supavisor pooler (disarankan serverless) | `aws-0-<region>.pooler.supabase.com` | `6543` | `postgres.<project-ref>` | `DB_SSLMODE=require` |
+   | Direct connection | `db.<project-ref>.supabase.co` | `5432` | `postgres` | `DB_SSLMODE=require` |
+
+   `DB_NAME` Supabase umumnya `postgres`, `DB_PASS` = password database. Koneksi PDO selalu memakai `ATTR_EMULATE_PREPARES => false` agar *prepared statement* aman melalui transaction pooler port `6543`. Setelah variabel diisi, jalankan ulang web server. Kegagalan koneksi tetap diarahkan ke halaman 500 "layanan sedang tidak tersedia" tanpa membocorkan detail.
+
+   Jika memakai Supabase, jalankan skema ke database tersebut:
+
+   ```bash
+   psql "postgresql://postgres.<project-ref>:<password>@aws-0-<region>.pooler.supabase.com:6543/postgres?sslmode=require" -f sql/01_schema.sql
+   psql "postgresql://postgres.<project-ref>:<password>@aws-0-<region>.pooler.supabase.com:6543/postgres?sslmode=require" -f sql/02_seed.sql
+   psql "postgresql://postgres.<project-ref>:<password>@aws-0-<region>.pooler.supabase.com:6543/postgres?sslmode=require" -f sql/03_seed_demo.sql
+   ```
+
+   Catatan Supabase: bila `psql` menolak DDL lewat pooler, jalankan berkas SQL lewat **direct connection port 5432**.
 
 3. **Pasang dependensi & konfigurasi SMTP** (fitur login lewat kode OTP email):
 
    ```bash
    composer install
-   cp includes/mailer_config.example.php includes/mailer_config.local.php
    ```
 
-   Isi `includes/mailer_config.local.php`: `host`, `port`, `secure` (`tls`/`ssl`/`''`), `user` (alamat Gmail pengirim), dan `pass` (**App Password** Gmail, bukan password akun). Set `debug => 2` sementara untuk melihat percakapan SMTP di error log. Berkas `.local` diabaikan Git. Selama nilainya masih placeholder, endpoint mengembalikan 500 dengan pesan jelas — bukan gagal diam-diam.
+   Isi variabel SMTP di `.env` (lokal) atau Environment Variables Vercel: `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE` (`tls`/`ssl`/kosong), `SMTP_USER` (alamat Gmail pengirim), `SMTP_PASS` (**App Password** Gmail, bukan password akun), `SMTP_FROM_EMAIL` (opsional; kosong = `SMTP_USER`), `SMTP_FROM_NAME`, dan `SMTP_DEBUG` (`2` sementara untuk melihat percakapan SMTP di error log). Kredensial tidak lagi ditulis di kode. Berkas lama `includes/mailer_config.local.php` masih dibaca sebagai fallback lokal tetapi **tidak diperlukan** bila env sudah diisi. Selama nilainya masih kosong/placeholder, endpoint mengembalikan 500 dengan pesan jelas — bukan gagal diam-diam.
 
 4. **Jalankan web server lokal**
 
@@ -204,6 +224,24 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
    | `ilham` | `ilham12345` | penjaga | malam |
 
    Kombinasi *hash* password dibuat menggunakan perintah `crypt(..., gen_salt('bf'))`, yang sepenuhnya kompatibel dengan fungsi bawaan PHP `password_verify()`. Segera perbarui kedua sandi ini sebelum memamerkan aplikasi ke pihak luar.
+
+### Deploy Vercel + Supabase
+
+1. Jalankan `sql/01_schema.sql`, `02_seed.sql`, dan `03_seed_demo.sql` pada database Supabase (lewat direct port `5432` bila pooler menolak DDL).
+2. Di **Vercel → Project Settings → Environment Variables**, isi variabel berikut untuk environment Production/Preview. Jangan meng-commit `.env`; `.env` hanya untuk lokal.
+3. Gunakan Supavisor **transaction pooler port `6543`** dengan `DB_SSLMODE=require` untuk arsitektur serverless. Alternatif **direct port `5432`** juga memakai `DB_SSLMODE=require`, tetapi Vercel memerlukan IPv6 atau add-on IPv4.
+4. Pastikan runtime PHP yang dipakai menyediakan ekstensi `pdo_pgsql` dan variabel `SMTP_*` sudah diisi bila fitur OTP email ingin aktif.
+5. Uji hasil deploy: halaman publik `index.php`, login petugas, dan satu halaman admin harus merender data Supabase tanpa galat koneksi.
+
+| Variabel | Contoh Supabase |
+|---|---|
+| `DB_HOST` | `aws-0-<region>.pooler.supabase.com` |
+| `DB_PORT` | `6543` (pooler) atau `5432` (direct) |
+| `DB_NAME` | `postgres` |
+| `DB_USER` | `postgres.<project-ref>` (pooler) atau `postgres` (direct) |
+| `DB_PASS` | password database Supabase |
+| `DB_SSLMODE` | `require` |
+| `APP_TIMEZONE` | `Asia/Jakarta` |
 
 ### Pengerasan Server (Apache/Nginx)
 
@@ -303,7 +341,6 @@ Menutup temuan audit `BM-05`, `BM-06`, `LAP-04`, `PRD-14`, `USR-07`, `USR-09`, `
 |---|---|---|
 | Hapus produk dengan riwayat mutasi ditolak | `admin/produk.php`, `sql/01_schema.sql` | FK `ON DELETE RESTRICT` menjaga audit stok; belum ada soft-delete/arsip, jadi produk lama tidak bisa dihapus permanen |
 | Sesi opname tanpa selisih tidak muncul di Riwayat | `admin/stock_opname.php`, `includes/mutasi.php` | Riwayat khusus penyesuaian; sesi yang seluruh stoknya sesuai tidak menulis mutasi. Tambahkan tabel header opname bila audit sesi hitung penuh dibutuhkan |
-| Kredensial koneksi DB tertulis langsung (*hardcoded*) | `includes/koneksi.php` | Relatif aman untuk keperluan repositori lokal tugas PBL, tetapi wajib dipindahkan ke berkas lingkungan (*env/config*) sebelum tahap rilis/hosting |
 | Diagram donat kondisi stok & indikator sesi jaga belum ada | `admin/index.php` | Dasbor sudah memuat tren batang 7 hari, terlaris, aktivitas, dan perlu restok; DASH-4/DASH-8 di PRD belum diimplementasikan |
 | Thumbnail kartu produk memakai `object-fit: cover` | `assets/css/style.css` (`.thumb img`) | CSS memotong sisi berlebih agar kartu rapi; pratinjau unggah `.drop img` dan modal `.modal--gambar img` memakai `contain` agar foto utuh. Samakan bila ingin thumbnail utuh tanpa terpotong |
 | Tata letak cetak masih minimal | `assets/css/style.css` (`@media print`) | Laporan tercetak sudah menyembunyikan sidebar/filter/tombol dan menampilkan semua baris, tetapi header kop surat, judul periode, dan ringkasan rekap belum ikut tercetak |
@@ -404,6 +441,9 @@ Telah diuji dan diverifikasi langsung pada basis data lokal `sembako_a1` (menggu
 - [x] `php -l` bersih untuk `admin/pengguna.php`, `includes/query.php`, dan `tests/pengguna_validasi_test.php`
 - [x] `php tests/keamanan_http_test.php` → `OK: header keamanan, 404, dan .htaccess`; `auth/login.php` dan `404.php` mengirim `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, serta CSP memuat `frame-ancestors 'self'`; `404.php` berstatus **404** tanpa galat PHP; `.htaccess` memuat `Options -Indexes`, blokir `sql`/`includes`/`tests`/`.git`, dan ekstensi `*.md`/`*.sql`
 - [x] `php -l` bersih untuk `404.php`, `includes/session.php`, `includes/header_admin.php`, `includes/header_public.php`, dan `tests/keamanan_http_test.php`
+- [x] `php tests/konfigurasi_env_test.php` → `OK: konfigurasi environment, koneksi SSL, dan SMTP`; parser membaca `KEY=value`, kutip tunggal/ganda, komentar penuh/sebaris; `.env` tidak menimpa `getenv()` sistem; DSN memuat `sslmode`, `ATTR_EMULATE_PREPARES=false`, dan `SMTP_*` terbaca dari environment
+- [x] `php -l` bersih untuk `includes/env.php`, `includes/koneksi.php`, `includes/mailer.php`, dan `tests/konfigurasi_env_test.php`
+- [x] Seluruh tes di `tests/*_test.php` (termasuk 12 tes lama) lulus tanpa regresi setelah migrasi env
 - [x] Laporan: `?periode=bulan` (bawaan) menampilkan rekap bulan berjalan; `?periode=hari`, `7hari`, `lalu`, dan `kustom&dari=…&sampai=…` mengubah rentang; `jenis`, `kategori`, `pencatat` tersaring dan tetap `selected` setelah submit
 - [x] Laporan: rekap memenuhi `stok_awal + masuk − keluar + penyesuaian = stok_akhir`; filter kosong → baris "Tidak ada pergerakan stok pada filter ini"
 - [x] Laporan: `?unduh=csv` → `Content-Type: text/csv; charset=UTF-8` + `Content-Disposition: attachment; filename="laporan-mutasi-…-sd-….csv"`, diawali BOM `EF BB BF`, baris sesuai filter; penjaga/tanpa login → dialihkan, bukan men-download
