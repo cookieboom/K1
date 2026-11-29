@@ -20,7 +20,9 @@ function tanpa_sqlstate(string $pesan): void
 if (($argv[1] ?? '') === 'handler-tanggal') {
     require_once __DIR__ . '/../includes/session.php';
     mulai_sesi();
-    $_SESSION['user_id'] = 1;
+    require_once __DIR__ . '/../includes/koneksi.php';
+    $idPemilik = (int) $pdo->query("SELECT id_user FROM users WHERE role = 'pemilik' AND is_aktif ORDER BY id_user LIMIT 1")->fetchColumn();
+    $_SESSION['user_id'] = $idPemilik;
     $_SESSION['peran'] = 'pemilik';
     $_SESSION['nama'] = 'Uji';
     $_SESSION['csrf_token'] = 'uji';
@@ -34,11 +36,14 @@ if (($argv[1] ?? '') === 'handler-tanggal') {
     exit;
 }
 
+$idPemilik = (int) $pdo->query("SELECT id_user FROM users WHERE role = 'pemilik' AND is_aktif ORDER BY id_user LIMIT 1")->fetchColumn();
+cek($idPemilik > 0, 'Butuh minimal satu akun pemilik aktif.');
+
 // 1. Tanggal kalender tidak wajar ditolak di lapisan backend (catat_transaksi).
 foreach (['2026-13-45', '2026-02-30'] as $tanggal) {
     $pesan = '';
     try {
-        catat_transaksi(['jenis' => 'masuk', 'tanggal' => $tanggal, 'id_user' => 1], []);
+        catat_transaksi(['jenis' => 'masuk', 'tanggal' => $tanggal, 'id_user' => $idPemilik], []);
     } catch (RuntimeException $e) {
         $pesan = $e->getMessage();
     }
@@ -60,7 +65,7 @@ foreach (['barang_masuk.php', 'barang_keluar.php'] as $halaman) {
 // 3. produk_tambah.php menolak stok_minimum di atas batas INTEGER PostgreSQL.
 require_once __DIR__ . '/../includes/session.php';
 mulai_sesi();
-$_SESSION['user_id'] = 1;
+$_SESSION['user_id'] = $idPemilik;
 $_SESSION['peran'] = 'pemilik';
 $_SESSION['nama'] = 'Uji';
 $_SESSION['csrf_token'] = 'uji-token';

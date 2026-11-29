@@ -2,6 +2,116 @@
 // Satu pintu untuk memulai session: flag cookie + opsi "Ingat saya".
 // Harus dipanggil sebelum output apa pun (session_set_cookie_params wajib
 // dijalankan sebelum session_start).
+require_once __DIR__ . '/db.php';
+
+// Handler sesi PostgreSQL untuk arsitektur serverless (Vercel/Supabase).
+// Data sesi tidak lagi bergantung pada filesystem instance.
+final class SesiPostgres implements SessionHandlerInterface
+{
+    private PDO $pdo;
+    private int $maxLifetime = 1440;
+
+    public function __construct(PDO $pdo)
+    {
+        $this->pdo = $pdo;
+    }
+
+    public function open(string $path, string $name): bool
+    {
+        $this->maxLifetime = max(1, (int) ini_get('session.gc_maxlifetime'));
+        return true;
+    }
+
+    public function close(): bool
+    {
+        return true;
+    }
+
+    public function read(string $id): string|false
+    {
+        try {
+            $stmt = $this->pdo->prepare(
+                'SELECT payload FROM app_sessions WHERE session_id = :id AND last_activity >= :batas'
+            );
+            $stmt->execute([':id' => $id, ':batas' => time() - $this->maxLifetime]);
+            $payload = $stmt->fetchColumn();
+            return $payload === false ? '' : (string) $payload;
+        } catch (PDOException $e) {
+            error_log('Gagal membaca sesi PostgreSQL: ' . $e->getMessage());
+            return '';
+        }
+    }
+
+    public function write(string $id, string $data): bool
+    {
+        try {
+            $stmt = $this->pdo->prepare(
+                'INSERT INTO app_sessions (session_id, payload, last_activity)
+                 VALUES (:id, :data, :now)
+                 ON CONFLICT (session_id) DO UPDATE
+                 SET payload = EXCLUDED.payload, last_activity = EXCLUDED.last_activity'
+            );
+            return $stmt->execute([':id' => $id, ':data' => $data, ':now' => time()]);
+        } catch (PDOException $e) {
+            error_log('Gagal menyimpan sesi PostgreSQL: ' . $e->getMessage());
+            return false;
+        }
+    }
+
+    public function destroy(string $id): bool
+    {
+        try {
+            $stmt = $this->pdo->prepare('DELETE FROM app_sessions WHERE session_id = :id');
+            $stmt->execute([':id' => $id]);
+            return true;
+        } catch (PDOException $e) {
+            error_log('Gagal menghapus sesi PostgreSQL: ' . $e->getMessage());
+            return false;
+        }
+    }
+
+    public function gc(int $max_lifetime): int|false
+    {
+        try {
+            $stmt = $this->pdo->prepare('DELETE FROM app_sessions WHERE last_activity < :batas');
+            $stmt->execute([':batas' => time() - max(1, $max_lifetime)]);
+            return $stmt->rowCount();
+        } catch (PDOException $e) {
+            error_log('Gagal membersihkan sesi PostgreSQL: ' . $e->getMessage());
+            return false;
+        }
+    }
+}
+
+// Daftarkan handler hanya bila DB + tabel siap. Tanpa itu, session_start()
+// tetap memakai handler bawaan PHP sehingga halaman seperti 404.php dan
+// login.php tidak mati saat migrasi/basis data belum tersedia.
+function sesi_handler_pasang(): void
+{
+    static $sudah = false;
+    if ($sudah) {
+        return;
+    }
+    $sudah = true;
+
+    $pdo = $GLOBALS['pdo'] ?? null;
+    if (!$pdo instanceof PDO) {
+        $pdo = db_pdo(true);
+    }
+    if (!$pdo instanceof PDO) {
+        return;
+    }
+
+    try {
+        $pdo->query('SELECT 1 FROM app_sessions LIMIT 1');
+    } catch (PDOException $e) {
+        error_log('Tabel app_sessions belum siap; sesi memakai penyimpanan bawaan PHP: ' . $e->getMessage());
+        return;
+    }
+
+    session_set_save_handler(new SesiPostgres($pdo), true);
+}
+
 function mulai_sesi(bool $ingat = false): void
 {
     if (session_status() === PHP_SESSION_ACTIVE) {
@@ -43,6 +153,7 @@ function mulai_sesi(bool $ingat = false): void
         ini_set('session.gc_maxlifetime', (string) $durasi_ingat);
     }
 
+    sesi_handler_pasang();
     session_start();
 
     if ($ingat) {

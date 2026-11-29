@@ -104,3 +104,24 @@ CREATE INDEX IF NOT EXISTS idx_mutasi_expired_aktif
 CREATE SEQUENCE IF NOT EXISTS bm_seq START 1;
 CREATE SEQUENCE IF NOT EXISTS bk_seq START 1;
 CREATE SEQUENCE IF NOT EXISTS so_seq START 1;
+
+-- Penyimpanan sesi PHP dan rate limit login. Aman dijalankan ulang; siap
+-- ditempel ke SQL Editor Supabase. Aplikasi mengakses lewat koneksi database
+-- (bukan anon key), sehingga RLS tanpa policy tetap menutup akses PostgREST.
+CREATE TABLE IF NOT EXISTS app_sessions (
+    session_id VARCHAR(128) PRIMARY KEY,
+    payload TEXT NOT NULL,
+    last_activity BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_app_sessions_last_activity ON app_sessions (last_activity);
+
+CREATE TABLE IF NOT EXISTS login_attempts (
+    attempt_key VARCHAR(128) PRIMARY KEY,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    first_attempt_at BIGINT NOT NULL,
+    locked_until BIGINT NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_login_attempts_locked_until ON login_attempts (locked_until);
+
+ALTER TABLE public.app_sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.login_attempts ENABLE ROW LEVEL SECURITY;

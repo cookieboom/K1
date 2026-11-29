@@ -28,7 +28,7 @@ Mata kuliah terintegrasi: Manajemen Proyek, Desain dan Pemrograman Web, Basis Da
 
 ## Status Proyek
 
-Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produk, kategori, pemasok, pengguna, mutasi), otorisasi per peran, **pencatatan transaksi barang masuk/keluar** (stok + `mutasi_stok` dalam satu transaksi DB, nomor `BM-/BK-` otomatis), **pelacakan batch kedaluwarsa FEFO** (`tanggal_expired` + `sisa_batch` per batch masuk, pengurangan otomatis *First Expired First Out*, panel peringatan di Dasbor dan indikator di Stock Opname), **halaman Cek Harga** untuk penjaga, **CRUD produk** (kode `PRD-###` otomatis, foto *smart resize*/WebP, ekspor CSV), **Stock Opname** (lembar hitung fisik, penyesuaian `SO-####`, riwayat), **modul Pemasok**, **modul Pengguna**, **Laporan Persediaan** (filter, rekap, unduh CSV, cetak), serta **Dasbor pemilik** (kartu harian, nilai persediaan, kerugian, tren 7 hari, terlaris, aktivitas terbaru, perlu restok, perlu perhatian kedaluwarsa). Daftar utama memakai **pagination SQL** `LIMIT/OFFSET` + pencarian `ILIKE` dengan *escape wildcard* (`pola_cari()`) + **AJAX partial swap**; formulir transaksi menyimpan **draft multi-item** di `sessionStorage`. Yang belum: kop/ringkasan pada tata letak cetak, audit sesi opname tanpa selisih, dan pemolesan aksesibilitas.
+Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produk, kategori, pemasok, pengguna, mutasi), otorisasi per peran, **pencatatan transaksi barang masuk/keluar** (stok + `mutasi_stok` dalam satu transaksi DB, nomor `BM-/BK-` otomatis), **pelacakan batch kedaluwarsa FEFO** (`tanggal_expired` + `sisa_batch` per batch masuk, pengurangan otomatis *First Expired First Out*, panel peringatan di Dasbor dan indikator di Stock Opname), **halaman Cek Harga** untuk penjaga, **CRUD produk** (kode `PRD-###` otomatis, foto *smart resize*/WebP, ekspor CSV), **Stock Opname** (lembar hitung fisik, penyesuaian `SO-####`, riwayat), **modul Pemasok**, **modul Pengguna**, **Laporan Persediaan** (filter, rekap, unduh CSV, cetak), serta **Dasbor pemilik** (kartu harian, nilai persediaan, kerugian, tren 7 hari, terlaris, aktivitas terbaru, perlu restok, perlu perhatian kedaluwarsa). Daftar utama memakai **pagination SQL** `LIMIT/OFFSET` + pencarian `ILIKE` dengan *escape wildcard* (`pola_cari()`) + **AJAX partial swap**; formulir transaksi menyimpan **draft multi-item** di `sessionStorage`. Sesi PHP dan rate limit login disimpan di PostgreSQL (`app_sessions`, `login_attempts`) agar berjalan *stateless* di Vercel/Supabase. Yang belum: kop/ringkasan pada tata letak cetak, audit sesi opname tanpa selisih, dan pemolesan aksesibilitas.
 
 | Bagian | Kondisi |
 |---|---|
@@ -56,6 +56,7 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 - **PHP 8.1+** native — tanpa framework, tanpa *template engine*; Composer hanya untuk PHPMailer (kode OTP email)
 - **PostgreSQL 14+** via ekstensi PDO (`pdo_pgsql`); mendukung SSL (`DB_SSLMODE`) untuk Supabase
 - **Supabase** sebagai basis data produksi (pooler port `6543` atau direct port `5432`) — konfigurasi lewat Environment Variables Vercel
+- **Sesi PHP & rate limit login di PostgreSQL** (`app_sessions`, `login_attempts`) — stateless untuk Vercel/Supabase, dengan fallback berkas lokal bila DB belum siap
 - **PHPMailer 6** via Composer — dipakai login lewat kode OTP 6 digit yang dikirim ke email (dialog "Lupa password")
 - **Ekstensi GD (opsional)** — *fallback* kompresi foto di server bila *smart resize* klien tidak berjalan
 - **Vanilla CSS** (satu berkas stylesheet, memanfaatkan CSS *custom properties*) dan **vanilla JS** (tanpa tahapan *build*, tanpa npm)
@@ -67,7 +68,7 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 | Kebutuhan | Keterangan |
 |---|---|
 | PHP ≥ 8.1 | Ekstensi `pdo_pgsql` dan `pgsql` aktif |
-| PostgreSQL ≥ 14 | Lokal maupun server, port standar 5432; Supabase memakai `sslmode=require` |
+| PostgreSQL ≥ 14 | Lokal maupun server, port standar 5432; Supabase memakai `sslmode=require`. Juga menyimpan sesi (`app_sessions`) dan rate limit (`login_attempts`) |
 | Konfigurasi | Berkas `.env` (lokal, disalin dari `.env.example`) atau Environment Variables Vercel/Supabase |
 | Peramban (Browser) | Berjalan baik pada browser Android dan laptop; responsif hingga resolusi lebar minimal 360px |
 | Node.js / Composer | Tidak wajib; **Composer** diperlukan sekali untuk `composer install` (PHPMailer, fitur kode OTP email) |
@@ -103,7 +104,8 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 │   ├── verifikasi_kode.php   Verifikasi kode OTP, aktifkan sesi login (JSON)
 │   └── logout.php            Pembersihan sesi & penghapusan cookie
 ├── includes/
-│   ├── session.php           Inisialisasi sesi (konfigurasi cookie, fitur ingat-saya)
+│   ├── session.php           Sesi PHP di PostgreSQL (`app_sessions`) + konfigurasi cookie & ingat-saya
+│   ├── db.php                Pembuat PDO bersama (koneksi keras/lembut untuk sesi)
 │   ├── header_admin.php      Kerangka admin: sidebar, kartu profil, CSP
 │   ├── header_public.php     Kerangka publik: logo + tombol "Masuk Petugas"
 │   ├── footer.php            Penutup tag halaman, pemanggilan file app.js
@@ -116,7 +118,7 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 │   ├── helpers.php           Fungsi bantuan: $base, e(), get_teks(), url_query(), status_stok(), rupiah(), inisial(), waktu_login(), ikon()
 │   ├── koneksi.php           Koneksi PDO ke PostgreSQL (env: DB_*, sslmode, opsi pooler)
 │   ├── env.php               Loader .env ringan: getenv/$_ENV, komentar, kutip, tanpa menimpa sistem
-│   ├── login_limit.php       Rate limit login: 5 gagal/10 menit per username+IP (berkas JSON + flock)
+│   ├── login_limit.php       Rate limit login PostgreSQL (`login_attempts`): 5 gagal/10 menit, kunci 15 menit; fallback JSON temp
 │   ├── kartu_produk.php      Potongan kartu produk (dipakai katalog & respons infinite scroll)
 │   ├── panel_hari_ini.php    Panel samping transaksi hari ini (masuk/keluar)
 │   ├── riwayat_laporan.php   Tabel riwayat mutasi + navigasi halaman laporan
@@ -129,10 +131,11 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 │   ├── img/produk/           Berkas foto produk hasil unggahan (nama acak; isi folder diabaikan Git)
 │   └── component/*.svg       Koleksi aset ikon SVG
 ├── sql/
-│   ├── 01_schema.sql         Skema 5 tabel + kolom email + seluruh index + sequence nomor transaksi
+│   ├── 01_schema.sql         Skema 5 tabel inti + `app_sessions`/`login_attempts` + index + sequence nomor transaksi
 │   ├── 02_seed.sql           Ekstensi pgcrypto + 2 akun default (pemilik & penjaga)
 │   └── 03_seed_demo.sql      Data contoh: 8 kategori, 8 produk, 3 pemasok + 4 batch kedaluwarsa contoh (aman dijalankan berulang)
 ├── tests/
+│   ├── stateless_storage_test.php Cek siklus sesi PostgreSQL (write/read/regenerate/destroy/gc) + rate limit DB
 │   ├── konfigurasi_env_test.php Cek parser .env, DB_SSLMODE, ATTR_EMULATE_PREPARES, dan SMTP env
 │   ├── opname_test.php       Cek integrasi catat_opname() (produk uji dibersihkan otomatis)
 │   ├── expired_fefo_test.php Cek integrasi batch kedaluwarsa: 2 batch, pemotongan FEFO, pantauan expired
@@ -243,6 +246,30 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 | `DB_SSLMODE` | `require` |
 | `APP_TIMEZONE` | `Asia/Jakarta` |
 
+Blok SQL migrasi sesi & rate limit (sama dengan bagian akhir `sql/01_schema.sql`; jalankan sekali di **Supabase SQL Editor**):
+
+```sql
+CREATE TABLE IF NOT EXISTS app_sessions (
+    session_id VARCHAR(128) PRIMARY KEY,
+    payload TEXT NOT NULL,
+    last_activity BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_app_sessions_last_activity ON app_sessions (last_activity);
+
+CREATE TABLE IF NOT EXISTS login_attempts (
+    attempt_key VARCHAR(128) PRIMARY KEY,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    first_attempt_at BIGINT NOT NULL,
+    locked_until BIGINT NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_login_attempts_locked_until ON login_attempts (locked_until);
+
+ALTER TABLE public.app_sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.login_attempts ENABLE ROW LEVEL SECURITY;
+```
+
+Aplikasi mengakses kedua tabel lewat koneksi database (user `postgres`, pemilik tabel), bukan anon key. RLS tanpa policy tetap menutup akses dari PostgREST/anon. Handler sesi memakai `ON CONFLICT` upsert; `session_regenerate_id(true)` dan logout benar-benar menghapus baris ID lama. Bila DB/tabel belum siap, `includes/session.php` otomatis memakai handler sesi bawaan PHP, dan `includes/login_limit.php` jatuh ke berkas JSON di temp.
+
 ### Pengerasan Server (Apache/Nginx)
 
 Berkas `.htaccess` di root mematikan *directory listing* (`Options -Indexes`), membalas **403** untuk `sql/`, `includes/`, `tests/`, `.git/` serta berkas `*.sql`, `*.md`, `*.log`, `*.env`, `*.example`, dan mengarahkan galat 404 ke `404.php`. Apache perlu mengizinkan `.htaccess` (`AllowOverride All`). Bila proyek dipasang di subfolder docroot, sesuaikan `ErrorDocument 404 /folder-proyek/404.php`.
@@ -285,7 +312,7 @@ Halaman khusus pemilik yang dibuka akun penjaga akan mengalihkan kembali ke `adm
 
 ## Model Data
 
-Berkas `sql/01_schema.sql` mendefinisikan lima tabel utama:
+Berkas `sql/01_schema.sql` mendefinisikan lima tabel inti dan dua tabel pendukung:
 
 | Tabel | Deskripsi Penggunaan |
 |---|---|
@@ -294,6 +321,8 @@ Berkas `sql/01_schema.sql` mendefinisikan lima tabel utama:
 | `pemasok` | Data mitra pemasok (nama kontak, nomor HP, alamat) — entitas data murni tanpa akses login |
 | `produk` | Master produk: kode unik, nama produk, satuan, harga beli/jual, `stok`, `stok_minimum`, nama berkas foto |
 | `mutasi_stok` | Rekaman mutasi stok bersifat *append-only*: jenis (`masuk`/`keluar`/`opname`), alasan, jumlah, riwayat stok sebelum/sesudah, no. transaksi, dan stempel waktu. Khusus jenis `masuk`: `tanggal_expired DATE NULL` dan `sisa_batch INTEGER NULL` (sisa unit batch, diisi = `jumlah` saat masuk) untuk pelacakan FEFO |
+| `app_sessions` | Sesi PHP serverless: `session_id` (PK), `payload` serialisasi sesi, `last_activity` Unix detik; index `idx_app_sessions_last_activity` untuk `gc` |
+| `login_attempts` | Rate limit login lintas instance: `attempt_key` (PK, hash username+IP), `attempts`, `first_attempt_at`, `locked_until` Unix detik; index `idx_login_attempts_locked_until` |
 
 Prinsip integritas data yang wajib dijaga kode program:
 
@@ -322,13 +351,13 @@ Menutup temuan audit `BM-05`, `BM-06`, `LAP-04`, `PRD-14`, `USR-07`, `USR-09`, `
 - **Header keamanan HTTP (audit `UMM-01`)** — `includes/session.php::mulai_sesi()` mengirim `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, dan `Content-Security-Policy: frame-ancestors 'self'` sebelum output apa pun (dengan penjaga `headers_sent()`). CSP halaman admin/publik yang dikirim setelahnya memuat `frame-ancestors 'self'` agar aturan anti-framing tidak hilang saat header CSP diganti.
 - **Berkas internal tidak dapat diakses langsung (audit `AKS-02`)** — `.htaccess` root memasang `Options -Indexes`, memblokir `sql/`, `includes/`, `tests/`, `.git/` serta `*.sql`, `*.md`, `*.log`, `*.env`, `*.example` dengan **403**, dan mengarahkan `ErrorDocument 404` ke `404.php`. Pola `RewriteRule` relatif sehingga tetap benar di subfolder. Panduan Nginx ada di bagian *Pengerasan Server*.
 - **Halaman 404 khusus (audit `UMM-02`)** — `404.php` mengirim `http_response_code(404)` dan merender halaman bergaya aplikasi (memakai kelas CSS yang sudah ada, tanpa CSS baru) dengan tombol kembali ke `index.php`/login, bukan halaman galat bawaan server. Pengujian: `tests/keamanan_http_test.php`.
-- **Pembatasan percobaan login (audit `AUT-10`)** — `includes/login_limit.php` menyimpan penghitung gagal di berkas JSON (`sys_get_temp_dir()`, `flock`) agar tidak bisa direset hanya dengan membuang cookie. Kunci = hash `strtolower(trim($username)) . '|' . $_SERVER['REMOTE_ADDR']` (header proxy tidak dipercaya). Setelah **5 kegagalan** dalam jendela **10 menit**, kunci aktif **10 menit**; `auth/proses_login.php` memeriksa kunci *sebelum* query dan `password_verify()`, sehingga password benar pun tetap ditolak dengan pesan `'Terlalu banyak percobaan login gagal. Coba lagi dalam N menit.'`. Login sukses mereset penghitung kunci tersebut. Pengujian: `tests/login_rate_limit_test.php`.
+- **Pembatasan percobaan login (audit `AUT-10`)** — `includes/login_limit.php` menyimpan penghitung gagal di tabel PostgreSQL `login_attempts` (`INSERT ... ON CONFLICT (attempt_key) DO UPDATE`) agar tidak bisa direset hanya dengan membuang cookie dan tetap konsisten antar-instance Vercel. Kunci = hash `strtolower(trim($username)) . '|' . $_SERVER['REMOTE_ADDR']` (header proxy tidak dipercaya). Setelah **5 kegagalan** dalam jendela **10 menit**, kunci aktif **15 menit (900 detik)**; `auth/proses_login.php` memeriksa kunci *sebelum* query dan `password_verify()`, sehingga password benar pun tetap ditolak dengan pesan `'Terlalu banyak percobaan login gagal. Coba lagi dalam N menit.'`. Login sukses menghapus baris kunci (`DELETE FROM login_attempts`). Bila `$pdo` tidak tersedia, penyimpanan jatuh ke JSON di `sys_get_temp_dir()` + `flock`. Pengujian: `tests/login_rate_limit_test.php` dan `tests/stateless_storage_test.php`.
 - **Durasi cookie sesi mengikuti flag eksplisit (audit `AUT-20`)** — `includes/session.php` tidak lagi menebak "Ingat saya" dari keberadaan `$_COOKIE[session_name()]`: halaman login juga membuat cookie sementara (`lifetime=0`) untuk token CSRF, dan itulah yang dulu berubah menjadi cookie 30 hari setelah `session_regenerate_id(true)`. Cookie `lifetime` kini **2592000** hanya bila `mulai_sesi(true)` dipanggil atau `$_SESSION['_ingat_saya']` ada; selain itu **0** (session cookie biasa). `auth/proses_login.php` menyetel/menghapus flag tepat sebelum regenerasi ID sesi, dan sesi "Ingat saya" yang sudah berjalan menerbitkan ulang cookie 30 hari setiap request (sliding expiration). Pengujian: `tests/session_ingat_saya_test.php`.
 
 ## Mekanisme Kerja Autentikasi
 
-- `includes/session.php::mulai_sesi(bool $ingat)` merupakan pintu tunggal inisialisasi sesi. Fungsi ini menetapkan flag keamanan `HttpOnly`, `SameSite=Lax`, penanda `secure` otomatis jika berjalan pada protokol HTTPS, serta masa aktif cookie 30 hari **hanya** jika opsi "Ingat saya" diminta secara eksplisit (argumen `$ingat` atau flag `$_SESSION['_ingat_saya']`); tanpa itu cookie tetap *session cookie* (`lifetime=0`) walau browser sudah membawa cookie sesi sementara. Tidak ada tabel token *remember-me* terpisah di basis data.
-- `auth/proses_login.php` — Berjalan khusus metode POST → pengecekan token CSRF → pembatasan percobaan (5 gagal/10 menit per username+IP, kunci 10 menit) sebelum query → *prepared statement query* pada kolom `username` → verifikasi hash via `password_verify()` → penanganan pesan galat umum "Username atau password salah." (mencegah enumerasi akun) → pesan pembeda khusus untuk akun `is_aktif = false` → reset penghitung gagal → penyelarasan flag `$_SESSION['_ingat_saya']` dengan centang "Ingat saya" → regenerasi ID sesi `session_regenerate_id(true)` → penyimpanan data `user_id`, `nama`, `peran`, `sesi_jaga` ke dalam variabel sesi → pembaruan kolom `last_login` → pengalihan rute lewat `beranda($peran)`: `pemilik` ke `admin/index.php`, `penjaga` ke `admin/cek_harga.php`.
+- `includes/session.php::mulai_sesi(bool $ingat)` merupakan pintu tunggal inisialisasi sesi. Sesi disimpan di PostgreSQL melalui `SesiPostgres` (`session_set_save_handler`) bila DB + tabel `app_sessions` siap; tanpa DB, handler bawaan PHP dipakai sebagai fallback. Fungsi ini menetapkan flag keamanan `HttpOnly`, `SameSite=Lax`, penanda `secure` otomatis jika berjalan pada protokol HTTPS, serta masa aktif cookie 30 hari **hanya** jika opsi "Ingat saya" diminta secara eksplisit (argumen `$ingat` atau flag `$_SESSION['_ingat_saya']`); tanpa itu cookie tetap *session cookie* (`lifetime=0`) walau browser sudah membawa cookie sesi sementara. Tidak ada tabel token *remember-me* terpisah.
+- `auth/proses_login.php` — Berjalan khusus metode POST → pengecekan token CSRF → pembatasan percobaan (5 gagal/10 menit per username+IP, kunci 15 menit) sebelum query → *prepared statement query* pada kolom `username` → verifikasi hash via `password_verify()` → penanganan pesan galat umum "Username atau password salah." (mencegah enumerasi akun) → pesan pembeda khusus untuk akun `is_aktif = false` → reset penghitung gagal → penyelarasan flag `$_SESSION['_ingat_saya']` dengan centang "Ingat saya" → regenerasi ID sesi `session_regenerate_id(true)` (baris ID lama dihapus dari `app_sessions`) → penyimpanan data `user_id`, `nama`, `peran`, `sesi_jaga` ke dalam variabel sesi → pembaruan kolom `last_login` → pengalihan rute lewat `beranda($peran)`: `pemilik` ke `admin/index.php`, `penjaga` ke `admin/cek_harga.php`.
 - Kegagalan autentikasi akan dialirkan lewat *flash message* `$_SESSION['flash']` lalu dialihkan kembali ke formulir semula (pola PRG: *Post/Redirect/Get* guna mencegah aksi kirim ulang saat *refresh*).
 - Berkas `includes/auth.php` mencegat pengguna tanpa sesi aktif dan mengarahkannya ke halaman login; `includes/akses.php` menambahkan `peran_sekarang()`, `beranda()`, dan `wajib_peran()` — halaman khusus pemilik mengembalikan akun penjaga ke berandanya sendiri disertai pesan singkat (bukan halaman 403 buntu). Sesi kerja (*shift*) **tidak memblokir** login; nilai `sesi_jaga` murni bersifat informatif.
 - Token CSRF (`includes/csrf.php`) disematkan sebagai proteksi keamanan formulir login serta manipulasi form kategori/hapus.
@@ -346,7 +375,6 @@ Menutup temuan audit `BM-05`, `BM-06`, `LAP-04`, `PRD-14`, `USR-07`, `USR-09`, `
 | Tata letak cetak masih minimal | `assets/css/style.css` (`@media print`) | Laporan tercetak sudah menyembunyikan sidebar/filter/tombol dan menampilkan semua baris, tetapi header kop surat, judul periode, dan ringkasan rekap belum ikut tercetak |
 | Rasio kontras warna di bawah standar WCAG AA | `--primary #8B7CF6` (teks putih rasio ≈3.0:1), `--muted #8E8E99` di atas putih ≈3.2:1 | Keterbacaan visual layar; lihat catatan `DESIGN.md` §7 |
 | Belum ada `:focus-visible` / `scope="col"` | `assets/css/style.css`, tabel `admin/*.php` | Navigasi keyboard tidak terlihat jelas; pembaca layar tidak mengumumkan hubungan judul-kolom |
-| Rate limit login disimpan di berkas temp server (*single-node*) | `includes/login_limit.php` | Sudah diterapkan: 5 gagal/10 menit per username+IP, kunci 10 menit. Berkas JSON di temp hilang saat pembersihan/restart dan tidak dibagi antar-node; pindahkan ke tabel/Redis bila aplikasi berjalan multi-server |
 
 ## Tahapan Kerja Berikutnya
 
@@ -408,7 +436,9 @@ Telah diuji dan diverifikasi langsung pada basis data lokal `sembako_a1` (menggu
 - [x] `php tests/validasi_error_db_test.php` → `OK: validasi tanggal, stok minimum, dan penyaringan PDOException`; tanggal `2026-13-45`/`2026-02-30` ditolak "Tanggal tidak valid.", `stok_min=99999999999` ditolak tanpa `SQLSTATE`, dan overflow INTEGER nyata di-*rollback* dengan pesan umum
 - [x] Audit `BM-05`/`PRD-14` tertutup: input tanggal mustahil dan `stok_minimum` di luar `0`–`2.147.483.647` ditolak di antarmuka dengan pesan ramah; detail `SQLSTATE` hanya muncul di `error_log()` server
 - [x] `php tests/sesi_nonaktif_test.php` → `OK: sesi akun nonaktif diputus`; sesi penjaga aktif lolos dan peran tersinkron, setelah `is_aktif=false` request berikutnya `302` ke login tanpa `user_id`, sesi lama tidak dapat dipakai, dan request AJAX/potongan menerima `401` JSON tanpa HTML login
-- [x] `php tests/login_rate_limit_test.php` → `OK: rate limit login`; 5 gagal berturut-turut mengunci username+IP, percobaan ke-6 dengan password benar tetap ditolak dengan sisa waktu, dan login sukses sebelum batas mereset penghitung; data uji dibersihkan
+- [x] `php tests/login_rate_limit_test.php` → `OK: rate limit login`; 5 gagal berturut-turut mengunci username+IP di `login_attempts`, percobaan ke-6 dengan password benar tetap ditolak dengan sisa waktu, dan login sukses sebelum batas menghapus record kunci; data uji dibersihkan
+- [x] `php tests/stateless_storage_test.php` → `OK: stateless session & rate limit PostgreSQL`; `write`/`read`/`destroy`/`gc` handler `app_sessions` bekerja, `session_regenerate_id(true)` menghapus ID lama, dan rate limit terkunci pada kegagalan ke-5 lalu terhapus saat reset
+- [x] `php -l` bersih untuk `includes/db.php`, `includes/session.php`, `includes/login_limit.php`, dan `tests/stateless_storage_test.php`
 - [x] `php tests/session_ingat_saya_test.php` → `OK: durasi cookie "Ingat saya"`; login tanpa centang tetap `lifetime=0` (tanpa `Max-Age`/`Expires`) walau sudah ada cookie sesi dari halaman login, request berikutnya tetap `0`, dan login dengan centang mengirim `Max-Age=2592000` yang bertahan pada request berikutnya
 - [x] `php tests/tanggal_masa_depan_test.php` → `OK: tolak transaksi bertanggal masa depan`; besok/`2030-01-01` ditolak pada masuk, keluar, dan opname tanpa mengubah stok atau menambah `mutasi_stok`; hari ini & kemarin diterima; `tanggal_expired` 2030 pada barang masuk tetap tersimpan
 - [x] `php -l` bersih untuk `includes/session.php`, `auth/proses_login.php`, dan `tests/session_ingat_saya_test.php`
