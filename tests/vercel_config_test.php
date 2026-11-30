@@ -173,7 +173,8 @@ file_put_contents($tmp . '/auth/ok.php', '<?php echo "auth:" . $_SERVER["SCRIPT_
 
 $_GET = ['_rute' => '/auth/ok.php'];
 ob_start();
-jalankan_front_controller($tmp);
+$targetFile = target_front_controller($tmp);
+require $targetFile;
 $keluaran = (string) ob_get_clean();
 cek($keluaran === 'auth:/auth/ok.php|ok.php', 'Front controller tidak menyesuaikan SCRIPT_NAME/SCRIPT_FILENAME: ' . $keluaran);
 cek(!isset($_GET['_rute']), 'Parameter internal _rute tidak dibuang dari $_GET.');
@@ -181,7 +182,8 @@ cek(!isset($_GET['_rute']), 'Parameter internal _rute tidak dibuang dari $_GET.'
 http_response_code(200);
 $_GET = ['_rute' => '/auth/../index.php'];
 ob_start();
-jalankan_front_controller($tmp);
+$targetFile = target_front_controller($tmp);
+require $targetFile;
 $keluaran = (string) ob_get_clean();
 cek(str_contains($keluaran, '404:'), 'Traversal tidak jatuh ke 404.php: ' . $keluaran);
 cek(http_response_code() === 404, 'Status traversal bukan 404.');
@@ -189,9 +191,22 @@ cek(http_response_code() === 404, 'Status traversal bukan 404.');
 http_response_code(200);
 $_GET = ['_rute' => '/'];
 ob_start();
-jalankan_front_controller($tmp);
+$targetFile = target_front_controller($tmp);
+require $targetFile;
 $keluaran = (string) ob_get_clean();
 cek($keluaran === 'index:/index.php', 'Root tidak memetakan ke index.php: ' . $keluaran);
+
+// 6b. Salinan api/index.php asli harus me-require di top-level: variabel yang
+//     dibuat halaman (seperti $pdo) wajib terlihat lewat $GLOBALS.
+mkdir($tmp . '/api', 0777, true);
+copy($root . '/api/index.php', $tmp . '/api/index.php');
+file_put_contents(
+    $tmp . '/index.php',
+    '<?php $pdo = "sentinel"; echo (isset($GLOBALS["pdo"]) && $GLOBALS["pdo"] === "sentinel") ? "GLOBAL_OK" : "LOCAL_ONLY";'
+);
+$kode = "\$_GET = ['_rute' => '/index.php']; require " . var_export($tmp . '/api/index.php', true) . ';';
+$keluaran = trim((string) shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($kode) . ' 2>&1'));
+cek($keluaran === 'GLOBAL_OK', 'api/index.php me-require di dalam fungsi (variabel halaman tidak global): ' . $keluaran);
 
 $_GET = [];
 chdir($root);
@@ -203,7 +218,21 @@ $hapus = static function (string $dir) use (&$hapus): void {
 };
 $hapus($tmp);
 
-// 7. Deteksi HTTPS untuk flag cookie "secure".
+// 7. koneksi.php yang dimuat di dalam fungsi tetap mengisi $GLOBALS.
+$sumberKoneksi = (string) file_get_contents($root . '/includes/koneksi.php');
+cek(str_contains($sumberKoneksi, '$GLOBALS[\'pdo\'] = $pdo;'), 'koneksi.php tidak mengekspor $GLOBALS[\'pdo\'].');
+cek(str_contains($sumberKoneksi, '$GLOBALS[\'dsn\'] = $dsn;'), 'koneksi.php tidak mengekspor $GLOBALS[\'dsn\'].');
+$pdoUji = db_pdo(true);
+if ($pdoUji instanceof PDO) {
+    unset($GLOBALS['pdo'], $GLOBALS['dsn']);
+    (static function (): void {
+        require __DIR__ . '/../includes/koneksi.php';
+    })();
+    cek(($GLOBALS['pdo'] ?? null) === $pdoUji, 'koneksi.php di dalam fungsi tidak mengisi $GLOBALS[\'pdo\'].');
+    cek(isset($GLOBALS['dsn']), 'koneksi.php di dalam fungsi tidak mengisi $GLOBALS[\'dsn\'].');
+}
+
+// 8. Deteksi HTTPS untuk flag cookie "secure".
 unset($_SERVER['HTTPS'], $_SERVER['HTTP_X_FORWARDED_PROTO']);
 cek(!sesi_https(), 'HTTP biasa tidak boleh dianggap HTTPS.');
 $_SERVER['HTTP_X_FORWARDED_PROTO'] = 'https';

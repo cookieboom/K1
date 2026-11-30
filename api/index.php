@@ -33,7 +33,10 @@ function rute_publik(string $path, string $root): ?string
     return str_starts_with($berkas, $folder . DIRECTORY_SEPARATOR) ? $berkas : null;
 }
 
-function jalankan_front_controller(string $root): void
+// Siapkan path publik dan $_SERVER, lalu kembalikan berkas target. Pemanggil
+// wajib melakukan `require` di scope global (lihat bagian akhir berkas) agar
+// variabel halaman seperti $pdo berperilaku sama dengan akses langsung.
+function target_front_controller(string $root): string
 {
     // `_rute` diisi routes Vercel; REQUEST_URI jadi cadangan saat PHP dijalankan
     // langsung (mis. `php -S`). Parameter internal dibuang agar tidak ikut
@@ -60,9 +63,12 @@ function jalankan_front_controller(string $root): void
     $_SERVER['SCRIPT_NAME'] = $publik;
     $_SERVER['PHP_SELF'] = $publik;
 
-    require $target;
+    return $target;
 }
 
 if (!defined('FRONT_CONTROLLER_TANPA_EKSEKUSI')) {
-    jalankan_front_controller($root);
+    // require di top-level: variabel dari halaman (termasuk $pdo) masuk ke
+    // scope global, bukan terkurung di dalam fungsi front controller.
+    $targetFile = target_front_controller($root);
+    require $targetFile;
 }
