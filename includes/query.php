@@ -535,18 +535,15 @@ function nilai_persediaan(): array
 }
 
 // Produk habis/menipis (aturan sama dengan status_stok()), yang habis dulu.
-function produk_perlu_restok(int $limit): array
+function produk_perlu_restok(): array
 {
     global $pdo;
-    $stmt = $pdo->prepare(
-        'SELECT nama_produk, kode_produk, satuan, stok, stok_minimum, COUNT(*) OVER () AS total
+    return $pdo->query(
+        'SELECT nama_produk, kode_produk, satuan, stok, stok_minimum
            FROM produk
           WHERE stok <= 0 OR stok < stok_minimum
-       ORDER BY stok > 0, stok::numeric / GREATEST(stok_minimum, 1), nama_produk
-          LIMIT :batas'
-    );
-    $stmt->execute([':batas' => $limit]);
-    return $stmt->fetchAll();
+       ORDER BY stok > 0, stok::numeric / GREATEST(stok_minimum, 1), nama_produk'
+    )->fetchAll();
 }
 
 // Batch masuk yang sudah/akan kedaluwarsa dalam $hari_peringatan hari ke

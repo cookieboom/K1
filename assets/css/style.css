@@ -1195,6 +1195,37 @@ main .card--ringkas {
     background: var(--soft);
 }
 
+/* Dashboard: kartu kanan setinggi baris kiri, daftarnya digulir di dalam kartu */
+.daftar-gulir {
+    flex: 1;
+    max-height: 320px;
+    padding-right: 6px;
+    overflow-y: auto;
+}
+
+@media (min-width: 1101px) {
+    .dasbor {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 340px;
+        grid-template-rows: auto auto;
+    }
+
+    .dasbor > .stack {
+        display: grid;
+        grid-row: span 2;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: subgrid;
+    }
+
+    /* contain: size supaya daftar panjang tidak ikut meninggikan baris */
+    .dasbor .daftar-gulir {
+        flex-basis: 0;
+        min-height: 120px;
+        max-height: none;
+        contain: size;
+    }
+}
+
 /* Dashboard: grafik batang masuk vs keluar */
 .tren {
     display: grid;
