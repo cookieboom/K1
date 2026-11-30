@@ -52,7 +52,7 @@ include __DIR__ . '/includes/header_public.php';
             <span class="icon icon--primary center">
                 <?php echo ikon('map-pin', 16); ?>
             </span>
-            Jl. Contoh Raya No. 1, Malang
+            Duren, Kec. Talun, Kabupaten Blitar, Jawa Timur
         </p>
     </section>
 </section>

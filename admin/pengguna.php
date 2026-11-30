@@ -156,7 +156,7 @@ $mode = $target ? (get_teks('reset') !== '' ? 'reset' : 'ubah') : (get_teks('tam
 
         <div class="card card--soft stack fill">
             <div class="scroll">
-                <table class="table">
+                <table class="table table--kartu">
                     <thead>
                         <tr>
                             <th>Nama</th>
@@ -185,16 +185,16 @@ $mode = $target ? (get_teks('reset') !== '' ? 'reset' : 'ubah') : (get_teks('tam
                                         </div>
                                     </div>
                                 </td>
-                                <td>
+                                <td data-label="Peran">
                                     <?php if ($u['role'] === 'pemilik'): ?>
                                         <span class="badge badge--dark">Admin</span>
                                     <?php else: ?>
                                         <span class="badge">Penjaga</span>
                                     <?php endif; ?>
                                 </td>
-                                <td><?php echo $u['sesi_jaga'] ? e(ucfirst($u['sesi_jaga'])) : 'Semua sesi'; ?></td>
-                                <td class="muted small"><?php echo waktu_login($u['last_login']); ?></td>
-                                <td>
+                                <td data-label="Sesi jaga"><?php echo $u['sesi_jaga'] ? e(ucfirst($u['sesi_jaga'])) : 'Semua sesi'; ?></td>
+                                <td data-label="Login terakhir" class="muted small"><?php echo waktu_login($u['last_login']); ?></td>
+                                <td data-label="Aktif">
                                     <form action="" method="post">
                                         <?php echo csrf_field(); ?>
                                         <input type="hidden" name="aksi" value="aktif">
@@ -205,7 +205,7 @@ $mode = $target ? (get_teks('reset') !== '' ? 'reset' : 'ubah') : (get_teks('tam
                                             <?php echo (int) $u['id_user'] === $id_login ? ' disabled' : ''; ?>></button>
                                     </form>
                                 </td>
-                                <td>
+                                <td data-label="Aksi">
                                     <div class="row">
                                         <a class="btn btn--icon"
                                             href="<?php echo e(url_query(['ubah' => $u['id_user'], 'reset' => null, 'tambah' => null])); ?>#panel"
