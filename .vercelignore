@@ -1,9 +1,11 @@
 # Berkas yang tidak perlu ikut ke fungsi serverless Vercel.
+.vercel
 .git
 .env
 .env.*
 tests/
 sql/
+docs/
 *.md
 .htaccess
 includes/mailer_config.local.php

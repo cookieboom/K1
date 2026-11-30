@@ -80,8 +80,10 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 ├── .htaccess                 Pengerasan Apache: tanpa directory listing, blokir sql/includes/tests/.git & *.md/*.sql, 404.php
 ├── .env.example              Templat Environment Variables: lokal, Supabase, dan SMTP (salin ke .env)
 ├── .gitignore                Abaikan /vendor/, .env*, unggahan, dan kredensial lokal
-├── vercel.json               Runtime PHP, blokir 403, fallback 404.php, dan header keamanan untuk Vercel
-├── .vercelignore             Kecualikan .git/.env/tests/sql/*.md dari bundle serverless Vercel
+├── vercel.json               Satu fungsi PHP (api/index.php), aset statis, blokir 403, dan header keamanan Vercel
+├── .vercelignore             Kecualikan .git/.env/tests/sql/*.md dari bundle serverless Vercel (api/ tetap ikut)
+├── api/
+│   └── index.php             Front controller Vercel: whitelist path publik + fallback 404
 ├── 404.php                   Halaman galat 404 (status 404, header keamanan, tombol kembali)
 ├── index.php                 Katalog publik (tanpa login)
 ├── PRD.md                    Spesifikasi kebutuhan produk
@@ -137,7 +139,7 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 │   ├── 02_seed.sql           Ekstensi pgcrypto + 2 akun default (pemilik & penjaga)
 │   └── 03_seed_demo.sql      Data contoh: 8 kategori, 8 produk, 3 pemasok + 4 batch kedaluwarsa contoh (aman dijalankan berulang)
 ├── tests/
-│   ├── vercel_config_test.php Cek vercel.json: runtime PHP, blokir 403, fallback 404.php, dan cookie secure HTTPS
+│   ├── vercel_config_test.php Cek 1 build api/index.php, blokir 403, whitelist/traversal front controller, dan cookie secure HTTPS
 │   ├── stateless_storage_test.php Cek siklus sesi PostgreSQL (write/read/regenerate/destroy/gc) + rate limit DB
 │   ├── konfigurasi_env_test.php Cek parser .env, DB_SSLMODE, ATTR_EMULATE_PREPARES, dan SMTP env
 │   ├── opname_test.php       Cek integrasi catat_opname() (produk uji dibersihkan otomatis)
@@ -233,14 +235,15 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 
 ### Deploy Vercel + Supabase
 
-1. Import repositori ke Vercel dengan Framework Preset **Other** dan tanpa build command. `vercel.json` sudah menyetel runtime `vercel-php@0.7.4` (PHP 8.3) untuk `index.php`, `404.php`, `auth/*.php`, dan `admin/*.php`; `assets/**` tetap dilayani sebagai file statis CDN, bukan fungsi PHP.
-2. `vercel.json` menerjemahkan aturan `.htaccess`: **403** untuk `sql/`, `includes/`, `tests/`, `vendor/`, `.git/`, ekstensi `*.sql|*.md|*.log|*.env|*.example`, dan dotfile; URL `/` dipetakan ke `/index.php`; rute yang tidak cocok diarahkan ke `/404.php` dengan status **404**. Header `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, dan `Referrer-Policy: strict-origin-when-cross-origin` dikirim dari CDN sebagai lapisan kedua setelah `includes/session.php`.
-3. `.vercelignore` mengecualikan `.git`, `.env*`, `tests/`, `sql/`, `*.md`, `.htaccess`, dan `includes/mailer_config.local.php` agar bundle fungsi ramping dan kredensial lokal tidak ikut terunggah.
-4. Jalankan `sql/01_schema.sql`, `02_seed.sql`, dan `03_seed_demo.sql` pada database Supabase (lewat direct port `5432` bila pooler menolak DDL), lalu segera ganti password akun seed.
-5. Di **Vercel → Project Settings → Environment Variables**, isi variabel berikut untuk environment Production/Preview. Jangan meng-commit `.env`; `.env` hanya untuk lokal.
-6. Gunakan Supavisor **transaction pooler port `6543`** dengan `DB_SSLMODE=require` untuk arsitektur serverless. Alternatif **direct port `5432`** juga memakai `DB_SSLMODE=require`, tetapi Vercel memerlukan IPv6 atau add-on IPv4.
-7. Tidak perlu menyetel cookie manual: `includes/session.php` menandai `PHPSESSID` sebagai `Secure` saat mendeteksi `HTTPS=on` atau header proxy Vercel `x-forwarded-proto: https`.
-8. Uji hasil deploy: `/` dan `/index.php` menampilkan katalog, login petugas serta satu halaman admin bekerja, `/README.md` dan `/includes/session.php` membalas **403**, dan `/alamat-tidak-ada` merender `404.php` dengan status **404**.
+1. Import repositori ke Vercel dengan Framework Preset **Other** dan tanpa build command. `vercel.json` memakai blok `builds` dengan **satu** fungsi `vercel-php@0.7.4` (PHP 8.3) untuk `api/index.php`; `assets/**` dibangun sebagai `@vercel/static` sehingga tetap dilayani CDN. Satu front controller ini menggantikan 17 fungsi terpisah agar muat batas **12 Serverless Functions** paket Hobby. Blok `functions` tidak dipakai karena Vercel hanya menerima pola `functions` di dalam direktori `api/` pada proyek tanpa framework.
+2. `api/index.php` memvalidasi path request terhadap whitelist ketat (`/`, `/index.php`, `/404.php`, `auth/<nama>.php`, `admin/<nama>.php`), menolak `..`, null byte, dan subfolder, lalu menyetel `SCRIPT_NAME`/`PHP_SELF`/`SCRIPT_FILENAME` ke path publik aslinya sebelum `require`. Path di luar whitelist atau berkas yang tidak ada dirender oleh `404.php` dengan status **404**. Path asli diteruskan lewat parameter internal `_rute` (dibuang dari `$_GET`/`$_REQUEST` agar tidak bocor ke `url_query()`).
+3. `vercel.json` menerjemahkan aturan `.htaccess`: **403** untuk `api/`, `sql/`, `includes/`, `tests/`, `vendor/`, `.git/`, ekstensi `*.sql|*.md|*.log|*.env|*.example`, dan dotfile; rute halaman (`/`, `/index.php`, `/404.php`, `auth|admin/*.php`) dan catch-all `/(.*)` dipetakan ke `/api/index.php?_rute=...`. Header `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, dan `Referrer-Policy: strict-origin-when-cross-origin` dikirim dari CDN sebagai lapisan kedua setelah `includes/session.php`. Pola `routes[].src` dikompilasi Vercel dengan RegExp JavaScript, jadi tidak boleh memakai inline flag seperti `(?i)`; akibatnya pencocokan ekstensi bersifat case-sensitive (`/data.SQL` tidak diblokir, `/data.sql` diblokir).
+4. `.vercelignore` mengecualikan `.vercel`, `.git`, `.env*`, `tests/`, `sql/`, `docs/`, `*.md`, `.htaccess`, dan `includes/mailer_config.local.php` dari unggahan CLI, tetapi **tidak** mengabaikan `api/`. Sebagai lapisan kedua, `builds[].config.excludeFiles` mengeluarkan pola yang sama (plus `.gitignore`) dari bundle lambda, karena `.vercelignore` tidak selalu difilter pada build lokal project ter-link; `includes/` dan `vendor/` tetap ikut agar PHP bisa `require` saat runtime.
+5. Jalankan `sql/01_schema.sql`, `02_seed.sql`, dan `03_seed_demo.sql` pada database Supabase (lewat direct port `5432` bila pooler menolak DDL), lalu segera ganti password akun seed.
+6. Di **Vercel → Project Settings → Environment Variables**, isi variabel berikut untuk environment Production/Preview. Jangan meng-commit `.env`; `.env` hanya untuk lokal.
+7. Gunakan Supavisor **transaction pooler port `6543`** dengan `DB_SSLMODE=require` untuk arsitektur serverless. Alternatif **direct port `5432`** juga memakai `DB_SSLMODE=require`, tetapi Vercel memerlukan IPv6 atau add-on IPv4.
+8. Tidak perlu menyetel cookie manual: `includes/session.php` menandai `PHPSESSID` sebagai `Secure` saat mendeteksi `HTTPS=on` atau header proxy Vercel `x-forwarded-proto: https`.
+9. Uji hasil deploy: `/` dan `/index.php` menampilkan katalog, login petugas serta satu halaman admin bekerja, `/api/index.php`, `/README.md`, dan `/includes/session.php` membalas **403**, serta `/alamat-tidak-ada` merender `404.php` dengan status **404**.
 
 | Variabel | Wajib | Contoh Supabase |
 |---|---|---|
@@ -293,7 +296,9 @@ Aplikasi mengakses kedua tabel lewat koneksi database (user `postgres`, pemilik 
 
 Berkas `.htaccess` di root mematikan *directory listing* (`Options -Indexes`), membalas **403** untuk `sql/`, `includes/`, `tests/`, `.git/` serta berkas `*.sql`, `*.md`, `*.log`, `*.env`, `*.example`, dan mengarahkan galat 404 ke `404.php`. Apache perlu mengizinkan `.htaccess` (`AllowOverride All`). Bila proyek dipasang di subfolder docroot, sesuaikan `ErrorDocument 404 /folder-proyek/404.php`.
 
-Untuk Vercel, padanan aturan tersebut ada di `vercel.json`: `functions` memakai `vercel-php@0.7.4` (runtime komunitas, versi dipin agar build reprodusibel), `routes` memblokir direktori/ekstensi sensitif dengan **403**, `assets/**` dilayani `handle: filesystem`, dan `/(.*)` jatuh ke `/404.php` status **404**. `.vercelignore` mengurangi isi bundle. `.htaccess` dan `vercel.json` adalah dua sumber aturan yang harus dijaga sinkron; menambah direktori sensitif baru berarti memperbarui keduanya.
+Untuk Vercel, padanan aturan tersebut ada di `vercel.json`: `builds` memakai satu fungsi `vercel-php@0.7.4` (runtime komunitas, versi dipin agar build reprodusibel) untuk `api/index.php` dan `@vercel/static` untuk `assets/**`, `routes` memblokir direktori/ekstensi sensitif (termasuk akses langsung ke `api/`) dengan **403**, aset statis dilayani `handle: filesystem`, dan semua rute halaman/catch-all diarahkan ke front controller yang merender `404.php` status **404** untuk path tak dikenal. `.vercelignore` mengurangi isi bundle tanpa mengabaikan `api/`. `.htaccess` dan `vercel.json` adalah dua sumber aturan yang harus dijaga sinkron; menambah direktori sensitif baru berarti memperbarui keduanya.
+
+Catatan lokal: `npx vercel build` di Windows bisa gagal dengan `Cannot set properties of undefined (setting 'mode')` karena bug pemisah path di builder `vercel-php` (kunci `php/php` menjadi `php\php`). Build di server Vercel (Linux) tidak terpengaruh; verifikasi cukup lewat deploy atau `vercel build` di WSL/Linux.
 
 Nginx tidak membaca `.htaccess`; padanan minimal pada blok `server`:
 
@@ -459,7 +464,7 @@ Telah diuji dan diverifikasi langsung pada basis data lokal `sembako_a1` (menggu
 - [x] `php tests/sesi_nonaktif_test.php` → `OK: sesi akun nonaktif diputus`; sesi penjaga aktif lolos dan peran tersinkron, setelah `is_aktif=false` request berikutnya `302` ke login tanpa `user_id`, sesi lama tidak dapat dipakai, dan request AJAX/potongan menerima `401` JSON tanpa HTML login
 - [x] `php tests/login_rate_limit_test.php` → `OK: rate limit login`; 5 gagal berturut-turut mengunci username+IP di `login_attempts`, percobaan ke-6 dengan password benar tetap ditolak dengan sisa waktu, dan login sukses sebelum batas menghapus record kunci; data uji dibersihkan
 - [x] `php tests/stateless_storage_test.php` → `OK: stateless session & rate limit PostgreSQL`; `write`/`read`/`destroy`/`gc` handler `app_sessions` bekerja, `session_regenerate_id(true)` menghapus ID lama, dan rate limit terkunci pada kegagalan ke-5 lalu terhapus saat reset
-- [x] `php tests/vercel_config_test.php` → `OK: konfigurasi Vercel, blokir 403, fallback 404, dan cookie secure HTTPS`; JSON valid, runtime `vercel-php` hanya untuk endpoint publik, `includes/`/`tests/`/`vendor/` tidak menjadi fungsi, rute sensitif 403, `/` → `index.php`, catch-all → `404.php` status 404, dan `x-forwarded-proto: https` mengaktifkan cookie `Secure`
+- [x] `php tests/vercel_config_test.php` → `OK: 1 fungsi Vercel, blokir 403, front controller whitelist/404, dan cookie secure HTTPS`; tepat satu build `vercel-php` (`api/index.php`) + satu `@vercel/static` (`assets/**`), `api`/`sql`/`includes`/`tests`/`vendor`/dotfile/ekstensi sensitif diblokir 403, semua `routes[].src` valid RegExp JavaScript (tanpa `(?i)`), seluruh halaman dipetakan ke `/api/index.php?_rute=...`, whitelist menolak traversal/null byte/subfolder, eksekusi root tiruan menyesuaikan `SCRIPT_NAME`/`SCRIPT_FILENAME` dan status 404, dan `x-forwarded-proto: https` mengaktifkan cookie `Secure`
 - [x] `php -l` bersih untuk `includes/db.php`, `includes/session.php`, `includes/login_limit.php`, `tests/stateless_storage_test.php`, dan `tests/vercel_config_test.php`
 - [x] `php tests/session_ingat_saya_test.php` → `OK: durasi cookie "Ingat saya"`; login tanpa centang tetap `lifetime=0` (tanpa `Max-Age`/`Expires`) walau sudah ada cookie sesi dari halaman login, request berikutnya tetap `0`, dan login dengan centang mengirim `Max-Age=2592000` yang bertahan pada request berikutnya
 - [x] `php tests/tanggal_masa_depan_test.php` → `OK: tolak transaksi bertanggal masa depan`; besok/`2030-01-01` ditolak pada masuk, keluar, dan opname tanpa mengubah stok atau menambah `mutasi_stok`; hari ini & kemarin diterima; `tanggal_expired` 2030 pada barang masuk tetap tersimpan

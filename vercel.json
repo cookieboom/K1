@@ -1,12 +1,29 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "functions": {
-    "index.php": { "runtime": "vercel-php@0.7.4" },
-    "404.php": { "runtime": "vercel-php@0.7.4" },
-    "auth/*.php": { "runtime": "vercel-php@0.7.4" },
-    "admin/*.php": { "runtime": "vercel-php@0.7.4" }
-  },
+  "builds": [
+    {
+      "src": "api/index.php",
+      "use": "vercel-php@0.7.4",
+      "config": {
+        "excludeFiles": [
+          ".git/**",
+          ".vercel/**",
+          ".gitignore",
+          ".env",
+          ".env.*",
+          "node_modules/**",
+          "tests/**",
+          "sql/**",
+          "docs/**",
+          "**/*.md",
+          ".htaccess",
+          "includes/mailer_config.local.php"
+        ]
+      }
+    },
+    { "src": "assets/**", "use": "@vercel/static" }
+  ],
   "headers": [
     {
       "source": "/(.*)",
@@ -18,14 +35,14 @@
     }
   ],
   "routes": [
-    { "src": "/(?i)(sql|includes|tests|vendor|\\.git)(/.*)?$", "status": 403 },
-    { "src": "/(?i).*\\.(sql|md|log|env|example)$", "status": 403 },
-    { "src": "/(?i)(.*/)?\\.[^/]+(/.*)?$", "status": 403 },
-    { "src": "/", "dest": "/index.php" },
-    { "src": "/index\\.php$", "dest": "/index.php" },
-    { "src": "/404\\.php$", "dest": "/404.php" },
-    { "src": "/(auth|admin)/([^/]+\\.php)$", "dest": "/$1/$2" },
+    { "src": "/(api|sql|includes|tests|vendor|\\.git)(/.*)?$", "status": 403 },
+    { "src": "/.*\\.(sql|md|log|env|example)$", "status": 403 },
+    { "src": "/(.*/)?\\.[^/]+(/.*)?$", "status": 403 },
+    { "src": "/", "dest": "/api/index.php?_rute=/" },
+    { "src": "/index\\.php$", "dest": "/api/index.php?_rute=/index.php" },
+    { "src": "/404\\.php$", "dest": "/api/index.php?_rute=/404.php" },
+    { "src": "/(auth|admin)/([^/]+\\.php)$", "dest": "/api/index.php?_rute=/$1/$2" },
     { "handle": "filesystem" },
-    { "src": "/(.*)", "dest": "/404.php", "status": 404 }
+    { "src": "/(.*)", "dest": "/api/index.php?_rute=/$1" }
   ]
 }
