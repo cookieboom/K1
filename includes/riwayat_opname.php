@@ -7,7 +7,7 @@
                 </div>
 
                 <div class="scroll">
-                    <table class="table">
+                    <table class="table table--kartu">
                         <thead>
                             <tr><th>No. transaksi</th><th>Tanggal</th><th>Petugas</th><th>Item disesuaikan</th><th>Total selisih</th></tr>
                         </thead>
@@ -27,10 +27,10 @@
                                             <strong><?php echo e($r['no_transaksi']); ?></strong>
                                         </button>
                                     </td>
-                                    <td><?php echo date('d/m/Y H:i', strtotime($r['tanggal'])); ?></td>
-                                    <td><?php echo e($r['nama']); ?></td>
-                                    <td><?php echo (int) $r['jml_item']; ?> produk</td>
-                                    <td class="<?php echo $total > 0 ? 'text-primary' : ($total < 0 ? 'text-danger' : ''); ?>"><strong><?php echo $total > 0 ? '+' : ''; ?><?php echo $total; ?></strong></td>
+                                    <td data-label="Tanggal"><?php echo date('d/m/Y H:i', strtotime($r['tanggal'])); ?></td>
+                                    <td data-label="Petugas"><?php echo e($r['nama']); ?></td>
+                                    <td data-label="Item disesuaikan"><?php echo (int) $r['jml_item']; ?> produk</td>
+                                    <td data-label="Total selisih" class="<?php echo $total > 0 ? 'text-primary' : ($total < 0 ? 'text-danger' : ''); ?>"><strong><?php echo $total > 0 ? '+' : ''; ?><?php echo $total; ?></strong></td>
                                 </tr>
                                 <tr class="opname-rincian" id="rincian-so-<?php echo $i; ?>" hidden>
                                     <td colspan="5">

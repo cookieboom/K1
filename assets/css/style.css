@@ -1195,6 +1195,37 @@ main .card--ringkas {
     background: var(--soft);
 }
 
+/* Dashboard: kartu kanan setinggi baris kiri, daftarnya digulir di dalam kartu */
+.daftar-gulir {
+    flex: 1;
+    max-height: 320px;
+    padding-right: 6px;
+    overflow-y: auto;
+}
+
+@media (min-width: 1101px) {
+    .dasbor {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 340px;
+        grid-template-rows: auto auto;
+    }
+
+    .dasbor > .stack {
+        display: grid;
+        grid-row: span 2;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: subgrid;
+    }
+
+    /* contain: size supaya daftar panjang tidak ikut meninggikan baris */
+    .dasbor .daftar-gulir {
+        flex-basis: 0;
+        min-height: 120px;
+        max-height: none;
+        contain: size;
+    }
+}
+
 /* Dashboard: grafik batang masuk vs keluar */
 .tren {
     display: grid;
@@ -1233,9 +1264,9 @@ main .card--ringkas {
 .tren-tanda--masuk { background: var(--primary); }
 .tren-tanda--keluar { background: var(--dark); }
 
-/* HP & tablet: baris form Barang Masuk/Keluar & Stock Opname jadi kartu supaya
-   stepper jumlah terjangkau tanpa menggeser tabel */
-@media (max-width: 1100px) {
+/* HP & tablet: baris tabel jadi kartu supaya tidak perlu digeser.
+   Khusus layar, agar cetak Laporan tetap berbentuk tabel */
+@media screen and (max-width: 1100px) {
     .table--kartu,
     .table--kartu tbody,
     .table--kartu td {
@@ -1286,6 +1317,26 @@ main .card--ringkas {
 
     .table--kartu .stepper {
         width: max-content;
+    }
+
+    .table--kartu td:has(h4),
+    .table--kartu .opname-ringkas td:first-child {
+        order: -1;
+        grid-column: 1 / -1;
+    }
+
+    .table--kartu .opname-ringkas.terbuka {
+        margin-bottom: 0;
+        border-radius: 16px 16px 0 0;
+    }
+
+    .table--kartu .opname-ringkas.terbuka td {
+        box-shadow: none;
+    }
+
+    .table--kartu .opname-rincian {
+        padding-top: 0;
+        border-radius: 0 0 16px 16px;
     }
 }
 
