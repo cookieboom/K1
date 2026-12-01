@@ -1,11 +1,13 @@
-<?php foreach ($daftarProduk as $p): ?>
+<?php
+require_once __DIR__ . '/storage.php';
+foreach ($daftarProduk as $p): ?>
     <?php [$status, $badge] = status_stok($p['stok'], $p['stok_minimum']); ?>
     <?php $satuan = strtolower($p['satuan']); ?>
-    <?php $ada_foto = $p['foto'] && is_file(__DIR__ . '/../assets/img/produk/' . $p['foto']); ?>
+    <?php $ada_foto = foto_produk_ada($p['foto']); ?>
     <article class="card card--soft stack<?php echo $status === 'Habis' ? ' out' : ''; ?>">
         <?php if ($ada_foto): ?>
             <button type="button" class="thumb center" data-perbesar aria-label="Perbesar foto <?php echo e($p['nama_produk']); ?>">
-                <img src="<?php echo $base; ?>assets/img/produk/<?php echo e($p['foto']); ?>" alt="<?php echo e($p['nama_produk']); ?>" loading="lazy">
+                <img src="<?php echo e(url_foto_produk($p['foto'], $base)); ?>" alt="<?php echo e($p['nama_produk']); ?>" loading="lazy">
             </button>
         <?php else: ?>
             <div class="thumb center"><?php echo ikon('image', 32); ?></div>

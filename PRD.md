@@ -128,7 +128,7 @@ Catatan paginasi: 5 baris untuk daftar/transaksi, 8 kartu untuk katalog publik, 
 | PRD-2 | Pencarian berdasarkan nama atau kode; filter *chip* kategori; paginasi SQL (`LIMIT/OFFSET`, 5 baris per halaman) dengan pencarian `ILIKE` yang *escape wildcard* | P0 |
 | PRD-3 | Tambah produk baru: nama, kode otomatis (`PRD-###`), kategori, satuan, harga beli, harga jual, stok minimum, dan foto; stok awal dibuat 0 | P0 |
 | PRD-4 | Kode produk terkunci (*immutable*) setelah disimpan; stok awal 0 dan koreksi stok wajib lewat fitur Stock Opname | P0 |
-| PRD-5 | Unggah foto: format JPG/PNG/WEBP, ukuran maksimal 2 MB; foto besar di-*resize* klien (maks 1000px, kualitas 85%, WebP) dengan *fallback* GD di server; hanya nama file disimpan di basis data, file fisik di `assets/img/produk/` | P0 |
+| PRD-5 | Unggah foto: format JPG/PNG/WEBP, ukuran maksimal 2 MB; foto besar di-*resize* klien (maks 1000px, kualitas 85%, WebP) dengan *fallback* GD di server; nama file atau URL publik Supabase Storage disimpan di basis data, file fisik di `assets/img/produk/` saat lokal | P0 |
 | PRD-6 | Fitur ubah (*edit*) dan hapus (*delete*) data produk | P0 |
 | PRD-7 | Ekspor data produk ("Ekspor") dalam CSV UTF-8 (BOM), menghormati filter pencarian/kategori | P1 |
 | PRD-8 | Tombol pintas navigasi ke halaman "Kelola Kategori" | P1 |
@@ -269,7 +269,7 @@ Relasi antarentitas: KATEGORI 1—N PRODUK; USER 1—N MUTASI_STOK; PEMASOK 1—
 
 Catatan teknis implementasi:
 - Eksekusi pembaruan kuantitas stok dan pembuatan baris riwayat mutasi wajib dienkapsulasi dalam satu *DB transaction* tunggal.
-- Simpan hanya nama berkas foto di basis data; berkas fisik gambar disimpan pada direktori penyimpanan server.
+- `produk.foto` menyimpan nama berkas lokal atau URL publik Supabase Storage; berkas fisik berada di `assets/img/produk/` (lokal) atau bucket Storage (produksi).
 - Buat indeks pada kolom: `produk.kode_produk` (UNIQUE), `produk.nama_produk`, `produk.id_kategori`, `mutasi_stok.no_transaksi`, `mutasi_stok.tanggal`, `mutasi_stok.id_user`, `mutasi_stok.id_pemasok`, `mutasi_stok(jenis, tanggal)`, `mutasi_stok(id_produk, tanggal DESC)`, index parsial `idx_mutasi_expired_aktif (id_produk, tanggal_expired, id_mutasi) WHERE jenis = 'masuk' AND tanggal_expired IS NOT NULL AND sisa_batch > 0`, serta `users(LOWER(email))` (UNIQUE parsial) — seluruhnya di `sql/01_schema.sql`.
 - Pagination daftar memakai `COUNT(*)` + `LIMIT/OFFSET` (`ambil_halaman()`), bukan memuat seluruh tabel; pencarian memakai `ILIKE` dengan `ESCAPE '!'` lewat `pola_cari()`.
 

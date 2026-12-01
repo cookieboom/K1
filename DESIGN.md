@@ -211,7 +211,7 @@ Dijalankan oleh logika di berkas `app.js`: atribut `data-step` mengubah nilai in
 </label>
 ```
 
-Memiliki garis putus-putus (*dashed*) bernuansa lavender dengan tinggi minimal 300px. Skrip JavaScript memanggil `perkecilFoto()`: foto >1000px atau >200 KB diperkecil lewat `<canvas>` (sisi terpanjang maks 1000px, kualitas 85%) dan dikonversi ke WebP, dengan cadangan JPEG bila WebP tidak didukung. Batas 2 MB diperiksa **setelah** resize; pratinjau memakai `URL.createObjectURL`, dan tombol Simpan ditunda sampai proses foto selesai. Server mengulangi validasi (MIME via `getimagesize`, ekstensi dari MIME, nama berkas acak) serta menjalankan `kompres_gambar()` berbasis GD sebagai *fallback* bila klien mengirim berkas besar/WebP yang belum dikompresi. JavaScript dapat dilewati, jadi aturan server tetap wajib.
+Memiliki garis putus-putus (*dashed*) bernuansa lavender dengan tinggi minimal 300px. Skrip JavaScript memanggil `perkecilFoto()`: foto >1000px atau >200 KB diperkecil lewat `<canvas>` (sisi terpanjang maks 1000px, kualitas 85%) dan dikonversi ke WebP, dengan cadangan JPEG bila WebP tidak didukung. Batas 2 MB diperiksa **setelah** resize; pratinjau memakai `URL.createObjectURL`, dan tombol Simpan ditunda sampai proses foto selesai. Server mengulangi validasi (MIME via `getimagesize`, ekstensi dari MIME, nama berkas acak) serta menjalankan `kompres_gambar()` berbasis GD sebagai *fallback* bila klien mengirim berkas besar/WebP yang belum dikompresi. Hasil kompresi ditulis ke folder sementara, lalu `includes/storage.php` mengunggahnya ke Supabase Storage (bila `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` diset) atau memindahkannya ke `assets/img/produk/` (lokal); kolom `produk.foto` menyimpan URL publik atau nama berkas lokal.
 
 ### Batang Stok (Progress Bar)
 
@@ -332,7 +332,7 @@ Tersedia 28 berkas ikon SVG di dalam direktori `assets/component/`. Hindari meny
 
 ## 7. Acuan Aksesibilitas (Accessibility Baseline)
 
-Konfigurasi baku saat ini: kontrol aksi utama minimal 48px, kotak centang minimal 18px, penambahan `aria-label` pada tombol berbasis ikon, `aria-expanded` pada menu navigasi seluler, `aria-current` pada menu aktif dan nomor halaman paginasi, penanda `role="alert"` pada pesan galat, seluruh kolom input dibungkus elemen `<label>`, penetapan atribut `lang="id"`, serta penerapan aturan CSP (*Content Security Policy*) di kedua kerangka header — `header_admin.php` menambahkan `img-src 'self' blob:` untuk pratinjau foto, sedangkan `header_public.php` tidak memuat `img-src`.
+Konfigurasi baku saat ini: kontrol aksi utama minimal 48px, kotak centang minimal 18px, penambahan `aria-label` pada tombol berbasis ikon, `aria-expanded` pada menu navigasi seluler, `aria-current` pada menu aktif dan nomor halaman paginasi, penanda `role="alert"` pada pesan galat, seluruh kolom input dibungkus elemen `<label>`, penetapan atribut `lang="id"`, serta penerapan aturan CSP (*Content Security Policy*) di kedua kerangka header - `header_admin.php` memakai `img-src 'self' blob:` dan `header_public.php` memakai `img-src 'self'`, keduanya ditambah origin Supabase Storage otomatis dari env agar foto produk tampil.
 
 Daftar perbaikan aksesibilitas untuk tahapan CSS berikutnya (*backlog*):
 
