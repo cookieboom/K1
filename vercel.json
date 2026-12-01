@@ -1,6 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
+  "regions": ["sin1"],
   "builds": [
     {
       "src": "api/index.php",
@@ -38,11 +39,17 @@
     { "src": "/(api|sql|includes|tests|vendor|\\.git)(/.*)?$", "status": 403 },
     { "src": "/.*\\.(sql|md|log|env|example)$", "status": 403 },
     { "src": "/(.*/)?\\.[^/]+(/.*)?$", "status": 403 },
+    {
+      "src": "/favicon\\.ico$",
+      "status": 204,
+      "headers": { "Cache-Control": "public, max-age=86400" }
+    },
     { "src": "/", "dest": "/api/index.php?_rute=/" },
     { "src": "/index\\.php$", "dest": "/api/index.php?_rute=/index.php" },
     { "src": "/404\\.php$", "dest": "/api/index.php?_rute=/404.php" },
     { "src": "/(auth|admin)/([^/]+\\.php)$", "dest": "/api/index.php?_rute=/$1/$2" },
     { "handle": "filesystem" },
+    { "src": "/assets(/.*)?$", "status": 404 },
     { "src": "/(.*)", "dest": "/api/index.php?_rute=/$1" }
   ]
 }

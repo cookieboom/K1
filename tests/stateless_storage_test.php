@@ -16,6 +16,8 @@ $handler = new SesiPostgres($pdo);
 ini_set('session.gc_maxlifetime', '1440');
 $id = 'uji_stateless_' . bin2hex(random_bytes(8));
 $idKedaluwarsa = 'uji_gc_expired_' . bin2hex(random_bytes(8));
+$idThrottle = 'uji_throttle_' . bin2hex(random_bytes(8));
+$idKosong = 'uji_kosong_' . bin2hex(random_bytes(8));
 $idBaru = null;
 
 try {
@@ -25,6 +27,39 @@ try {
     cek($handler->read($id) === 'user_id|42', 'read() tidak mengembalikan payload.');
     cek($handler->destroy($id), 'destroy() sesi gagal.');
     cek($handler->read($id) === '', 'Sesi masih terbaca setelah destroy().');
+
+    // 1b. Throttle write: payload sama <60 detik tidak menyentuh app_sessions;
+    //     setelah 60 detik last_activity diperbarui. Baris kosong pengunjung
+    //     baru tidak dibuat, tetapi pengosongan sesi lama tetap ditulis.
+    cek($handler->write($idThrottle, 'tetap'), 'write() awal throttle gagal.');
+    $sebelum = time() - 30;
+    $pdo->prepare('UPDATE app_sessions SET last_activity = ? WHERE session_id = ?')
+        ->execute([$sebelum, $idThrottle]);
+    cek($handler->read($idThrottle) === 'tetap', 'read() throttle gagal.');
+    cek($handler->write($idThrottle, 'tetap'), 'write() throttle gagal.');
+    $cekBaris = $pdo->prepare('SELECT payload, last_activity FROM app_sessions WHERE session_id = ?');
+    $cekBaris->execute([$idThrottle]);
+    $baris = $cekBaris->fetch(PDO::FETCH_ASSOC);
+    cek(is_array($baris) && (int) $baris['last_activity'] === $sebelum, 'write() menulis ulang walau payload sama <60 detik.');
+
+    $lama = time() - 120;
+    $pdo->prepare('UPDATE app_sessions SET last_activity = ? WHERE session_id = ?')
+        ->execute([$lama, $idThrottle]);
+    cek($handler->read($idThrottle) === 'tetap', 'read() sebelum sentuh 60 detik gagal.');
+    cek($handler->write($idThrottle, 'tetap'), 'write() setelah 60 detik gagal.');
+    $cekBaris->execute([$idThrottle]);
+    $baris = $cekBaris->fetch(PDO::FETCH_ASSOC);
+    cek(is_array($baris) && (int) $baris['last_activity'] > $lama + 60, 'last_activity tidak diperbarui setelah 60 detik.');
+
+    $handler->read($idKosong);
+    cek($handler->write($idKosong, ''), 'write() payload kosong gagal.');
+    $hitungKosong = $pdo->prepare('SELECT COUNT(*) FROM app_sessions WHERE session_id = ?');
+    $hitungKosong->execute([$idKosong]);
+    cek((int) $hitungKosong->fetchColumn() === 0, 'Baris sesi kosong pengunjung baru tetap dibuat.');
+
+    $handler->read($idThrottle);
+    cek($handler->write($idThrottle, ''), 'write() pengosongan sesi gagal.');
+    cek($handler->read($idThrottle) === '', 'Sesi yang dikosongkan tidak tersimpan sebagai payload kosong.');
 
     // 2. read() mengabaikan sesi kedaluwarsa; gc() hanya menghapus baris lama.
     cek($handler->write($id, 'lama'), 'write() sesi kedaluwarsa gagal.');
@@ -88,7 +123,7 @@ try {
     cek($baris->fetchColumn() === false, 'Record login_attempts tidak terhapus saat reset.');
 } finally {
     $bersih = $pdo->prepare('DELETE FROM app_sessions WHERE session_id = :id');
-    foreach (array_filter([$id, $idKedaluwarsa, $idBaru]) as $sid) {
+    foreach (array_filter([$id, $idKedaluwarsa, $idThrottle, $idKosong, $idBaru]) as $sid) {
         $bersih->execute([':id' => $sid]);
     }
     if (isset($kunci)) {

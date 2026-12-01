@@ -37,6 +37,7 @@ foreach (['.env', 'tests/', 'sql/', '.git/', 'mailer_config.local.php'] as $pola
 // 2. Rute: 403 paling atas, filesystem untuk aset, catch-all terakhir ke front controller.
 $rute = $cfg['routes'] ?? [];
 cek(is_array($rute) && $rute !== [], 'routes kosong.');
+cek(($cfg['regions'] ?? null) === ['sin1'], 'regions harus ["sin1"] agar satu wilayah dengan Supabase ap-southeast-1.');
 cek((int) ($rute[0]['status'] ?? 0) === 403, 'Rute pertama harus 403.');
 cek(str_contains((string) ($rute[0]['src'] ?? ''), 'api'), 'Rute 403 pertama harus memblokir /api.');
 
@@ -106,6 +107,33 @@ $terakhir = $rute[count($rute) - 1] ?? [];
 cek(($terakhir['src'] ?? '') === '/(.*)', 'Rute terakhir bukan catch-all.');
 cek(($terakhir['dest'] ?? '') === '/api/index.php?_rute=/$1', 'Catch-all tidak mengarah ke front controller.');
 cek($indeksFilesystem < count($rute) - 1, 'Catch-all harus setelah handle filesystem.');
+
+// 2b. favicon.ico tidak boleh membangunkan PHP/DB; aset hilang 404 di CDN.
+$indeksFavicon = null;
+$ruteFavicon = [];
+foreach ($rute as $i => $r) {
+    if (isset($r['src']) && rute_cocok((string) $r['src'], '/favicon.ico')) {
+        $indeksFavicon = $i;
+        $ruteFavicon = $r;
+        break;
+    }
+}
+cek($indeksFavicon !== null && $indeksFavicon < $indeksFilesystem, 'Rute /favicon.ico harus ada sebelum handle filesystem.');
+cek((int) ($ruteFavicon['status'] ?? 0) === 204, 'Rute /favicon.ico harus membalas 204.');
+cek((string) ($ruteFavicon['headers']['Cache-Control'] ?? '') === 'public, max-age=86400', 'Rute /favicon.ico harus mengirim Cache-Control harian.');
+cek(!isset($ruteFavicon['dest']), 'Rute /favicon.ico tidak boleh diarahkan ke fungsi PHP.');
+
+$indeksAset404 = null;
+foreach ($rute as $i => $r) {
+    if (isset($r['src'], $r['status']) && (int) $r['status'] === 404 && rute_cocok((string) $r['src'], '/assets/hilang.webp')) {
+        $indeksAset404 = $i;
+        break;
+    }
+}
+cek($indeksAset404 !== null, 'Rute 404 untuk aset yang tidak ditemukan tidak ada.');
+cek($indeksAset404 > $indeksFilesystem && $indeksAset404 < count($rute) - 1, 'Rute 404 aset harus setelah handle filesystem dan sebelum catch-all.');
+cek(rute_cocok('/assets(/.*)?$', '/assets') && rute_cocok('/assets(/.*)?$', '/assets/hilang.webp'), 'Pola rute aset tidak menjangkau /assets dan berkas turunannya.');
+cek(!rute_cocok('/assets(/.*)?$', '/assets-lama/style.css'), 'Pola rute aset terlalu luas.');
 
 // 3. Header keamanan lapisan CDN.
 $header = [];
