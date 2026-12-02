@@ -48,6 +48,8 @@ function db_pdo(bool $lembut = false): ?PDO
             // Wajib false agar prepared statement dikirim ke server — kompatibel
             // dengan Supavisor/PgBouncer transaction pooler Supabase (port 6543).
             PDO::ATTR_EMULATE_PREPARES => false,
+            // Pakai ulang koneksi TCP+SSL selama kontainer Vercel masih warm.
+            PDO::ATTR_PERSISTENT => true,
         ]);
         $pdo->prepare('SELECT set_config(?, ?, false)')->execute(['TimeZone', ZONA_WAKTU]);
         return $pdo;

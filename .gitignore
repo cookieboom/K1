@@ -18,3 +18,4 @@ uploads/*
 # Ignore everything inside assets/img/produk, while keeping .gitkeep so the folder stays in Git
 assets/img/produk/*
 !assets/img/produk/.gitkeep
+.vercel

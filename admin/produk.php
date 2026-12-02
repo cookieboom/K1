@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/csrf.php';
 require_once __DIR__ . '/../includes/query.php';
+require_once __DIR__ . '/../includes/storage.php';
 wajib_peran('pemilik');
 $page_title = 'Produk';
 
@@ -22,7 +23,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['hapus'])) {
                 $_SESSION['flash'] = 'Produk yang ingin dihapus tidak ditemukan.';
             } else {
                 if ($dihapus['foto']) {
-                    @unlink(__DIR__ . '/../assets/img/produk/' . $dihapus['foto']);
+                    hapus_foto_produk($dihapus['foto']);
                 }
                 $_SESSION['flash'] = 'Produk ' . $dihapus['kode_produk'] . ' dihapus.';
                 $_SESSION['flash_ok'] = true;

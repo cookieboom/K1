@@ -23,10 +23,26 @@ final class SesiPostgres implements SessionHandlerInterface
 {
     private PDO $pdo;
     private int $maxLifetime = 1440;
+    // Cache baris yang baru dibaca/ditulis agar write() bisa melewati upsert
+    // yang tidak mengubah data (payload sama dan last_activity < 60 detik).
+    private string $payloadAwal = '';
+    private int $aktivitasAwal = 0;
+    private bool $adaBaris = false;
+    private string $idTerakhir = '';
 
     public function __construct(PDO $pdo)
     {
         $this->pdo = $pdo;
+    }
+
+    private function reset_untuk(string $id): void
+    {
+        if ($id !== $this->idTerakhir) {
+            $this->idTerakhir = $id;
+            $this->payloadAwal = '';
+            $this->aktivitasAwal = 0;
+            $this->adaBaris = false;
+        }
     }
 
     public function open(string $path, string $name): bool
@@ -42,13 +58,23 @@ final class SesiPostgres implements SessionHandlerInterface
 
     public function read(string $id): string|false
     {
+        $this->reset_untuk($id);
         try {
             $stmt = $this->pdo->prepare(
-                'SELECT payload FROM app_sessions WHERE session_id = :id AND last_activity >= :batas'
+                'SELECT payload, last_activity FROM app_sessions WHERE session_id = :id AND last_activity >= :batas'
             );
             $stmt->execute([':id' => $id, ':batas' => time() - $this->maxLifetime]);
-            $payload = $stmt->fetchColumn();
-            return $payload === false ? '' : (string) $payload;
+            $baris = $stmt->fetch();
+            if (!is_array($baris)) {
+                $this->payloadAwal = '';
+                $this->aktivitasAwal = 0;
+                $this->adaBaris = false;
+                return '';
+            }
+            $this->payloadAwal = (string) $baris['payload'];
+            $this->aktivitasAwal = (int) $baris['last_activity'];
+            $this->adaBaris = true;
+            return $this->payloadAwal;
         } catch (PDOException $e) {
             error_log('Gagal membaca sesi PostgreSQL: ' . $e->getMessage());
             return '';
@@ -57,6 +83,20 @@ final class SesiPostgres implements SessionHandlerInterface
 
     public function write(string $id, string $data): bool
     {
+        $this->reset_untuk($id);
+        $sekarang = time();
+
+        // Pengunjung publik tanpa cookie/baris sesi tidak perlu membuat baris
+        // kosong: payload "" tidak menyimpan apa pun.
+        if (!$this->adaBaris && $data === '') {
+            return true;
+        }
+        // Payload tidak berubah dan belum 60 detik: cukup sentuh pada request
+        // berikutnya, jangan tulis ulang app_sessions di setiap request.
+        if ($this->adaBaris && $data === $this->payloadAwal && $sekarang - $this->aktivitasAwal < 60) {
+            return true;
+        }
+
         try {
             $stmt = $this->pdo->prepare(
                 'INSERT INTO app_sessions (session_id, payload, last_activity)
@@ -64,7 +104,13 @@ final class SesiPostgres implements SessionHandlerInterface
                  ON CONFLICT (session_id) DO UPDATE
                  SET payload = EXCLUDED.payload, last_activity = EXCLUDED.last_activity'
             );
-            return $stmt->execute([':id' => $id, ':data' => $data, ':now' => time()]);
+            $ok = $stmt->execute([':id' => $id, ':data' => $data, ':now' => $sekarang]);
+            if ($ok) {
+                $this->payloadAwal = $data;
+                $this->aktivitasAwal = $sekarang;
+                $this->adaBaris = true;
+            }
+            return $ok;
         } catch (PDOException $e) {
             error_log('Gagal menyimpan sesi PostgreSQL: ' . $e->getMessage());
             return false;
@@ -76,6 +122,11 @@ final class SesiPostgres implements SessionHandlerInterface
         try {
             $stmt = $this->pdo->prepare('DELETE FROM app_sessions WHERE session_id = :id');
             $stmt->execute([':id' => $id]);
+            if ($id === $this->idTerakhir) {
+                $this->payloadAwal = '';
+                $this->aktivitasAwal = 0;
+                $this->adaBaris = false;
+            }
             return true;
         } catch (PDOException $e) {
             error_log('Gagal menghapus sesi PostgreSQL: ' . $e->getMessage());

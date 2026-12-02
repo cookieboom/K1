@@ -3,7 +3,8 @@ require_once __DIR__ . '/helpers.php';
 require_once __DIR__ . '/session.php';
 mulai_sesi();
 require_once __DIR__ . '/csrf.php';
-header("Content-Security-Policy: default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; frame-ancestors 'self'");
+require_once __DIR__ . '/storage.php';
+header("Content-Security-Policy: default-src 'self'; style-src 'self' https://fonts.googleapis.com; img-src 'self'" . storage_csp_sumber() . "; font-src https://fonts.gstatic.com; frame-ancestors 'self'");
 ?>
 <!DOCTYPE html>
 <html lang="id">

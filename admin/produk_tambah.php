@@ -3,6 +3,7 @@ require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/csrf.php';
 require_once __DIR__ . '/../includes/query.php';
 require_once __DIR__ . '/../includes/mutasi.php';
+require_once __DIR__ . '/../includes/storage.php';
 wajib_peran('pemilik');
 
 // Nomor urut kode produk dari data yang sudah ada (PRD-###).
@@ -24,6 +25,7 @@ function kode_produk_berikut(): string
 function kompres_gambar(string $tmp, string $folder, int $lebar, int $tinggi, string $mime): ?string
 {
     if (!extension_loaded('gd')) {
+        error_log('Foto produk: ekstensi GD tidak tersedia; berkas asli diunggah.');
         return null;
     }
     $muat = ['image/jpeg' => 'imagecreatefromjpeg', 'image/png' => 'imagecreatefrompng', 'image/webp' => 'imagecreatefromwebp'][$mime] ?? null;
@@ -45,26 +47,32 @@ function kompres_gambar(string $tmp, string $folder, int $lebar, int $tinggi, st
     imagecopyresampled($hasil, $sumber, 0, 0, 0, 0, $w, $h, $lebar, $tinggi);
     imagedestroy($sumber);
 
-    // WebP menjaga transparansi sekaligus jauh lebih kecil dari PNG.
-    $webp = function_exists('imagewebp');
-    $ekstensi = $webp ? 'webp' : ($mime === 'image/png' ? 'png' : 'jpg');
-    $nama = bin2hex(random_bytes(8)) . '.' . $ekstensi;
-    $tujuan = $folder . '/' . $nama;
-    $ok = match ($ekstensi) {
-        'webp' => imagewebp($hasil, $tujuan, 85),
-        'png' => imagepng($hasil, $tujuan, 8),
-        default => imagejpeg($hasil, $tujuan, 85),
-    };
-    imagedestroy($hasil);
-    if (!$ok) {
+    // WebP menjaga transparansi sekaligus jauh lebih kecil dari PNG. Bila
+    // encoder WebP tidak tersedia/gagal, turun ke PNG (sumber PNG) atau JPEG.
+    $kandidat = function_exists('imagewebp')
+        ? ['webp', 'jpg']
+        : ($mime === 'image/png' ? ['png', 'jpg'] : ['jpg']);
+    foreach ($kandidat as $ekstensi) {
+        $nama = bin2hex(random_bytes(8)) . '.' . $ekstensi;
+        $tujuan = $folder . '/' . $nama;
+        $ok = match ($ekstensi) {
+            'webp' => @imagewebp($hasil, $tujuan, 85),
+            'png' => @imagepng($hasil, $tujuan, 8),
+            default => @imagejpeg($hasil, $tujuan, 85),
+        };
+        if ($ok) {
+            imagedestroy($hasil);
+            return $nama;
+        }
         @unlink($tujuan);
-        return null;
     }
-
-    return $nama;
+    imagedestroy($hasil);
+    error_log('Foto produk: kompresi GD gagal untuk MIME ' . $mime . '; memakai berkas asli.');
+    return null;
 }
 
-// Validasi + simpan berkas foto; mengembalikan nama berkas atau null.
+// Validasi + simpan berkas foto; mengembalikan nama/URL atau null bila tidak
+// ada berkas. Kegagalan simpan melempar RuntimeException untuk flash UI.
 // Ekstensi ditentukan dari isi gambar, bukan dari nama kiriman pengguna.
 function simpan_foto(array $berkas): ?string
 {
@@ -83,31 +91,44 @@ function simpan_foto(array $berkas): ?string
     }
 
     $info = @getimagesize($berkas['tmp_name']);
+    if (!is_array($info)) {
+        throw new RuntimeException('Foto harus berformat JPG, PNG, atau WEBP.');
+    }
     $ekstensi = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'][$info['mime'] ?? ''] ?? null;
     if ($ekstensi === null) {
         throw new RuntimeException('Foto harus berformat JPG, PNG, atau WEBP.');
     }
 
-    $folder = __DIR__ . '/../assets/img/produk';
-    if (!is_dir($folder) && !mkdir($folder, 0775, true) && !is_dir($folder)) {
-        throw new RuntimeException('Folder foto tidak dapat dibuat.');
-    }
+    // Kompres ke folder sementara: folder aset deployment read-only di Vercel.
+    $tmpSimpan = $berkas['tmp_name'];
+    $mimeSimpan = $info['mime'];
+    $sementara = false;
+    $nama = bin2hex(random_bytes(8)) . '.' . $ekstensi;
 
     // Sama dengan aturan client: >1000px atau >200 KB dikompres ulang.
     if ($info[0] > 1000 || $info[1] > 1000 || ($berkas['size'] ?? 0) > 200 * 1024) {
-        $nama = kompres_gambar($berkas['tmp_name'], $folder, $info[0], $info[1], $info['mime']);
-        if ($nama !== null) {
-            return $nama;
+        $namaKompres = kompres_gambar($tmpSimpan, sys_get_temp_dir(), $info[0], $info[1], $info['mime']);
+        if ($namaKompres !== null) {
+            $tmpSimpan = sys_get_temp_dir() . DIRECTORY_SEPARATOR . $namaKompres;
+            $mimeSimpan = ['webp' => 'image/webp', 'png' => 'image/png', 'jpg' => 'image/jpeg'][pathinfo($namaKompres, PATHINFO_EXTENSION)] ?? $mimeSimpan;
+            $nama = $namaKompres;
+            $sementara = true;
         }
         // GD tidak tersedia: simpan apa adanya.
     }
 
-    $nama = bin2hex(random_bytes(8)) . '.' . $ekstensi;
-    if (!move_uploaded_file($berkas['tmp_name'], $folder . '/' . $nama)) {
+    try {
+        $hasil = simpan_foto_produk($tmpSimpan, $nama, $mimeSimpan);
+    } finally {
+        if ($sementara) {
+            @unlink($tmpSimpan);
+        }
+    }
+    if ($hasil === null) {
         throw new RuntimeException('Foto gagal disimpan. Coba lagi.');
     }
 
-    return $nama;
+    return $hasil;
 }
 
 // Mode ubah kalau ada ?edit=<id>; tanpa itu halaman berperan sebagai tambah.
@@ -225,7 +246,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 
             // Berkas lama dihapus setelah transaksi sukses, bukan sebelumnya.
             if ($foto_baru !== null && ($lama['foto'] ?? null)) {
-                @unlink(__DIR__ . '/../assets/img/produk/' . $lama['foto']);
+                hapus_foto_produk($lama['foto']);
             }
 
             $_SESSION['flash'] = 'Produk ' . $kode . ($lama ? ' diperbarui.' : ' tersimpan.');
@@ -237,7 +258,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 $pdo->rollBack();
             }
             if ($foto_baru !== null) {
-                @unlink(__DIR__ . '/../assets/img/produk/' . $foto_baru);
+                hapus_foto_produk($foto_baru);
             }
             error_log('Gagal menyimpan produk: ' . $e->getMessage());
             $galat[] = $e instanceof RuntimeException && !$e instanceof PDOException
@@ -249,7 +270,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 
 $kategori = ambil_kategori();
 $foto_lama = $lama['foto'] ?? null;
-$ada_foto_lama = $foto_lama && is_file(__DIR__ . '/../assets/img/produk/' . $foto_lama);
+$ada_foto_lama = foto_produk_ada($foto_lama);
 $page_title = 'Produk';
 include __DIR__ . '/../includes/header_admin.php';
 ?>
@@ -332,7 +353,7 @@ include __DIR__ . '/../includes/header_admin.php';
                         <p class="muted small">Tampil di katalog pembeli dan data produk.</p>
                     </div>
                     <label class="tile drop center">
-                        <img alt="Preview foto produk"<?php echo $ada_foto_lama ? ' src="' . e($base . 'assets/img/produk/' . $foto_lama) . '"' : ' hidden'; ?> data-preview>
+                        <img alt="Preview foto produk"<?php echo $ada_foto_lama ? ' src="' . e(url_foto_produk($foto_lama, $base)) . '"' : ' hidden'; ?> data-preview>
                         <span class="text-primary" data-ikon-unggah<?php echo $ada_foto_lama ? ' hidden' : ''; ?>><?php echo ikon('upload', 24); ?></span>
                         <span data-info-file><?php echo $ada_foto_lama ? 'Foto saat ini · pilih berkas untuk mengganti' : 'Klik untuk memilih foto<br><span class="muted small">JPG, PNG, atau WEBP · foto besar otomatis diperkecil</span>'; ?></span>
                         <input type="file" name="foto" accept="image/jpeg,image/png,image/webp">
