@@ -32,6 +32,17 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             }
         } else {
             $diubah = false;
+            $cek = $pdo->prepare(
+                "SELECT 1 FROM pemasok
+                  WHERE LOWER(nama_pemasok) = LOWER(?)
+                    AND LOWER(COALESCE(nama_kontak, '')) = LOWER(?)
+                    AND COALESCE(no_telp, '') = ?
+                    AND LOWER(COALESCE(alamat, '')) = LOWER(?)"
+            );
+            $cek->execute([$nama, $kontak, $telp, $alamat]);
+            if ($cek->fetchColumn()) {
+                throw new RuntimeException('Pemasok dengan data yang sama sudah ada.');
+            }
             $id = tambah_pemasok($nama, $kontak ?: null, $telp ?: null, $alamat ?: null);
         }
 
@@ -46,7 +57,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             error_log('Gagal menyimpan pemasok: ' . $e->getMessage());
             $_SESSION['flash'] = 'Terjadi kesalahan pada basis data. Silakan periksa kembali data yang dimasukkan.';
         }
-        $_SESSION['draf_pemasok'] = array_intersect_key($_POST, array_flip(['nama_pemasok', 'nama_kontak', 'alamat']));
+        $_SESSION['draf_pemasok'] = array_intersect_key($_POST, array_flip(['nama_pemasok', 'nama_kontak', 'no_telp', 'alamat']));
         header('Location: pemasok_tambah.php' . ($id_lama ? '?id=' . $id_lama : ''));
         exit;
     }

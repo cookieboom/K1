@@ -140,6 +140,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $galat[] = 'Nama produk wajib diisi (maksimal 255 karakter).';
     }
 
+    if (!$galat && $lama === null) {
+        $cek = $pdo->prepare('SELECT 1 FROM produk WHERE LOWER(nama_produk) = LOWER(?)');
+        $cek->execute([$nilai['nama']]);
+        if ($cek->fetchColumn()) {
+            $galat[] = 'Produk dengan nama ini sudah ada.';
+        }
+    }
+
     $id_kategori = filter_var($nilai['kategori'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
     if ($id_kategori === false
         || !$pdo->query('SELECT 1 FROM kategori WHERE id_kategori = ' . (int) $id_kategori)->fetchColumn()) {

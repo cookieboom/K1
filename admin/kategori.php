@@ -43,11 +43,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                     $stmt->execute([$nama, $deskripsi, $id]);
                     $_SESSION['flash'] = 'Kategori ' . $nama . ' diperbarui.';
                 } else {
+                    $cek = $pdo->prepare('SELECT 1 FROM kategori WHERE LOWER(nama_kategori) = LOWER(?)');
+                    $cek->execute([$nama]);
+                    if ($cek->fetchColumn()) {
+                        throw new RuntimeException('Nama kategori sudah dipakai.');
+                    }
                     $stmt = $pdo->prepare('INSERT INTO kategori (nama_kategori, deskripsi) VALUES (?, ?)');
                     $stmt->execute([$nama, $deskripsi]);
                     $_SESSION['flash'] = 'Kategori ' . $nama . ' ditambahkan.';
                 }
                 $_SESSION['flash_ok'] = true;
+            } catch (RuntimeException $e) {
+                $_SESSION['flash'] = $e->getMessage();
             } catch (PDOException $e) {
                 // 23505 = UNIQUE: nama kategori sudah dipakai.
                 if ($e->getCode() === '23505') {
