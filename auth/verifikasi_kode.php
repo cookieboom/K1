@@ -58,4 +58,9 @@ $_SESSION['sesi_jaga'] = $user['sesi_jaga'];
 unset($_SESSION['reset_login'], $_SESSION['flash']);
 $pdo->prepare('UPDATE users SET last_login = NOW() WHERE id_user = ?')->execute([$user['id_user']]);
 
-jawab(200, true, 'Kode terverifikasi.', ['redirect' => '../' . beranda($user['role'])]);
+$tujuan = '../' . beranda($user['role']);
+if ($user['role'] === 'pemilik') {
+    $_SESSION['wajib_ganti_password'] = true;
+    $tujuan = '../admin/pengguna.php?reset=' . (int) $user['id_user'] . '#panel';
+}
+jawab(200, true, 'Kode terverifikasi.', ['redirect' => $tujuan]);

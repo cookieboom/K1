@@ -124,6 +124,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $id_login = (int) $_SESSION['user_id'];
+$ingatkan_password = !empty($_SESSION['wajib_ganti_password']);
+unset($_SESSION['wajib_ganti_password']);
 
 $page_title = 'Pengguna';
 include __DIR__ . '/../includes/header_admin.php';
@@ -295,4 +297,14 @@ $mode = $target ? (get_teks('reset') !== '' ? 'reset' : 'ubah') : (get_teks('tam
         </form>
     <?php endif; ?>
 </div>
+<?php if ($ingatkan_password): ?>
+    <dialog class="card modal" id="dialog-ganti-password" aria-labelledby="dialog-ganti-password-judul">
+        <form class="stack" method="dialog">
+            <span class="modal__ikon modal__ikon--primary"><?php echo ikon('lock', 24); ?></span>
+            <h2 id="dialog-ganti-password-judul">Segera ganti password Anda</h2>
+            <p class="muted">Anda masuk lewat kode verifikasi lupa password. Ganti password sekarang lewat form di samping.</p>
+            <div class="row"><button class="btn btn--primary" autofocus>Mengerti</button></div>
+        </form>
+    </dialog>
+<?php endif; ?>
 <?php include __DIR__ . '/../includes/footer.php'; ?>

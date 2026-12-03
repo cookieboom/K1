@@ -408,6 +408,8 @@ dialogHapus?.addEventListener('close', () => {
     if (dialogHapus.returnValue === 'hapus') formHapus.submit();
 });
 
+document.getElementById('dialog-ganti-password')?.showModal();
+
 const dialogGambar = document.getElementById('dialog-gambar');
 if (dialogGambar) {
     const foto = dialogGambar.querySelector('[data-gambar-foto]');

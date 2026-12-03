@@ -104,8 +104,8 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 ├── auth/
 │   ├── login.php             Formulir login + dialog "Lupa password" (login lewat kode OTP email)
 │   ├── proses_login.php      Pemroses login (POST, CSRF, password_verify)
-│   ├── proses_lupa_password.php  Kirim kode OTP 6 digit ke email, tanpa mengubah sandi (cooldown 60 detik)
-│   ├── verifikasi_kode.php   Verifikasi kode OTP, aktifkan sesi login (JSON)
+│   ├── proses_lupa_password.php  Cek email terdaftar & aktif, lalu kirim kode OTP 6 digit (cooldown 60 detik)
+│   ├── verifikasi_kode.php   Verifikasi kode OTP, aktifkan sesi login (JSON); pemilik diarahkan ke form reset password + pop-up pengingat
 │   └── logout.php            Pembersihan sesi & penghapusan cookie
 ├── includes/
 │   ├── session.php           Sesi PHP di PostgreSQL (`app_sessions`) + konfigurasi cookie & ingat-saya
@@ -435,6 +435,8 @@ Telah diuji dan diverifikasi langsung pada basis data lokal `sembako_a1` (menggu
 - [x] Pemanggilan `mulai_sesi(true)` berhasil mengatur atribut `lifetime=2592000`, `httponly=true`, `samesite=Lax`
 - [x] Input kata sandi salah → memunculkan peringatan "Username atau password salah." dan kembali ke form login
 - [x] Input *username* tidak terdaftar → memunculkan pesan peringatan identik (tidak membocorkan keberadaan akun)
+- [ ] Lupa password dengan email tidak terdaftar → "Email salah. Masukkan email yang sesuai."; email akun nonaktif → "Akun dengan email ini dinonaktifkan." (sengaja memberi tahu pengguna, berbeda dari form login)
+- [ ] Kode OTP pemilik terverifikasi → dialihkan ke `admin/pengguna.php?reset=<id>`, form reset password terbuka, dan pop-up "Segera ganti password Anda" muncul sekali
 - [x] Akun `sri` berhasil dialihkan ke `admin/index.php`; akun `ilham` dialihkan ke `admin/cek_harga.php`
 - [x] Login dengan akun nonaktif (`is_aktif = false`) → memunculkan pesan "Akun ini dinonaktifkan. Hubungi pemilik toko."
 - [x] Nilai `last_login` berhasil diperbarui di basis data saat login sukses
