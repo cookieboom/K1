@@ -16,10 +16,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if ($tanggal > date('Y-m-d')) {
             throw new RuntimeException('Tanggal transaksi tidak boleh melebihi hari ini.');
         }
-        $sesi = (string) ($_POST['sesi'] ?? '');
-        if (!str_starts_with($sesi, 'Pagi') && !str_starts_with($sesi, 'Malam')) {
-            throw new RuntimeException('Sesi kerja tidak valid.');
-        }
 
         $hasil = catat_transaksi([
             'jenis' => 'keluar',
@@ -77,14 +73,6 @@ $alasan = ['Terjual', 'Kedaluwarsa', 'Rusak'];
                     <div class="cols">
                         <label>Tanggal
                             <span class="input"><?php echo ikon('calendar'); ?><input type="date" name="tanggal" value="<?php echo date('Y-m-d'); ?>" max="<?php echo e(date('Y-m-d')); ?>" required></span>
-                        </label>
-                        <label>Sesi
-                            <span class="input"><?php echo ikon('clock'); ?>
-                                <select name="sesi" required>
-                                    <option>Pagi · 07.00–12.00</option>
-                                    <option>Malam · 19.00–21.00</option>
-                                </select>
-                            </span>
                         </label>
                         <label>Dicatat oleh
                             <span class="input"><?php echo ikon('user'); ?><input type="text" value="<?php echo e($nama); ?>" readonly><span class="row small"><?php echo ikon('lock', 14); ?>otomatis</span></span>
