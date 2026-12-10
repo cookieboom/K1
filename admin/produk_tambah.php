@@ -161,9 +161,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $galat[] = 'Nama produk wajib diisi (maksimal 255 karakter).';
     }
 
-    if (!$galat && $lama === null) {
-        $cek = $pdo->prepare('SELECT 1 FROM produk WHERE LOWER(nama_produk) = LOWER(?)');
-        $cek->execute([$nilai['nama']]);
+    if (!$galat) {
+        $cek = $pdo->prepare('SELECT 1 FROM produk WHERE LOWER(nama_produk) = LOWER(?) AND id_produk <> ?');
+        $cek->execute([$nilai['nama'], $id_edit]);
         if ($cek->fetchColumn()) {
             $galat[] = 'Produk dengan nama ini sudah ada.';
         }

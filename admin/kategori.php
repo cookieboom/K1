@@ -38,16 +38,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $_SESSION['flash'] = 'Nama kategori wajib diisi (maks. 100 karakter).';
         } else {
             try {
+                $cek = $pdo->prepare('SELECT 1 FROM kategori WHERE LOWER(nama_kategori) = LOWER(?) AND id_kategori <> ?');
+                $cek->execute([$nama, (int) $id]);
+                if ($cek->fetchColumn()) {
+                    throw new RuntimeException('Nama kategori sudah dipakai.');
+                }
                 if ($id !== false) {
                     $stmt = $pdo->prepare('UPDATE kategori SET nama_kategori = ?, deskripsi = ? WHERE id_kategori = ?');
                     $stmt->execute([$nama, $deskripsi, $id]);
                     $_SESSION['flash'] = 'Kategori ' . $nama . ' diperbarui.';
                 } else {
-                    $cek = $pdo->prepare('SELECT 1 FROM kategori WHERE LOWER(nama_kategori) = LOWER(?)');
-                    $cek->execute([$nama]);
-                    if ($cek->fetchColumn()) {
-                        throw new RuntimeException('Nama kategori sudah dipakai.');
-                    }
                     $stmt = $pdo->prepare('INSERT INTO kategori (nama_kategori, deskripsi) VALUES (?, ?)');
                     $stmt->execute([$nama, $deskripsi]);
                     $_SESSION['flash'] = 'Kategori ' . $nama . ' ditambahkan.';
