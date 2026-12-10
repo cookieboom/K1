@@ -106,12 +106,14 @@ unset($_SESSION['flash']);
         <form class="stack" method="dialog" data-reset-kode hidden>
             <span class="modal__ikon modal__ikon--primary"><?php echo ikon('check', 24); ?></span>
             <h2>Masukkan kode</h2>
-            <p class="muted">Kode 6 digit telah dikirim ke <strong data-reset-tujuan></strong>.</p>
+            <p class="muted">Kode dikirim ke:</p>
+            <p><strong data-reset-tujuan></strong></p>
+            <p class="muted small">Kode hanya dikirim jika email ini terdaftar dan aktif.</p>
             <div class="input">
                 <input class="otp" type="text" name="kode" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="••••••" autocomplete="one-time-code" aria-label="Kode verifikasi" required>
             </div>
             <div class="row">
-                <button class="btn" type="button" data-reset-kembali>Kembali</button>
+                <button class="btn" type="button" data-reset-kembali>Salah email? Ubah</button>
                 <button class="btn btn--primary" value="verifikasi">Verifikasi</button>
             </div>
             <p class="muted small">Tidak menerima kode? <button class="link" type="button">Kirim ulang</button></p>

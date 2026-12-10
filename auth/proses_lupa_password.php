@@ -36,14 +36,10 @@ if (time() - $terakhir < 60) {
 $stmt = $pdo->prepare('SELECT id_user, nama, role, sesi_jaga, is_aktif FROM users WHERE LOWER(email) = LOWER(?) LIMIT 1');
 $stmt->execute([$email]);
 $user = $stmt->fetch(PDO::FETCH_ASSOC);
-if (!$user) {
-    jawab(404, false, 'Email salah. Masukkan email yang sesuai.');
-}
-if (!in_array($user['is_aktif'], [true, 1, '1', 't', 'true'], true)) {
-    jawab(403, false, 'Akun dengan email ini dinonaktifkan.');
-}
-
 $_SESSION['reset_kirim_terakhir'][$email] = time();
+if (!$user || !in_array($user['is_aktif'], [true, 1, '1', 't', 'true'], true)) {
+    jawab(200, true, 'Jika email terdaftar dan aktif, kode verifikasi akan dikirim.');
+}
 
 $kode = (string) random_int(100000, 999999);
 try {
