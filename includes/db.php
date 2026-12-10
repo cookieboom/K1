@@ -41,24 +41,27 @@ function db_pdo(bool $lembut = false): ?PDO
     $user = (string) env('DB_USER', 'postgres');
     $pass = (string) env('DB_PASS', '12345678');
 
-    try {
-        $pdo = new PDO(db_dsn(), $user, $pass, [
-            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-            // Wajib false agar prepared statement dikirim ke server — kompatibel
-            // dengan Supavisor/PgBouncer transaction pooler Supabase (port 6543).
-            PDO::ATTR_EMULATE_PREPARES => false,
-            // Pakai ulang koneksi TCP+SSL selama kontainer Vercel masih warm.
-            PDO::ATTR_PERSISTENT => true,
-        ]);
-        $pdo->prepare('SELECT set_config(?, ?, false)')->execute(['TimeZone', ZONA_WAKTU]);
-        return $pdo;
-    } catch (PDOException $e) {
-        error_log('Koneksi database gagal: ' . $e->getMessage());
-        if (!$lembut) {
-            http_response_code(500);
-            die('Maaf, layanan sedang tidak tersedia. Silakan coba lagi nanti.');
+    foreach ([true, false] as $persisten) {
+        try {
+            $pdo = new PDO(db_dsn(), $user, $pass, [
+                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+                // Wajib false agar prepared statement dikirim ke server — kompatibel
+                // dengan Supavisor/PgBouncer transaction pooler Supabase (port 6543).
+                PDO::ATTR_EMULATE_PREPARES => false,
+                // Pakai ulang koneksi TCP+SSL selama kontainer Vercel masih warm.
+                PDO::ATTR_PERSISTENT => $persisten,
+            ]);
+            $pdo->prepare('SELECT set_config(?, ?, false)')->execute(['TimeZone', ZONA_WAKTU]);
+            return $pdo;
+        } catch (PDOException $e) {
+            $pdo = null;
+            error_log('Koneksi database gagal' . ($persisten ? ' (persisten)' : '') . ': ' . $e->getMessage());
         }
-        return null;
     }
+    if (!$lembut) {
+        http_response_code(500);
+        die('Maaf, layanan sedang tidak tersedia. Silakan coba lagi nanti.');
+    }
+    return null;
 }
