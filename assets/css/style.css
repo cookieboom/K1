@@ -18,7 +18,7 @@
     --success-bg: #E5F6EC;
     --warning: #9A5C00;
     --warning-bg: #FFF2DE;
-    --danger: #D0383B;
+    --danger: #B42326;
     --danger-bg: #FDE9E9;
 }
 
@@ -684,6 +684,14 @@ nav.row {
     flex-wrap: wrap;
 }
 
+.row:has(> nav[aria-label="Halaman"]) {
+    flex-wrap: wrap;
+}
+
+nav.row[aria-label="Halaman"] {
+    flex-wrap: nowrap;
+}
+
 /* Laptop biasa: panel kanan (Keluar Hari Ini, Foto produk, dll.) pindah ke bawah
    supaya tabel di form tetap lega */
 @media (max-width: 1400px) {
@@ -823,6 +831,12 @@ main > header .input {
     .card > .row.between {
         flex-wrap: wrap;
     }
+
+    .card > .row.between > form.row,
+    main > header > .row:has(.input),
+    main > header > .row:has(.input) > :is(form.row, .input) {
+        flex-basis: 100%;
+    }
 }
 
 [data-nav-halaman] {
@@ -931,6 +945,10 @@ main footer.row > .row:last-child {
 
 .row.wrap {
     flex-wrap: wrap;
+}
+
+.card.center {
+    grid-template-columns: minmax(0, 1fr);
 }
 
 /* Seluruh kartu bisa diklik: tautan di dalamnya direntangkan menutupi kartu */
@@ -1155,7 +1173,7 @@ main .card--ringkas {
 }
 
 .btn--danger:hover {
-    background: #B52F32;
+    background: #9A1D20;
 }
 
 /* Riwayat Opname: baris SO bisa dibuka untuk melihat rincian produk */

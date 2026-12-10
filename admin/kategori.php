@@ -109,7 +109,7 @@ $tutup = url_query(['tambah' => null, 'edit' => null]);
                     </div>
 
                     <div class="scroll">
-                    <table class="table">
+                    <table class="table table--kartu">
                         <thead>
                             <tr><th>Kategori</th><th>Jumlah produk</th><th>Aksi</th></tr>
                         </thead>
@@ -130,7 +130,7 @@ $tutup = url_query(['tambah' => null, 'edit' => null]);
                                             </div>
                                         </div>
                                     </td>
-                                    <td><?php echo $k['jumlah_produk']; ?> produk</td>
+                                    <td data-label="Jumlah produk"><?php echo $k['jumlah_produk']; ?> produk</td>
                                     <td>
                                         <div class="row">
                                             <a class="btn btn--icon" href="<?php echo e(url_query(['edit' => $k['id_kategori'], 'tambah' => null])); ?>" aria-label="Edit <?php echo e($k['nama_kategori']); ?>"><?php echo ikon('pencil'); ?></a>

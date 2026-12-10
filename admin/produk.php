@@ -102,7 +102,7 @@ include __DIR__ . '/../includes/header_admin.php';
 
             <section class="card card--soft stack fill" data-paginasi-ajax id="area-daftar">
                 <div class="scroll">
-                <table class="table">
+                <table class="table table--kartu">
                     <thead>
                         <tr>
                             <th>Produk</th>
@@ -133,12 +133,12 @@ include __DIR__ . '/../includes/header_admin.php';
                                         </div>
                                     </div>
                                 </td>
-                                <td><?php echo e($p['nama_kategori']); ?></td>
-                                <td><?php echo e($p['satuan']); ?></td>
-                                <td><?php echo rupiah($p['harga_beli']); ?></td>
-                                <td><strong><?php echo rupiah($p['harga_jual']); ?></strong></td>
-                                <td class="<?php echo $warna; ?>"><strong><?php echo $p['stok']; ?></strong></td>
-                                <td><span class="status <?php echo $badge; ?>"><?php echo $status; ?></span></td>
+                                <td data-label="Kategori"><?php echo e($p['nama_kategori']); ?></td>
+                                <td data-label="Satuan"><?php echo e($p['satuan']); ?></td>
+                                <td data-label="Harga Beli"><?php echo rupiah($p['harga_beli']); ?></td>
+                                <td data-label="Harga Jual"><strong><?php echo rupiah($p['harga_jual']); ?></strong></td>
+                                <td data-label="Stok" class="<?php echo $warna; ?>"><strong><?php echo $p['stok']; ?></strong></td>
+                                <td data-label="Status"><span class="status <?php echo $badge; ?>"><?php echo $status; ?></span></td>
                                 <td>
                                     <div class="row">
                                         <a class="btn btn--icon" href="produk_tambah.php?edit=<?php echo (int) $p['id_produk']; ?>" aria-label="Edit <?php echo e($p['nama_produk']); ?>"><?php echo ikon('pencil'); ?></a>

@@ -43,7 +43,7 @@ Status Stok (dihitung dinamis melalui fungsi `status_stok()` di `includes/helper
 |---|---|---|---|
 | Tersedia | `#1E8A4C` | `#E5F6EC` | `.status_available` |
 | Menipis (0 < stok < min) | `#C27400` | `#FFF2DE` | `.status_low` |
-| Habis (stok = 0) | `#D0383B` | `#FDE9E9` | `.status_out` |
+| Habis (stok = 0) | `#B42326` | `#FDE9E9` | `.status_out` |
 
 Stock Opname memakai lencana verifikasi terpisah: `Sesuai` (`.status_available`), `Selisih` (`.status_low`), dan `Belum` (`.status_belum`, teks `--muted` di atas `--soft`), masing-masing dengan ikon centang/peringatan/jam. Tiga kartu ringkasan memakai latar hijau lembut, amber lembut, dan abu-abu netral. Batch kedaluwarsa memakai ulang lencana status yang sama: `Expired` = `.status_out` (merah) dan `Hampir Expired` = `.status_low` (kuning), tanpa kelas CSS baru.
 
@@ -138,7 +138,7 @@ Aturan tampilan ponsel: antarmuka harus tetap nyaman dioperasikan pada resolusi 
 | `.btn` | Latar putih/soft + garis tepi tipis gelap 1px | Netral: Batal, Ekspor, tombol sekunder |
 | `.btn--primary` | Latar pejal `--primary`, teks putih | Aksi utama: Simpan, Tambah, Cari |
 | `.btn--dark` | Latar pejal `--dark`, teks putih | Aksi utama alternatif (Barang Keluar, Masuk Petugas) |
-| `.btn--danger` | Latar pejal `--danger` (`#D0383B`), teks putih | Konfirmasi aksi destruktif di dialog hapus |
+| `.btn--danger` | Latar pejal `--danger` (`#B42326`), teks putih | Konfirmasi aksi destruktif di dialog hapus |
 | `.btn--icon` | Lingkaran 40px tanpa garis tepi | Tombol ubah, hapus, tutup, atau pengatur angka *stepper* |
 
 Aturan penataan: tinggi 48px (tombol ikon 40px, *stepper* 32px), lengkungan sudut 24px, ketebalan teks 600, spasi `gap: 8px` sebelum ikon. Jangan pernah menyandingkan dua tombol varian *primary* berdampingan. Aksi destruktif (seperti hapus) memakai dialog `<dialog id="dialog-hapus">` di `includes/footer.php`; tombol konfirmasinya memakai `.btn--danger` (merah pejal), sedangkan tombol Batal memakai `.btn` netral.
