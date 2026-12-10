@@ -6,6 +6,13 @@ require_once __DIR__ . '/includes/session.php';
 mulai_sesi();
 
 http_response_code(404);
+
+$akar_url = rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/\\') . '/';
+$url_diminta = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?: '/';
+if (str_starts_with($url_diminta, $akar_url)) {
+    $base = str_repeat('../', substr_count(substr($url_diminta, strlen($akar_url)), '/'));
+}
+
 $page_title = 'Halaman tidak ditemukan';
 
 include __DIR__ . '/includes/header_public.php';
