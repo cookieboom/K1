@@ -404,6 +404,25 @@ document.addEventListener('submit', (e) => {
     dialogHapus.returnValue = '';
     dialogHapus.showModal();
 });
+
+// Kunci tombol simpan begitu form POST benar-benar dikirim: klik berulang pada
+// koneksi lambat tidak mengirim request ganda. Form yang submit-nya dicegah
+// listener lain (dialog konfirmasi/hapus) tidak dikunci karena defaultPrevented
+// sudah terisi lebih dulu (listener target berjalan sebelum document). Tidak ada
+// tombol submit ber-`name`, jadi menonaktifkannya tidak mengubah data terkirim.
+document.addEventListener('submit', (e) => {
+    const form = e.target;
+    if (e.defaultPrevented || !(form instanceof HTMLFormElement) || form.method !== 'post') return;
+    form.querySelectorAll('[type="submit"]').forEach((btn) => (btn.disabled = true));
+});
+
+// Tombol yang terkunci dipulihkan saat halaman dipulihkan dari bfcache (tombol
+// Back browser), supaya form lama tidak tampak macet.
+window.addEventListener('pageshow', (e) => {
+    if (!e.persisted) return;
+    document.querySelectorAll('form[method="post"] button[type="submit"]').forEach((btn) => (btn.disabled = false));
+});
+
 dialogHapus?.addEventListener('close', () => {
     if (dialogHapus.returnValue === 'hapus') formHapus.submit();
 });

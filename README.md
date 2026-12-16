@@ -148,6 +148,7 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
 │   ├── expired_fefo_test.php Cek integrasi batch kedaluwarsa: 2 batch, pemotongan FEFO, pantauan expired
 │   ├── pemasok_hapus_test.php Cek hapus_pemasok(): tanpa riwayat terhapus, ber-riwayat ditolak
 │   ├── validasi_error_db_test.php Cek penolakan tanggal mustahil, stok_minimum overflow, dan penyaringan PDOException
+│   ├── duplikat_konkurensi_test.php Cek username case-insensitive, duplikat pemasok saat ubah, constraint unik DB, dan token idempotensi
 │   ├── sesi_nonaktif_test.php Cek akun dinonaktifkan langsung diputus pada request berikutnya (termasuk AJAX)
 │   ├── login_rate_limit_test.php Cek 5 gagal login mengunci username+IP; password benar tetap ditolak; sukses mereset
 │   ├── session_ingat_saya_test.php Cek cookie sesi tetap lifetime 0 tanpa centang "Ingat saya"; 30 hari bila dicentang
@@ -171,7 +172,7 @@ Basis data PostgreSQL menopang seluruh modul: login, lapisan baca halaman (produ
    psql -d sembako_a1 -f sql/03_seed_demo.sql
    ```
 
-   Skema dan seeder bersifat idempoten (`IF NOT EXISTS` / `ON CONFLICT`). `01_schema.sql` juga menambahkan kolom `email`, kolom batch `tanggal_expired`/`sisa_batch`, dan seluruh index lewat `ALTER TABLE`/`CREATE INDEX IF NOT EXISTS`, jadi aman dijalankan ulang pada database lama. `03_seed_demo.sql` menambahkan satu transaksi contoh `BM-SEED` berisi 4 batch kedaluwarsa untuk 4 produk pertama (urut nama produk): 2 batch sudah kedaluwarsa dan 2 batch hampir kedaluwarsa; baris ini dilewati bila `BM-SEED` sudah ada.
+   Skema dan seeder bersifat idempoten (`IF NOT EXISTS` / `ON CONFLICT`). `01_schema.sql` juga menambahkan kolom `email`, kolom batch `tanggal_expired`/`sisa_batch`, seluruh index, serta index unik `LOWER(username)`/`LOWER(TRIM(nama))`/identitas pemasok lewat `ALTER TABLE`/`CREATE INDEX IF NOT EXISTS`, jadi aman dijalankan ulang pada database lama. Baris lama yang sudah kembar (mis. produk dengan nama sama dari balapan sebelum index ada) diberi akhiran `(duplikat <id>)` lebih dulu agar index unik bisa dipasang tanpa menghapus riwayat/stok. `03_seed_demo.sql` menambahkan satu transaksi contoh `BM-SEED` berisi 4 batch kedaluwarsa untuk 4 produk pertama (urut nama produk): 2 batch sudah kedaluwarsa dan 2 batch hampir kedaluwarsa; baris ini dilewati bila `BM-SEED` sudah ada.
 
    **Membersihkan/mengulang data dummy:** reset seluruh data contoh beserta nomor transaksi, lalu muat ulang seeder. Akun pengguna tidak ikut terhapus.
 
@@ -520,6 +521,11 @@ Telah diuji dan diverifikasi langsung pada basis data lokal `sembako_a1` (menggu
 - [x] Laporan: `?unduh=csv` → `Content-Type: text/csv; charset=UTF-8` + `Content-Disposition: attachment; filename="laporan-mutasi-…-sd-….csv"`, diawali BOM `EF BB BF`, baris sesuai filter; penjaga/tanpa login → dialihkan, bukan men-download
 - [x] Laporan: nilai tanggal tidak valid (`2026-02-30`, `2026-1-3`, `<script>`) jatuh ke bawaan dan tidak mengubah query
 - [x] `php -l` bersih untuk `admin/laporan.php` dan `includes/query.php` setelah penambahan modul laporan
+- [x] Validasi duplikat/konkurensi (DUP-06/07/09/11/12/13/14/17/20): `username_sudah_dipakai()` dan login memakai `LOWER(username)`; `admin/pemasok_tambah.php` menolak duplikat 4 kolom baik tambah maupun ubah (`LOWER(TRIM(...))`, isian form tetap terjaga) dan tetap menyimpan nama serupa dengan peringatan; `admin/produk_tambah.php`, `admin/kategori.php`, dan `admin/pemasok_tambah.php` memakai transaksi + `pg_advisory_xact_lock()` dan menangkap SQLSTATE `23505` sebagai pesan validasi; `sql/01_schema.sql` memasang `idx_users_username_lower_unique`, `idx_produk_nama_lower_unique`, `idx_kategori_nama_lower_unique`, dan `idx_pemasok_identik_unique`
+- [x] Idempotensi form (DUP-17/20): `form_token_buat()`/`form_token_konsumsi()` di `includes/session.php` menyimpan set token aktif per form dan menghapusnya sekali pakai; `admin/barang_masuk.php` dan `admin/barang_keluar.php` mencantumkan hidden `form_token` dan menolak POST kedua dengan pesan "transaksi sudah diproses"; `assets/js/app.js` menonaktifkan tombol submit pada form POST agar klik berulang di koneksi lambat tidak mengirim request ganda (tanpa perubahan CSS/markup tampilan)
+- [x] `php tests/duplikat_konkurensi_test.php` → `OK: duplikat username/pemasok, constraint unik, dan token idempotensi`; login `LOWER(username)` berhasil untuk huruf besar/kecil, duplikat pemasok saat ubah ditolak, nama serupa tetap tersimpan dengan peringatan, keempat indeks unik menolak baris kembar (23505), dan POST kedua barang masuk/keluar dengan token terpakai tidak menambah `mutasi_stok`
+- [x] `php tests/keamanan_http_test.php` (UNIT-01) lulus: loop tunggu kesiapan server memakai `try/catch (Throwable)` sehingga exception koneksi sebelum server siap tidak menggagalkan skrip
+- [x] `php -l` bersih untuk seluruh berkas yang diubah dan **17/17** skrip `tests/*_test.php` lulus
 - [ ] Pengujian fungsionalitas pencarian katalog publik, filter *chip*, pengurutan ketersediaan, serta paginasi
 - [ ] Validasi Barang Keluar sisi klien: kontrol stepper dilarang melampaui sisa stok; sisa stok berubah warna merah jika bernilai ≤ 0
 

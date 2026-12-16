@@ -11,8 +11,8 @@ $id_lama = (int) ($lama['id_pemasok'] ?? 0);
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     csrf_verify();
+    $id = (int) ($_POST['id_pemasok'] ?? 0);
     try {
-        $id = (int) ($_POST['id_pemasok'] ?? 0);
         $nama = trim((string) ($_POST['nama_pemasok'] ?? ''));
         $kontak = trim((string) ($_POST['nama_kontak'] ?? ''));
         $telp = trim((string) ($_POST['no_telp'] ?? ''));
@@ -25,40 +25,49 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             throw new RuntimeException('Nomor telepon tidak valid.');
         }
 
-        if ($id > 0) {
-            $diubah = true;
+        // Cek + tulis dalam satu transaksi dengan advisory lock: dua permintaan
+        // bersamaan diproses berurutan sehingga yang kedua melihat baris pertama
+        // dan ditolak validasi (bukan baris kembar/error 500).
+        $pdo->beginTransaction();
+        $pdo->query("SELECT pg_advisory_xact_lock(hashtext('pemasok_identik'))")->fetchColumn();
+
+        [$identik, $nama_sama] = pemasok_duplikat($nama, $kontak ?: null, $telp ?: null, $alamat ?: null, $id);
+        if ($identik) {
+            throw new RuntimeException('Pemasok dengan data yang sama sudah ada.');
+        }
+
+        $diubah = $id > 0;
+        if ($diubah) {
             if (!ubah_pemasok($id, $nama, $kontak ?: null, $telp ?: null, $alamat ?: null)) {
                 throw new RuntimeException('Pemasok tidak ditemukan.');
             }
         } else {
-            $diubah = false;
-            $cek = $pdo->prepare(
-                "SELECT 1 FROM pemasok
-                  WHERE LOWER(nama_pemasok) = LOWER(?)
-                    AND LOWER(COALESCE(nama_kontak, '')) = LOWER(?)
-                    AND COALESCE(no_telp, '') = ?
-                    AND LOWER(COALESCE(alamat, '')) = LOWER(?)"
-            );
-            $cek->execute([$nama, $kontak, $telp, $alamat]);
-            if ($cek->fetchColumn()) {
-                throw new RuntimeException('Pemasok dengan data yang sama sudah ada.');
-            }
             $id = tambah_pemasok($nama, $kontak ?: null, $telp ?: null, $alamat ?: null);
         }
+        $pdo->commit();
 
-        $_SESSION['flash'] = 'Pemasok ' . $nama . ($diubah ? ' diperbarui.' : ' tersimpan.');
+        $_SESSION['flash'] = 'Pemasok ' . $nama . ($diubah ? ' diperbarui.' : ' tersimpan.')
+            . ($nama_sama ? ' Catatan: nama pemasok serupa sudah terdaftar.' : '');
         $_SESSION['flash_ok'] = true;
         header('Location: pemasok.php?id=' . $id);
         exit;
-    } catch (RuntimeException $e) {
-        if ($e instanceof RuntimeException && !$e instanceof PDOException) {
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        if ($e instanceof PDOException && $e->getCode() === '23505') {
+            // Kunci unik database menangkap sisa balapan yang lolos cek.
+            $_SESSION['flash'] = 'Pemasok dengan data yang sama sudah ada.';
+        } elseif ($e instanceof RuntimeException && !$e instanceof PDOException) {
             $_SESSION['flash'] = $e->getMessage();
         } else {
             error_log('Gagal menyimpan pemasok: ' . $e->getMessage());
             $_SESSION['flash'] = 'Terjadi kesalahan pada basis data. Silakan periksa kembali data yang dimasukkan.';
         }
         $_SESSION['draf_pemasok'] = array_intersect_key($_POST, array_flip(['nama_pemasok', 'nama_kontak', 'no_telp', 'alamat']));
-        header('Location: pemasok_tambah.php' . ($id_lama ? '?id=' . $id_lama : ''));
+        // Kembali ke mode ubah walau ?id= tidak ada di URL (POST dari form ubah).
+        $id_kembali = $id_lama ?: (int) ($_POST['id_pemasok'] ?? 0);
+        header('Location: pemasok_tambah.php' . ($id_kembali ? '?id=' . $id_kembali : ''));
         exit;
     }
 }

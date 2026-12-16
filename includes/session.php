@@ -176,6 +176,34 @@ function sesi_handler_pasang(): void
     session_set_save_handler(new SesiPostgres($pdo), true);
 }
 
+// Token idempotensi form transaksi: sekali pakai per form. Set token aktif
+// disimpan di sesi (bukan satu token) agar beberapa tab tidak saling
+// membatalkan. POST mengonsumsi token sebelum diproses, sehingga klik ganda
+// pada koneksi lambat tidak mencatat transaksi dua kali.
+function form_token_buat(string $formKey): string
+{
+    $token = bin2hex(random_bytes(16));
+    $daftar = $_SESSION['form_token'][$formKey] ?? [];
+    $daftar[$token] = time();
+    // ponytail: simpan 20 token terakhir; naikkan bila tab paralel butuh lebih.
+    $_SESSION['form_token'][$formKey] = array_slice($daftar, -20, null, true);
+    return $token;
+}
+
+function form_token_konsumsi(string $formKey, $token): bool
+{
+    if (!is_string($token) || $token === '') {
+        return false;
+    }
+    $daftar = $_SESSION['form_token'][$formKey] ?? [];
+    if (!isset($daftar[$token])) {
+        return false;
+    }
+    unset($daftar[$token]);
+    $_SESSION['form_token'][$formKey] = $daftar;
+    return true;
+}
+
 function mulai_sesi(bool $ingat = false): void
 {
     if (session_status() === PHP_SESSION_ACTIVE) {

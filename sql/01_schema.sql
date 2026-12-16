@@ -92,6 +92,34 @@ CREATE INDEX idx_mutasi_produk_tanggal
     ON mutasi_stok (id_produk, tanggal DESC, id_mutasi DESC)
     INCLUDE (stok_sesudah);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_unique ON users (LOWER(email)) WHERE email IS NOT NULL;
+-- Baris lama yang sudah kembar (akibat balapan sebelum index ini ada) diberi
+-- akhiran id supaya index unik bisa dipasang tanpa menghapus riwayat/stok.
+-- LEFT() menjaga nama tetap muat di batas VARCHAR kolomnya.
+UPDATE users u SET username = LEFT(u.username, 36) || '_dup' || u.id_user
+ WHERE EXISTS (SELECT 1 FROM users q
+                WHERE q.id_user < u.id_user
+                  AND LOWER(q.username) = LOWER(u.username));
+UPDATE produk p SET nama_produk = LEFT(p.nama_produk, 230) || ' (duplikat ' || p.id_produk || ')'
+ WHERE EXISTS (SELECT 1 FROM produk q
+                WHERE q.id_produk < p.id_produk
+                  AND LOWER(TRIM(q.nama_produk)) = LOWER(TRIM(p.nama_produk)));
+UPDATE kategori k SET nama_kategori = LEFT(k.nama_kategori, 80) || ' (duplikat ' || k.id_kategori || ')'
+ WHERE EXISTS (SELECT 1 FROM kategori q
+                WHERE q.id_kategori < k.id_kategori
+                  AND LOWER(TRIM(q.nama_kategori)) = LOWER(TRIM(k.nama_kategori)));
+UPDATE pemasok s SET nama_pemasok = LEFT(s.nama_pemasok, 230) || ' (duplikat ' || s.id_pemasok || ')'
+ WHERE EXISTS (SELECT 1 FROM pemasok q
+                WHERE q.id_pemasok < s.id_pemasok
+                  AND LOWER(TRIM(q.nama_pemasok)) = LOWER(TRIM(s.nama_pemasok))
+                  AND LOWER(TRIM(COALESCE(q.nama_kontak, ''))) = LOWER(TRIM(COALESCE(s.nama_kontak, '')))
+                  AND LOWER(TRIM(COALESCE(q.no_telp, ''))) = LOWER(TRIM(COALESCE(s.no_telp, '')))
+                  AND LOWER(TRIM(COALESCE(q.alamat, ''))) = LOWER(TRIM(COALESCE(s.alamat, ''))));
+-- Username/ nama master unik tanpa peduli huruf besar/kecil; pengaman terakhir
+-- bila dua permintaan lolos validasi aplikasi bersamaan (race condition).
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username_lower_unique ON users (LOWER(username));
+CREATE UNIQUE INDEX IF NOT EXISTS idx_produk_nama_lower_unique ON produk (LOWER(TRIM(nama_produk)));
+CREATE UNIQUE INDEX IF NOT EXISTS idx_kategori_nama_lower_unique ON kategori (LOWER(TRIM(nama_kategori)));
+CREATE UNIQUE INDEX IF NOT EXISTS idx_pemasok_identik_unique ON pemasok (LOWER(TRIM(nama_pemasok)), LOWER(TRIM(COALESCE(nama_kontak, ''))), LOWER(TRIM(COALESCE(no_telp, ''))), LOWER(TRIM(COALESCE(alamat, ''))));
 -- Batch aktif yang mendekati/melewati kedaluwarsa: parsial supaya hanya
 -- baris masuk bertanggal dan bersisa yang masuk indeks.
 CREATE INDEX IF NOT EXISTS idx_mutasi_expired_aktif

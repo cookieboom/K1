@@ -108,11 +108,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
     } catch (PDOException $e) {
-        // 23505: pelanggaran unik username/email yang lolos validasi awal.
+        // 23505: pelanggaran unik username/email yang lolos validasi awal
+        // (mis. dua permintaan tambah bersamaan).
         if ($e->getCode() !== '23505') {
             error_log('Gagal menyimpan pengguna: ' . $e->getMessage());
         }
-        $_SESSION['flash'] = $e->getCode() === '23505' ? 'Username atau email sudah dipakai pengguna lain.' : 'Terjadi kesalahan basis data. Coba lagi.';
+        if ($e->getCode() === '23505' && in_array($aksi, ['tambah', 'ubah'], true)
+            && username_sudah_dipakai(trim((string) ($_POST['username'] ?? '')), $aksi === 'ubah' ? $id_post : null)) {
+            $_SESSION['flash'] = 'Username @' . trim((string) ($_POST['username'] ?? '')) . ' sudah dipakai.';
+        } else {
+            $_SESSION['flash'] = $e->getCode() === '23505' ? 'Username atau email sudah dipakai pengguna lain.' : 'Terjadi kesalahan basis data. Coba lagi.';
+        }
         if ($aksi === 'ubah' || $aksi === 'reset') {
             $balik = url_query([$aksi => $id_post, 'tambah' => null, $aksi === 'ubah' ? 'reset' : 'ubah' => null]);
         } elseif ($aksi === 'tambah') {

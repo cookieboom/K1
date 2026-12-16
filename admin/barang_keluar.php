@@ -17,6 +17,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             throw new RuntimeException('Tanggal transaksi tidak boleh melebihi hari ini.');
         }
 
+        // Token sekali pakai: klik ganda/kirim ulang setelah sukses ditolak
+        // sebelum mutasi dibuat, jadi stok tidak berkurang dua kali.
+        if (!form_token_konsumsi('barang_keluar', $_POST['form_token'] ?? null)) {
+            throw new RuntimeException('Transaksi barang keluar ini sudah diproses. Muat ulang halaman untuk transaksi baru.');
+        }
+
         $hasil = catat_transaksi([
             'jenis' => 'keluar',
             'tanggal' => $tanggal,
@@ -70,6 +76,7 @@ $alasan = ['Terjual', 'Kedaluwarsa', 'Rusak'];
             <div class="split fill">
                 <form class="card card--soft stack" action="" method="post" data-draft="keluar">
                     <?php echo csrf_field(); ?>
+                    <input type="hidden" name="form_token" value="<?php echo e(form_token_buat('barang_keluar')); ?>">
                     <div class="cols">
                         <label>Tanggal
                             <span class="input"><?php echo ikon('calendar'); ?><input type="date" name="tanggal" value="<?php echo date('Y-m-d'); ?>" max="<?php echo e(date('Y-m-d')); ?>" required></span>

@@ -59,9 +59,15 @@ try {
     $base = "http://127.0.0.1:$port";
     $login = null;
     for ($i = 0; $i < 40; $i++) {
-        $login = @minta($base . '/auth/login.php');
-        if (($login['status'] ?? 0) === 200) {
-            break;
+        // Sebelum server siap, curl_exec gagal dan minta() melempar exception;
+        // tangkap di sini agar loop tetap mencoba sampai batas waktu.
+        try {
+            $login = minta($base . '/auth/login.php');
+            if (($login['status'] ?? 0) === 200) {
+                break;
+            }
+        } catch (Throwable $e) {
+            $login = null;
         }
         usleep(200000);
     }

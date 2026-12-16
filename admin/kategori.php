@@ -38,7 +38,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $_SESSION['flash'] = 'Nama kategori wajib diisi (maks. 100 karakter).';
         } else {
             try {
-                $cek = $pdo->prepare('SELECT 1 FROM kategori WHERE LOWER(nama_kategori) = LOWER(?) AND id_kategori <> ?');
+                // Kunci + cek + tulis dalam satu transaksi: permintaan bersamaan
+                // kedua melihat baris pertama dan ditolak validasi, bukan 500.
+                $pdo->beginTransaction();
+                $pdo->query("SELECT pg_advisory_xact_lock(hashtext('kategori_nama'))")->fetchColumn();
+                $cek = $pdo->prepare('SELECT 1 FROM kategori WHERE LOWER(TRIM(nama_kategori)) = LOWER(TRIM(?)) AND id_kategori <> ?');
                 $cek->execute([$nama, (int) $id]);
                 if ($cek->fetchColumn()) {
                     throw new RuntimeException('Nama kategori sudah dipakai.');
@@ -52,13 +56,17 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                     $stmt->execute([$nama, $deskripsi]);
                     $_SESSION['flash'] = 'Kategori ' . $nama . ' ditambahkan.';
                 }
+                $pdo->commit();
                 $_SESSION['flash_ok'] = true;
-            } catch (RuntimeException $e) {
-                $_SESSION['flash'] = $e->getMessage();
-            } catch (PDOException $e) {
-                // 23505 = UNIQUE: nama kategori sudah dipakai.
-                if ($e->getCode() === '23505') {
+            } catch (Throwable $e) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                if ($e instanceof PDOException && $e->getCode() === '23505') {
+                    // 23505 = UNIQUE: nama kategori sudah dipakai.
                     $_SESSION['flash'] = 'Nama kategori sudah dipakai.';
+                } elseif ($e instanceof RuntimeException && !$e instanceof PDOException) {
+                    $_SESSION['flash'] = $e->getMessage();
                 } else {
                     error_log('Gagal menyimpan kategori: ' . $e->getMessage());
                     $_SESSION['flash'] = 'Kategori gagal disimpan. Coba lagi.';

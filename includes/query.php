@@ -219,6 +219,32 @@ function tambah_pemasok(string $nama, ?string $kontak, ?string $telp, ?string $a
     return (int) $stmt->fetchColumn();
 }
 
+// Kunci duplikasi sama dengan idx_pemasok_identik_unique (4 kolom).
+// @return array{0: bool, 1: bool} [identik, nama_sama]
+function pemasok_duplikat(string $nama, ?string $kontak, ?string $telp, ?string $alamat, int $abaikan_id = 0): array
+{
+    global $pdo;
+    $stmt = $pdo->prepare(
+        "SELECT
+            EXISTS (SELECT 1 FROM pemasok
+                     WHERE id_pemasok <> :abaikan_a
+                       AND LOWER(TRIM(nama_pemasok)) = LOWER(TRIM(:nama_a))
+                       AND LOWER(TRIM(COALESCE(nama_kontak, ''))) = LOWER(TRIM(COALESCE(:kontak, '')))
+                       AND LOWER(TRIM(COALESCE(no_telp, ''))) = LOWER(TRIM(COALESCE(:telp, '')))
+                       AND LOWER(TRIM(COALESCE(alamat, ''))) = LOWER(TRIM(COALESCE(:alamat, '')))) AS identik,
+            EXISTS (SELECT 1 FROM pemasok
+                     WHERE id_pemasok <> :abaikan_b
+                       AND LOWER(TRIM(nama_pemasok)) = LOWER(TRIM(:nama_b))) AS nama_sama"
+    );
+    $stmt->execute([
+        ':abaikan_a' => $abaikan_id, ':nama_a' => $nama, ':kontak' => $kontak,
+        ':telp' => $telp, ':alamat' => $alamat,
+        ':abaikan_b' => $abaikan_id, ':nama_b' => $nama,
+    ]);
+    $hasil = $stmt->fetch();
+    return [(bool) $hasil['identik'], (bool) $hasil['nama_sama']];
+}
+
 function ubah_pemasok(int $id_pemasok, string $nama, ?string $kontak, ?string $telp, ?string $alamat): bool
 {
     global $pdo;
@@ -275,12 +301,14 @@ function ambil_pengguna(): array
 
 // ---- Pengguna: tambah/ubah/reset password/toggle status ----
 
+// Username disimpan apa adanya, tetapi dibandingkan tanpa peduli huruf besar/
+// kecil (sama dengan idx_users_username_lower_unique).
 function username_sudah_dipakai(string $username, ?int $abaikan_id = null): bool
 {
     global $pdo;
     $stmt = $pdo->prepare(
         'SELECT 1 FROM users
-          WHERE username = ?
+          WHERE LOWER(username) = LOWER(?)
             AND (?::int IS NULL OR id_user <> ?::int)
           LIMIT 1'
     );

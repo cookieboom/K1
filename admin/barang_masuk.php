@@ -21,6 +21,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             throw new RuntimeException('Pilih pemasok terlebih dahulu.');
         }
 
+        // Token sekali pakai: klik ganda/kirim ulang setelah sukses ditolak
+        // sebelum mutasi dibuat, jadi stok tidak bertambah dua kali.
+        if (!form_token_konsumsi('barang_masuk', $_POST['form_token'] ?? null)) {
+            throw new RuntimeException('Transaksi barang masuk ini sudah diproses. Muat ulang halaman untuk transaksi baru.');
+        }
+
         $hasil = catat_transaksi([
             'jenis' => 'masuk',
             'tanggal' => $tanggal,
@@ -75,6 +81,7 @@ $pemasok = ambil_pemasok();
             <div class="split fill">
                 <form class="card card--soft stack" action="" method="post" data-draft="masuk">
                     <?php echo csrf_field(); ?>
+                    <input type="hidden" name="form_token" value="<?php echo e(form_token_buat('barang_masuk')); ?>">
                     <div class="cols">
                         <label>Tanggal
                             <span class="input"><?php echo ikon('calendar'); ?><input type="date" name="tanggal" value="<?php echo date('Y-m-d'); ?>" max="<?php echo e(date('Y-m-d')); ?>" required></span>

@@ -34,7 +34,7 @@ if ($sisa > 0) {
     gagal('Terlalu banyak percobaan login gagal. Coba lagi dalam ' . (int) ceil($sisa / 60) . ' menit.');
 }
 
-$stmt = $pdo->prepare('SELECT id_user, nama, password, role, sesi_jaga, is_aktif FROM users WHERE username = ?');
+$stmt = $pdo->prepare('SELECT id_user, nama, password, role, sesi_jaga, is_aktif FROM users WHERE LOWER(username) = LOWER(?)');
 $stmt->execute([$username]);
 $user = $stmt->fetch(PDO::FETCH_ASSOC);
 

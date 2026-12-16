@@ -161,14 +161,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $galat[] = 'Nama produk wajib diisi (maksimal 255 karakter).';
     }
 
-    if (!$galat) {
-        $cek = $pdo->prepare('SELECT 1 FROM produk WHERE LOWER(nama_produk) = LOWER(?) AND id_produk <> ?');
-        $cek->execute([$nilai['nama'], $id_edit]);
-        if ($cek->fetchColumn()) {
-            $galat[] = 'Produk dengan nama ini sudah ada.';
-        }
-    }
-
     $id_kategori = filter_var($nilai['kategori'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
     if ($id_kategori === false
         || !$pdo->query('SELECT 1 FROM kategori WHERE id_kategori = ' . (int) $id_kategori)->fetchColumn()) {
@@ -199,6 +191,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $foto_baru = null;
         try {
             $pdo->beginTransaction();
+            // Kunci advisory + cek di dalam transaksi: dua permintaan bersamaan
+            // diproses berurutan. Indeks unik (LOWER(TRIM(nama_produk))) menjadi
+            // pengaman terakhir dan ditangkap sebagai pesan validasi (23505).
+            $pdo->query("SELECT pg_advisory_xact_lock(hashtext('produk_nama'))")->fetchColumn();
+            $cek = $pdo->prepare('SELECT 1 FROM produk WHERE LOWER(TRIM(nama_produk)) = LOWER(TRIM(?)) AND id_produk <> ?');
+            $cek->execute([$nilai['nama'], $id_edit]);
+            if ($cek->fetchColumn()) {
+                throw new RuntimeException('Produk dengan nama ini sudah ada.');
+            }
             if ($lama === null) {
                 $pdo->query("SELECT pg_advisory_xact_lock(hashtext('produk_kode'))")->fetchColumn();
                 $kode = kode_produk_berikut();
@@ -261,9 +262,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 hapus_foto_produk($foto_baru);
             }
             error_log('Gagal menyimpan produk: ' . $e->getMessage());
-            $galat[] = $e instanceof RuntimeException && !$e instanceof PDOException
-                ? $e->getMessage()
-                : 'Terjadi kesalahan pada basis data. Silakan periksa kembali data yang dimasukkan.';
+            $galat[] = $e instanceof PDOException && $e->getCode() === '23505'
+                ? 'Produk dengan nama ini sudah ada.'
+                : ($e instanceof RuntimeException && !$e instanceof PDOException
+                    ? $e->getMessage()
+                    : 'Terjadi kesalahan pada basis data. Silakan periksa kembali data yang dimasukkan.');
         }
     }
 }
